@@ -216,3 +216,36 @@ What changed (`library/query.go`, `library/collections.go`):
   suggestion lists (composers, instruments …) come from the numbering.
 - Albums and Play lists draw 150 rows at a time as they are scrolled
   (about 4,100 albums after the import), the search still over all.
+
+## On the Pi, with the whole library (2026-11-29)
+
+After the import: 49,551 pieces (48,239 performances), 245,890 files,
+2.5 GB; 44 GB still free. Installed f245139. Every request the app makes,
+timed from the PC over Wi-Fi (a plain status request takes 0.05 s of
+that), first time / again:
+
+| | first | again |
+|---|--:|--:|
+| Start-up (index 9.1 MB, keys on four cores) | 2.4 s | |
+| Pieces, first page (100 rows, filter menus) | 0.07 s (warmed at start) | 0.04 s |
+| further pages | 0.03–0.06 s | |
+| a search | 0.08–0.10 s | 0.03 s |
+| one library, two libraries, a filter | 0.05–0.15 s | 0.04–0.06 s |
+| Favorites, Recordings | 0.04–0.06 s | |
+| Albums, all 4,099 | 0.09 s | 0.09 s |
+| a piece's page, its workload, an album | 0.03–0.06 s | |
+| suggestions, Fit by collection, loudness | 0.04–0.09 s | |
+| Backups card | 0.03 s (measured at start) | |
+
+In the app itself (a browser on the PC against the Pi): Pieces shows its
+first rows in 0.06 s, a search answers 0.1 s after typing stops, a
+library button 0.09 s, each further page of 100 under 0.3 s while
+scrolling; Albums opens in 0.08 s (150 of 4,099 drawn, the rest as it
+scrolls) and searches in 0.06 s; Favorites 0.04 s; a piece's page 0.05 s.
+The pages hold some 5,000 elements, not 550,000. Seamless.
+
+Still slow, and kept only for old app pages and `sepianod tag`: the whole
+list in one reply (`GET /pieces` without `view`), 3.3 s and 6.5 MB.
+
+The service idles at about a quarter of one core, as before this work
+(the piano link's constant traffic, it seems): a follow-up.
