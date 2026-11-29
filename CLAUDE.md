@@ -1031,3 +1031,32 @@ depth").
   minute. The other collections measure the same mapped as recorded.
   (Ampico rolls press their soft pedal some 11 times a minute, on/off,
   as the rolls punch it; left as recorded.)
+
+## Status (2026-11-29, later: gentle stops, skipping, keeping your place)
+
+The owner confirmed the pedal map ("dramatically improved … realistic,
+authentic"; ATEPP's damper fit back to 100%) and asked for four things:
+- **The "Play next" question out of sight.** On their device the dialog
+  opened at the top of the page while they were scrolled down. Dialogs
+  are now fixed to the screen in every browser (`dialog.confirm[open]`),
+  with a backdrop of their own where the browser has no modal dialogs.
+- **Pedals dropped on Stop and Next.** The player holds 8 s of pedal
+  data, so a release cannot be slipped in; instead a stop waits for the
+  piece's next pedal lift (both pedals ≤ 64 for 50 ms, within 4 s) and
+  quits the player there (`deck/gentle.go`; docs/LIBRARIES.md, "A gentle
+  stop"). Up next never follows a stop asked for (`session.stopAsked`).
+- **Skipping several tracks** without the piano loading each one:
+  Next and Previous move a choice (`api/skip.go`, event `skip`); the
+  piece plays on, and 1.5 s after the last press the piano takes the
+  chosen track, one gentle stop and one load. The buttons stay live
+  through loading and stopping. `TestSkipSettles`.
+- **Keeping your place.** Every screen reopens where it was left
+  (`scrollMemory`, `restoreScrollTo`; the Pieces, Favorites, Albums and
+  Play lists lists load their rows first, `keepsScroll`), from tab to tab;
+  a back-to-top button shows once a page is scrolled a screen and a half
+  (`watchToTop`, at the left so it covers no play button).
+- Tested in the simulator: the dialog centred at 4,800 px down; the
+  Pieces list 86,000 px down kept across Now Playing and Albums; an album
+  page kept across a piece; three Nexts and a Previous gave one load of
+  the right track; Stop showed "Stopping as the pedals come up". Not yet
+  tried at the piano.

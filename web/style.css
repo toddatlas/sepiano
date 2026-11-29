@@ -555,6 +555,22 @@ dialog.confirm {
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
 }
 dialog.confirm::backdrop { background: rgba(10, 8, 6, 0.45); }
+/* Over the screen wherever the page is scrolled, in every browser: some
+   (older Safari) placed it at the top of the page, out of sight
+   (2026-11-29). */
+dialog.confirm[open] {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  z-index: 1000;
+}
+.dialog-backdrop { position: fixed; inset: 0; background: rgba(10, 8, 6, 0.45); z-index: 999; }
 .confirm form { padding: 22px 20px 18px; }
 .confirm h2 { font-family: var(--serif); font-size: 21px; margin: 0 0 8px; }
 .confirm p { margin: 0 0 20px; color: var(--ink-2); overflow-wrap: anywhere; }
@@ -596,6 +612,7 @@ dialog.confirm::backdrop { background: rgba(10, 8, 6, 0.45); }
 }
 .np-performer { margin: 4px 0 0; font-size: 15px; color: var(--muted); }
 .np-hint { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+.np-skip { margin: 12px auto 0; max-width: 34ch; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); font-size: 14px; font-weight: 600; }
 .np .message { text-align: left; }
 
 .np-progress { margin-top: 32px; }
@@ -1632,3 +1649,24 @@ body.editor-focus .ed-bar .ed-size { min-height: 30px; font-size: 13px; }
 @media (min-width: 1280px) {
   .ed-main { grid-template-columns: minmax(0, 1fr) calc(330px * var(--ed-scale, 1)); }
 }
+
+/* Back to the top: once a page is scrolled more than a screen and a half. */
+.to-top {
+  position: fixed;
+  left: calc(var(--side-w, 0px) + max(12px, var(--sal)));
+  bottom: calc(var(--tabbar-h) + var(--mini-h) + var(--sab) + 16px);
+  z-index: 45;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg-elev);
+  color: var(--ink);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+}
+.to-top[hidden] { display: none; }
+.to-top .icon { width: 22px; height: 22px; }
+.to-top:hover { background: var(--accent-soft); }

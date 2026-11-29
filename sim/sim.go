@@ -69,6 +69,9 @@ type Instrument struct {
 	// PlayedPedals, if set, gets the damper and soft pedal the player reads
 	// (tests look at the depths that arrive).
 	PlayedPedals func(damper, soft *se.Pedal)
+	// Quit, if set, gets the player's clock (1.25 ms ticks into the
+	// performance) when Enter quits it: where the pedals were let go.
+	Quit func(clock int32)
 	// Log, if set, receives one line per notable event.
 	Log func(format string, args ...any)
 
@@ -520,6 +523,9 @@ func (c *conn) player(banner string) error {
 				}
 			case "enter":
 				c.clk.run(false)
+				if c.in.Quit != nil {
+					c.in.Quit(c.clk.value())
+				}
 				return c.end("QUIT PLAYING\r\n")
 			case "esc":
 				// An assumption: the player starts over with a fresh clock.

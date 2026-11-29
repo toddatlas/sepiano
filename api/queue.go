@@ -68,7 +68,7 @@ func (s *Server) upNextChanged() {
 }
 
 func (s *Server) getUpNext(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, map[string]any{"items": s.upNextList()})
+	writeJSON(w, 200, map[string]any{"items": s.upNextList(), "skip": s.skipView()})
 }
 
 // addUpNext queues a piece, album or play list (the body is as for
@@ -199,6 +199,7 @@ func (s *Server) playUpNextItem(w http.ResponseWriter, r *http.Request) {
 		failPlaying(w)
 		return
 	}
+	s.cancelSkip() // something else was chosen
 	ctx, cancel := cmdContext(r)
 	defer cancel()
 	if err := s.playUpNextAt(ctx, n, r.URL.Query().Get("kind"), r.URL.Query().Get("id")); err != nil {

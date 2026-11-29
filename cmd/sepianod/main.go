@@ -158,6 +158,7 @@ func run(args []string) int {
 		OnRecorded:  func(dir, name, title string) (string, error) { return s.SaveRecording(dir, name, title) },
 		Level:       lib.Settings().Level,
 		PlayerLevel: lib.Settings().LevelMethod == "piano", // the player's own level command, if the owner chose it
+		GentleStop:  4 * time.Second,                       // a stop waits for the pedals to come up (deck/gentle.go)
 		OnLevel: func(level int) {
 			s := lib.Settings()
 			s.Level = level

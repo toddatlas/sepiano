@@ -97,6 +97,12 @@ type Server struct {
 	rec   recordingDetails
 
 	// upNext: what plays when the current performance ends (queue.go).
+	// skipMu guards skipping, a choice made with Next or Previous waiting
+	// to settle (skip.go).
+	skipMu   sync.Mutex
+	skipping *skipState
+	skipSeq  int
+
 	unMu   sync.Mutex
 	upNext []upNextItem
 }
@@ -144,8 +150,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/v1/favorites", s.setFavorite)
 	m.HandleFunc("POST /api/v1/deck/pause", s.deckCmd(s.Deck.Pause))
 	m.HandleFunc("POST /api/v1/deck/resume", s.deckCmd(s.Deck.Resume))
-	m.HandleFunc("POST /api/v1/deck/stop", s.deckCmd(s.Deck.Stop))
-	m.HandleFunc("POST /api/v1/deck/restart", s.deckCmd(s.Deck.Restart))
+	m.HandleFunc("POST /api/v1/deck/stop", s.deckCmd(s.withCancelSkip(s.Deck.Stop)))
+	m.HandleFunc("POST /api/v1/deck/restart", s.deckCmd(s.withCancelSkip(s.Deck.Restart)))
 	m.HandleFunc("POST /api/v1/deck/level", s.level)
 	m.HandleFunc("POST /api/v1/record/arm", s.arm)
 	m.HandleFunc("GET /api/v1/record/details", s.getRecordingDetails)

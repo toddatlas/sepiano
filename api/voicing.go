@@ -140,6 +140,7 @@ func (s *Server) audition(w http.ResponseWriter, r *http.Request) {
 		failPlaying(w)
 		return
 	}
+	s.cancelSkip() // something else was chosen
 	if req.Note < 21 || req.Note > 108 {
 		fail(w, 400, "the note must be a piano key (21 to 108)")
 		return

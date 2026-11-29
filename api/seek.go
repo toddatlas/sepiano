@@ -26,6 +26,7 @@ func (s *Server) seek(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, err.Error())
 		return
 	}
+	s.cancelSkip() // a point in what plays, not the track chosen
 	st := s.Deck.Status()
 	if st.State != deck.Playing && st.State != deck.Paused || st.Piece == nil {
 		fail(w, 409, "nothing is playing")

@@ -192,6 +192,10 @@ type Config struct {
 	StartTimeout   time.Duration // upload to "START PLAYING" or the recorder's prompt (default 30 s)
 	RetryMin       time.Duration // reconnect delay after a failure (default 2 s)
 	RetryMax       time.Duration // longest reconnect delay (default 10 s)
+	// GentleStop is the longest a stop (Stop, Next, another piece) waits
+	// for the piece's pedals to come up before quitting the player, so the
+	// piano does not drop them (gentle.go). 0: quit at once.
+	GentleStop time.Duration
 }
 
 // Deck is the instrument controller. Create it with New and start it with Run.
@@ -232,13 +236,19 @@ type Deck struct {
 	pend       *pending
 	retry      *time.Timer
 	retryC     <-chan time.Time
-	backoff    time.Duration
-	stepping   bool
-	stepDown   bool
-	stepUntil  time.Time
-	havePos    bool
-	prevTS     uint16
-	pos        int64 // ticks
+	// A gentle stop waiting for the pedals (gentle.go): its timer and the
+	// session it stops.
+	gentleTimer *time.Timer
+	gentleSess  *session
+	gentleAt    int64     // the tick to quit at
+	gentleUntil time.Time // quit by then whatever the clock says
+	backoff     time.Duration
+	stepping    bool
+	stepDown    bool
+	stepUntil   time.Time
+	havePos     bool
+	prevTS      uint16
+	pos         int64 // ticks
 	// recAt is when "START RECORDING" came. A recording is timed by the
 	// Pi's clock from then: the piano's clock gave no usable position while
 	// recording (the app's timer stood at 0:03, 2026-11-24).
@@ -269,6 +279,11 @@ type session struct {
 	ended bool
 	// progError: the firmware stopped the program ("PROGRAM ERROR AT …").
 	progError string
+	// stopAsked: a stop was asked for; an end reached while it waits for
+	// the pedals is not a natural one (Up next does not follow).
+	stopAsked bool
+	// damper, soft: the piece's pedal samples, read for a gentle stop.
+	damper, soft []byte
 
 	// A utility program: its command-line file, its console, when it must
 	// have finished, and who waits for it.
@@ -556,6 +571,8 @@ func (d *Deck) Run(ctx context.Context) {
 			d.command(c)
 		case m := <-d.inbox:
 			d.message(m)
+		case <-d.gentleC():
+			d.gentleQuit()
 		case <-d.retryC:
 			d.retryC = nil
 			d.connectIdle()
@@ -924,7 +941,7 @@ func (d *Deck) sessDone(m sessDone) {
 	// A piece that played to its end, or that the piano's firmware stopped
 	// with a program error, with nothing chosen to follow it: what is queued
 	// next plays (the next piece is a different one).
-	natural := s.kind == "play" && d.next == nil && (s.ended && ok || s.progError != "" && !s.aborted)
+	natural := s.kind == "play" && d.next == nil && !s.stopAsked && (s.ended && ok || s.progError != "" && !s.aborted)
 	if s.kind == "play" {
 		if n := d.atLimit.Swap(0); n > 0 {
 			d.logf("deck: %d notes played at their key's strike limit", n)
@@ -1415,11 +1432,22 @@ func (d *Deck) stop(reply chan error) {
 		}
 		return
 	}
+	if s := d.sess; s != nil && s.kind == "play" {
+		s.stopAsked = true
+	}
 	if d.playerRunning() {
 		if reply == nil {
 			reply = make(chan error, 1)
 		}
 		d.await("stop", reply)
+		// Keep playing to the piece's next pedal lift, then quit, so the
+		// piano does not drop the pedals (gentle.go).
+		if d.gentleStart() {
+			d.pend.deadline = d.gentleUntil.Add(d.cfg.ConfirmTimeout)
+			d.st.Message = "Stopping as the pedals come up"
+			d.setState(Stopping)
+			return
+		}
 		d.key([]byte{0x0D})
 		d.setState(Stopping)
 		return

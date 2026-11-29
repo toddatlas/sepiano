@@ -237,6 +237,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		failPlaying(w)
 		return
 	}
+	s.cancelSkip() // something else was chosen
 	if req.From < 0 || req.From > int64(d.End) {
 		fail(w, 400, "from is outside the piece")
 		return

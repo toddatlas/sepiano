@@ -98,6 +98,7 @@ const ICONS = {
   redo: { stroke: ['M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13'] },
   search: { stroke: ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4'] },
   back: { stroke: ['M15 5l-7 7 7 7'] },
+  up: { stroke: ['M5 15l7-7 7 7'] },
   forward: { stroke: ['M9 5l7 7-7 7'] },
   close: { stroke: ['M6 6l12 12M18 6 6 18'] },
   check: { stroke: ['M5 12.5l4.5 4.5L19 7'] },
@@ -559,7 +560,7 @@ function setUpNext(items) {
   if (current.onQueue) current.onQueue();
 }
 function loadUpNext() {
-  api('GET', '/queue').then((r) => setUpNext(r && r.items), () => {});
+  api('GET', '/queue').then((r) => { app.skip = (r && r.skip) || null; setUpNext(r && r.items); }, () => {});
 }
 function upNextText() {
   const n = (app.upNext || []).length;
@@ -628,6 +629,7 @@ const app = {
   settings: null, // Settings
   consoleLines: [],
   upNext: [], // what plays when the current piece ends
+  skip: null, // a track chosen with Next or Previous, waiting for the presses to stop (api/skip.go)
   rec: { title: '', awaitingSince: 0, saved: null, thenKeys: false }, // saved: {id, title}; thenKeys: open the Key check once saved
 };
 
@@ -793,6 +795,11 @@ function connectEvents() {
   source.addEventListener('queue', (e) => {
     const d = parseData(e);
     if (d) setUpNext(d.items);
+  });
+  source.addEventListener('skip', (e) => {
+    const d = parseData(e);
+    app.skip = (d && d.skip) || null;
+    if (current.onQueue) current.onQueue();
   });
   source.addEventListener('history', () => { if (current.onHistory) current.onHistory(); });
   source.addEventListener('notice', (e) => {
@@ -1050,7 +1057,15 @@ async function addToPlaylist(ids, what) {
 function pickDialog({ title, text, items, newLabel }) {
   return new Promise((resolve) => {
     let done = false;
-    const finish = (v) => { if (done) return; done = true; if (dlg.open) dlg.close(); dlg.remove(); resolve(v); };
+    let backdrop = null; // where the browser has no modal dialogs
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      if (dlg.open) dlg.close();
+      dlg.remove();
+      if (backdrop) backdrop.remove();
+      resolve(v);
+    };
     const list = h('ul', { class: 'pick-list', role: 'list' },
       items.map((it) => h('li', null, h('button', { type: 'button', class: 'pick-item', onclick: () => finish(it.value) },
         h('span', { class: 'pick-label' }, it.label), it.sub && h('span', { class: 'pick-sub' }, it.sub)))));
@@ -1062,7 +1077,13 @@ function pickDialog({ title, text, items, newLabel }) {
       h('div', { class: 'confirm-actions' }, h('button', { type: 'button', class: 'btn', onclick: () => finish(null) }, 'Cancel')));
     dlg.addEventListener('close', () => finish(null));
     document.body.append(dlg);
-    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+    if (typeof dlg.showModal === 'function') {
+      dlg.showModal();
+    } else {
+      backdrop = h('div', { class: 'dialog-backdrop', onclick: () => finish(null) });
+      dlg.before(backdrop);
+      dlg.setAttribute('open', '');
+    }
   });
 }
 
@@ -1234,9 +1255,11 @@ function route() {
   const prev = currentRoute;
   const prevPath = currentPath;
   const from = prev ? prev.name : '';
+  if (prevPath) scrollMemory.set(prevPath, window.scrollY);
   if (current.unmount) current.unmount();
   currentRoute = r;
   currentPath = path;
+  routeSeq++;
   fill(els.view);
   window.scrollTo(0, 0);
   document.title = r.name === 'now' ? 'Piano' : `${r.title} · Piano`;
@@ -1260,6 +1283,59 @@ function route() {
   current = r.screen(els.view, params, { from }) || {};
   if (app.status && current.update) current.update(app.status, null);
   renderChrome();
+  // Back where it was (the lists restore their own: they load the rows first).
+  if (!current.keepsScroll) restoreScrollTo(scrollMemory.get(path) || 0);
+}
+
+// Each screen opens where it was last left (the owner, 2026-11-29: going
+// back and forth while building a play list, the lists jumped to the top).
+// scrollMemory: path → scroll position. restoreScrollTo waits for a screen
+// that fills in as its data arrives, until the page is tall enough (at
+// most 4 s), and gives up if the person scrolls first.
+const scrollMemory = new Map();
+let routeSeq = 0;
+function restoreScrollTo(y) {
+  if (y <= 0) return;
+  const seq = routeSeq;
+  const until = performance.now() + 4000;
+  let moved = false;
+  const stop = () => { moved = true; };
+  const opts = { passive: true, once: true };
+  window.addEventListener('wheel', stop, opts);
+  window.addEventListener('touchstart', stop, opts);
+  window.addEventListener('keydown', stop, opts);
+  const done = () => {
+    window.removeEventListener('wheel', stop);
+    window.removeEventListener('touchstart', stop);
+    window.removeEventListener('keydown', stop);
+  };
+  const step = () => {
+    if (moved || seq !== routeSeq) { done(); return; }
+    const most = document.documentElement.scrollHeight - window.innerHeight;
+    if (most >= y - 2 || performance.now() > until) {
+      window.scrollTo(0, Math.min(y, most));
+      done();
+      return;
+    }
+    setTimeout(step, 50);
+  };
+  step();
+}
+
+// The back-to-top button: shown once a page is scrolled more than a screen
+// and a half down.
+function watchToTop() {
+  const btn = h('button', { class: 'to-top', type: 'button', 'aria-label': 'Back to the top', title: 'Back to the top', hidden: true,
+    onclick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) }, icon('up'));
+  document.body.append(btn);
+  let raf = 0;
+  const check = () => {
+    raf = 0;
+    btn.hidden = window.scrollY < window.innerHeight * 1.5;
+  };
+  window.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(check); }, { passive: true });
+  window.addEventListener('hashchange', () => setTimeout(check, 100));
+  check();
 }
 
 // ================================================================= Now Playing
@@ -1287,6 +1363,7 @@ function nowPlayingScreen(root) {
   const correctedEl = h('p', { class: 'np-voiced', hidden: true }, h('a', { class: 'pill', href: '#/record/corrections' }, 'Recording corrections on')); // a recording made here, corrected
   const fittedEl = h('p', { class: 'np-voiced', hidden: true }, h('a', { class: 'pill', href: '#/piano/fits' }, 'Fitted to this piano')); // its collection's fit
   const hintEl = h('p', { class: 'np-hint' });
+  const skipEl = h('p', { class: 'np-skip', role: 'status', hidden: true }); // the track chosen with Next or Previous
   const messageEl = h('p', { class: 'message message-warn', role: 'status' });
   const progFill = h('div', { class: 'progress-fill' });
   // The bar is also a slider: tap or drag to a point and the piece plays
@@ -1356,10 +1433,21 @@ function nowPlayingScreen(root) {
     h('div', { class: 'progress progress-thin', 'aria-hidden': 'true' }, allFill),
     allText);
   const restartBtn = h('button', { class: 'round-btn', type: 'button', 'aria-label': 'Restart from the beginning', onclick: () => run('restart', '/deck/restart') }, icon('restart'));
-  const prevBtn = h('button', { class: 'round-btn', type: 'button', 'aria-label': 'Previous track', onclick: () => run('previous', '/deck/previous') }, icon('previous'));
+  // Next and Previous only move a choice (api/skip.go): the piano takes it
+  // once the presses stop, so the buttons never wait.
+  const skipTo = async (path) => {
+    try {
+      const r = await api('POST', path);
+      app.skip = (r && r.skip) || null;
+      update(app.status);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+  const prevBtn = h('button', { class: 'round-btn', type: 'button', 'aria-label': 'Previous track', onclick: () => skipTo('/deck/previous') }, icon('previous'));
   const mainBtn = h('button', { class: 'round-btn round-btn-main', type: 'button', onclick: pauseResume });
   const mainLabel = h('span', { class: 'transport-label' }, 'Pause');
-  const nextBtn = h('button', { class: 'round-btn', type: 'button', 'aria-label': 'Next track', onclick: () => run('next', '/deck/next') }, icon('next'));
+  const nextBtn = h('button', { class: 'round-btn', type: 'button', 'aria-label': 'Next track', onclick: () => skipTo('/deck/next') }, icon('next'));
   const stopBtn = h('button', { class: 'round-btn', type: 'button', 'aria-label': 'Stop', onclick: () => run('stop', '/deck/stop') }, icon('stop'));
   const prevItem = h('div', { class: 'transport-item', hidden: true }, prevBtn, h('span', { class: 'transport-label' }, 'Previous'));
   const nextItem = h('div', { class: 'transport-item', hidden: true }, nextBtn, h('span', { class: 'transport-label' }, 'Next'));
@@ -1436,7 +1524,7 @@ function nowPlayingScreen(root) {
   }
 
   const playPanel = h('section', { class: 'np' },
-    stateEl, collEl, trackEl, titleEl, composerEl, performerEl, fileEl, voicedEl, correctedEl, fittedEl, editLinkEl, hintEl, messageEl,
+    stateEl, collEl, trackEl, titleEl, composerEl, performerEl, fileEl, voicedEl, correctedEl, fittedEl, editLinkEl, skipEl, hintEl, messageEl,
     h('div', { class: 'np-progress' }, progress, h('div', { class: 'times' }, elapsedEl, totalEl), allEl),
     transport);
 
@@ -1540,7 +1628,13 @@ function nowPlayingScreen(root) {
 
     let hint = '';
     if (s.state === 'loading') hint = 'Sending the player to the piano — about 2 seconds.';
-    else if (s.state === 'stopping') hint = 'Waiting for the piano to finish.';
+    else if (s.state === 'stopping') hint = s.message ? '' : 'Waiting for the piano to finish.';
+    const k = app.skip;
+    if (k) {
+      const where = k.up_next ? `Up next, item ${k.up_next}` : `Track ${k.track} of ${k.of}`;
+      setText(skipEl, `Skipping to ${where}: “${k.title || 'Untitled'}”. The piano takes it when you stop pressing.`);
+    }
+    skipEl.hidden = !k;
     setText(hintEl, hint);
     hintEl.hidden = !hint;
     setText(messageEl, s.message);
@@ -1568,8 +1662,10 @@ function nowPlayingScreen(root) {
     nextItem.hidden = !c && !waiting;
     transport.classList.toggle('has-skip', !!c || waiting);
     progress.setAttribute('aria-label', c ? 'Position in the track' : 'Position in the piece');
-    prevBtn.disabled = !c || !(playing || paused) || busy.has('previous');
-    nextBtn.disabled = !(playing || paused) || busy.has('next');
+    // Live through loading and stopping too: a press only moves the choice.
+    const session = playing || paused || s.state === 'loading' || s.state === 'stopping';
+    prevBtn.disabled = !(c || (app.skip && app.skip.up_next)) || !session;
+    nextBtn.disabled = !session;
     nextBtn.setAttribute('aria-label', 'Next track');
     if (c) {
       setText(collLink, c.title || c.id || 'Untitled');
@@ -1578,7 +1674,10 @@ function nowPlayingScreen(root) {
       else collLink.removeAttribute('href');
       const { n, m } = trackOf(s);
       setText(trackEl, m ? `Track ${n} of ${m}` : `Track ${n}`);
-      const last = m > 0 && n >= m;
+      // The last track: the one chosen, while a choice waits.
+      const k2 = app.skip;
+      const last = k2 ? (!k2.up_next && k2.of > 0 && k2.track >= k2.of) : (m > 0 && n >= m);
+      if (k2 && k2.up_next && k2.up_next >= (app.upNext || []).length) nextBtn.disabled = true;
       if (last && !waiting) nextBtn.disabled = true;
       if (last && waiting) nextBtn.setAttribute('aria-label', 'Next: the first piece in Up next');
     } else if (waiting) {
@@ -1882,7 +1981,8 @@ function libraryScreen(root, _params, ctx, opts = {}) {
   let colls = null; // albums and play lists matching the search (all starred ones, in Favorites)
   let seq = 0;
   let fetching = false; // a further page is on its way
-  let restoreScroll = ctx.from === 'piece';
+  // Back where it was, whatever screen it was left for (the rows first).
+  let restoreScroll = st.scroll > 0;
   let playingId = null;
 
   const search = h('input', {
@@ -2269,6 +2369,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
   }
 
   return {
+    keepsScroll: true, // restores its own place, rows first
     update: markPlaying,
     onLibrary: () => load(rows ? rows.length : 0),
     onSettings: () => load(rows ? rows.length : 0),
@@ -2465,7 +2566,7 @@ function collectionListScreen(root, ctx, cfg) {
   let alive = true;
   let items = null;
   let seq = 0;
-  let restoreScroll = ctx.from === cfg.detail;
+  let restoreScroll = st.scroll > 0; // back where it was, whatever screen it was left for
   let playingKey = null;
 
   const search = h('input', {
@@ -2618,6 +2719,7 @@ function collectionListScreen(root, ctx, cfg) {
   }
 
   return {
+    keepsScroll: true, // restores its own place, rows first
     update: markPlaying,
     onLibrary: load,
     unmount() {
@@ -5713,6 +5815,7 @@ function boot() {
       if (a.getAttribute('href') === (location.hash || '#/')) window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
+  watchToTop();
   // The back link's text depends on the route (route() sets it).
   els.backLabel = h('span', null, els.back.textContent.trim() || 'Library');
   fill(els.back, icon('back'), els.backLabel);

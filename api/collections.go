@@ -220,6 +220,7 @@ func (s *Server) play(w http.ResponseWriter, r *http.Request) {
 		failPlaying(w)
 		return
 	}
+	s.cancelSkip() // something else was chosen
 	ids, coll, err := s.resolve(req)
 	if err == nil {
 		ctx, cancel := cmdContext(r)
@@ -240,53 +241,6 @@ func playError(w http.ResponseWriter, err error) {
 		return
 	}
 	deckError(w, err)
-}
-
-// skip plays the collection again from another track.
-func (s *Server) skip(next bool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		st := s.Deck.Status()
-		s.qmu.Lock()
-		q := s.queue
-		s.qmu.Unlock()
-		inColl := st.Collection != nil && q.coll != nil && q.coll.Kind == st.Collection.Kind && q.coll.ID == st.Collection.ID &&
-			len(st.Tracks) > 0
-		// Next with no next track (a single piece, or an album's last track):
-		// the first thing in Up next, if there is one.
-		lastTrack := inColl && st.Collection.Start+st.TrackIndex+1 >= len(q.ids)
-		if next && (!inColl || lastTrack) && len(s.upNextList()) > 0 {
-			ctx, cancel := cmdContext(r)
-			defer cancel()
-			if err := s.playUpNextAt(ctx, 0, "", ""); err != nil {
-				playError(w, err)
-				return
-			}
-			writeJSON(w, 202, s.Deck.Status())
-			return
-		}
-		if !inColl {
-			fail(w, 409, "not playing an album or play list, and nothing is up next")
-			return
-		}
-		abs := st.Collection.Start + st.TrackIndex
-		target := abs
-		if next {
-			if lastTrack {
-				fail(w, 409, "this is the last track")
-				return
-			}
-			target = abs + 1
-		} else if st.PositionMs-st.Tracks[st.TrackIndex].StartMs < 5000 && abs > 0 {
-			target = abs - 1 // early in a track: the one before it
-		}
-		ctx, cancel := cmdContext(r)
-		defer cancel()
-		if err := s.startQueue(ctx, q.ids, q.coll, target, 0); err != nil {
-			playError(w, err)
-			return
-		}
-		writeJSON(w, 202, s.Deck.Status())
-	}
 }
 
 // albums lists the albums: all of them, or with q (words in the name,

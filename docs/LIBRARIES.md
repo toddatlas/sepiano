@@ -148,6 +148,33 @@ Zenph files' own endings stay exactly as made. About 990 MAESTRO pieces
 get a gentler ending, and so do 5 files in the owner's folder (one Zenph
 file, which ends with its pedal down).
 
+
+### A gentle stop (2026-11-29)
+
+The owner heard the pedals drop "abruptly with a bang" on Stop and Next.
+When the player quits, the piano lets both pedals go at once from
+wherever they are. The player holds 8 s of pedal samples ahead of what
+it plays (docs/SE-SERIAL-PROTOCOL.md, "A play session"), so the service
+cannot slip a slow release in front of it, and the player has no key
+for the pedals.
+
+So a stop (Stop, Next, choosing another piece, a seek) now waits for the
+piece's own next pedal lift: the deck looks ahead in the piece's pedal
+samples from the piano's clock, finds the first moment when both pedals
+are at 64 or less (the foot resting, the dampers on the strings) for at
+least 50 ms, keeps playing to it, and quits the player there
+(`deck/gentle.go`, `QuietPoint`; `Config.GentleStop`, 4 s in sepianod).
+Nothing is left to drop. Pianists change the pedal every second or two,
+so a stop usually waits well under a second. With no lift within 4 s (a
+pedal held through), it quits where the pedals are lowest in that time.
+Now Playing says "Stopping as the pedals come up" while it waits. A
+second Stop does not cut it short. Tested: `TestGentleStop` (the
+simulated player reports the clock it quit at).
+
+Next and Previous no longer stop the piano at every press either
+(api/skip.go): each press moves a choice of track, shown at once, while
+the piece plays on, and the piano takes the chosen track 1.5 s after the
+last press, with one gentle stop and one load.
 ### Pedal depth: the pedal map (2026-11-29)
 
 The owner played Claudio Arrau's Chopin Études from ATEPP and found the

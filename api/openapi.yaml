@@ -39,6 +39,8 @@ paths:
           program printed.
         * `library`: data is `{"id": "..."}` (empty id = many changes). The
           library changed; refetch what you show.
+        * `skip`: data is `{"skip": Skip}` when Next or Previous moves the
+          choice of track, `{"skip": null}` when it settles or is dropped;
         * `notice`: data is `{"level": "info"|"warn"|"error", "text": "..."}`,
           a message worth showing briefly (e.g. "recording saved").
 
@@ -89,20 +91,29 @@ paths:
 
   /deck/next:
     post:
-      summary: Skip to the next track of the album or play list, or to Up next
+      summary: Move the choice of track one on (the album or play list, then Up next)
       description: |
-        Plays the collection again from the next track (a pause of a few seconds while the player
-        uploads). With no next track (a single piece, or the last track) and something in Up next, the
-        first item of Up next plays now and leaves the list.
+        Each press moves a choice, shown at once (event `skip`), and the
+        piece playing plays on: the piano is given the chosen track only
+        once the presses stop for 1.5 s (`starts_in_ms`), with one gentle
+        stop and one load, however many tracks were skipped (api/skip.go).
+        Past the last track it moves into Up next; the items skipped over
+        leave Up next with the one chosen. Stop, another piece or a seek
+        drops the choice.
       responses:
-        "202": { $ref: "#/components/responses/Status" }
-        "409": { description: "Nothing playing, or already the last track with nothing up next", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "202": { description: "The choice: {skip: Skip}", content: { application/json: { schema: { type: object, properties: { skip: { $ref: "#/components/schemas/Skip" } } } } } }
+        "409": { description: "Nothing playing, or already the last track with nothing (further) up next", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /deck/previous:
     post:
-      summary: Back to the start of this track, or to the previous track
-      description: Within the first 5 seconds of a track, goes to the previous track; otherwise starts the current track again.
+      summary: Move the choice of track one back
+      description: |
+        As Next, backwards. With no choice waiting and the track playing
+        more than 5 s in, the choice is that track's start; from the first
+        item of Up next it goes back to what is playing (the choice is
+        dropped: `skip` null, 200).
       responses:
-        "202": { $ref: "#/components/responses/Status" }
+        "200": { description: "The choice dropped: {skip: null}" }
+        "202": { description: "The choice: {skip: Skip}" }
         "409": { $ref: "#/components/responses/Error" }
 
   /deck/seek:
@@ -142,7 +153,7 @@ paths:
           description: The items
           content:
             application/json:
-              schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/UpNextItem" } } } }
+              schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/UpNextItem" } }, skip: { $ref: "#/components/schemas/Skip" } } }
     post:
       summary: Queue a piece, album or play list (at the end, or first with ?next=1); when the piano is idle it plays at once
       parameters:
@@ -373,7 +384,14 @@ paths:
   /deck/stop:
     post:
       summary: Stop playing (the player's Enter key)
-      description: If the piano does not confirm, the service drops the link, which also stops the program.
+      description: |
+        The player plays on to the piece's next pedal lift (both pedals at 64
+        or less for 50 ms, within 4 s; deck/gentle.go) and is quit there, so
+        the piano does not drop the pedals; with no lift in 4 s, where they
+        are lowest. The status says "Stopping as the pedals come up" while
+        it waits. If the piano does not confirm, the service drops the link,
+        which also stops the program. A choice made with Next or Previous
+        is dropped.
       responses:
         "200": { $ref: "#/components/responses/Status" }
         "409": { $ref: "#/components/responses/Error" }
@@ -1692,6 +1710,15 @@ components:
         notes: { type: string }
         favorite: { type: boolean, description: Star the recording }
 
+    Skip:
+      type: [object, "null"]
+      description: A track chosen with Next or Previous, waiting for the presses to stop (api/skip.go)
+      properties:
+        track: { type: integer, description: "1-based in the album or play list; 0 for an Up next item" }
+        of: { type: integer, description: tracks in it }
+        up_next: { type: integer, description: "1-based in Up next; 0 for a track" }
+        title: { type: string }
+        starts_in_ms: { type: integer, description: when the piano is given it }
     UpNextItem:
       type: object
       properties:
