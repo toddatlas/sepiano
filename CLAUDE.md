@@ -921,3 +921,39 @@ for the content), and approved a loudness map for converted MIDI.
   docs/LIBRARIES.md.
 - Lesson again: perl `s|…|…|` with `\|` in the pattern wrote text at the
   top of `web/app.js`; caught and undone. Use the Edit tool.
+
+## Status (2026-11-29, overnight: the imports done, the browsing made fast)
+
+The owner asked (2026-11-28, before leaving for the night) to carry on
+without stopping: finish the imports, then test the browsing on the Pi
+and make it "seamless, fast and useful".
+- **Imported, none failed:** the 39,816 transcriptions (01:02), the 1,431
+  Smythe reproducing rolls (01:05), and PianoCoRe's grades on 39,818
+  transcriptions (`sepianod scores`, 01:25; GiantMIDI's after a name fix).
+  The library is 49,551 pieces, 245,890 files, 2.5 GB; 44 GB free. The
+  loudness maps of the seven new collections were measured on the Pi
+  (docs/LIBRARIES.md). Roll composers put to surnames, four double
+  pianist names fixed.
+- **Faster lists** (docs/LIBRARY-SCALE.md, "Faster still", "On the Pi"):
+  - `better()` no longer parses headers with regular expressions for
+    every comparison (keys hold it): albums 10× faster;
+  - `listIndex`: the library numbered once per change (A to Z order,
+    performances, filter values), so a list is one pass over whole
+    numbers: whole-library lists 8× faster;
+  - the numbering and albums warmed after changes settle and at start;
+    keys prepared on four cores (start 3.7 → 2.4 s); album suggestions
+    from the album cache; the Backups card's sizes measured in the
+    background; Fit by collection without copying the library; Albums
+    and Play lists drawn 150 rows at a time.
+  - On the Pi with 49,551 pieces, every browsing request answers in
+    0.03–0.15 s, the app's screens in 0.04–0.1 s. Installed f245139
+    (10:06, the piano idle).
+- **Backups:** the PC's 3 a.m. run did both parts: data 0.5 MB, the
+  whole library in five files (1.5 GB, 49,534 pieces, 23 min) into
+  Google Drive. From now on only new or changed pieces go.
+- The PC slept from about 01:50 to 10:00, which paused this session; the
+  Pi and the 3 a.m. backup carried on.
+- **Not yet done:** the loudness map heard at the piano with the owner;
+  SUPRA's map decided by ear. Follow-up: the service idles at about a
+  quarter of one core (as before this work; the piano link's traffic, it
+  seems).

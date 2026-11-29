@@ -274,6 +274,21 @@ data (2026-11-28): the native row is exactly the conversions session's
 figures, the others within a few units of theirs (they measured from the
 source MIDI). The figures used are always the library's own.
 
+Measured on the Pi after the 2026-11-28 imports (in 17 s, the files
+already in memory):
+
+| (SE velocity) | pieces | loudest | top 0.1% | top 1% | median | softest 1% |
+|---|--:|--:|--:|--:|--:|--:|
+| PERiScoPe | 26,561 | 12 | 23 | 28 | 98 | 296 |
+| ATEPP | 8,545 | 17 | 24 | 30 | 98 | 301 |
+| Aria-MIDI | 2,694 | 13 | 20 | 29 | 98 | 330 |
+| GiantMIDI-Piano | 2,066 | 15 | 20 | 25 | 84 | 275 |
+| Ampico rolls (Terry Smythe) | 713 | 13 | 21 | 40 | 120 | 214 |
+| Duo-Art rolls (Terry Smythe) | 585 | 13 | 20 | 25 | 116 | 338 |
+| Welte rolls (Terry Smythe) | 133 | 15 | 20 | 24 | 124 | 330 |
+
+Every converted collection's map is on, SUPRA's off (by ear).
+
 **How it works** (`piano/loudness.go`, `api/loudness.go`):
 - **Per converted collection**, a smooth, order-preserving map applied as
   a piece plays. Its loudest note, loudest 0.1% and 1%, median and
@@ -445,6 +460,11 @@ the rolls.
   average) come in too, the owner's choice (`-heavy`); each piece's page
   says "Workload: very heavy". Play them sparingly. Over all 1,578: 617
   light, 503 moderate, 431 heavy, 27 very heavy.
+- **Imported into the Pi** (2026-11-29, 01:02–01:05): 1,431 added, 8
+  already there (the same scan as a holiday one), none failed: Ampico 713,
+  Duo-Art 585, Welte 133. Composers given as "Donaldson, Walter" were put
+  to the surname (180) and four rolls with two pianists named properly;
+  `sepianod rolls` now does both itself.
 
 ## The holiday collection (2026-11-26)
 

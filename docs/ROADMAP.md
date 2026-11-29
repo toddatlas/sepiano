@@ -452,7 +452,7 @@ Waiting for the owner's choice (downloaded by the other session, kept in
       from YouTube). Together about 55,000 pieces: decide first how big the
       library and its backups should grow (now 6,916 pieces; a backup of
       about 230 MB).
-- [ ] **Terry Smythe's reproducing rolls** (the owner chose "Reproducing
+- [x] **Terry Smythe's reproducing rolls** (imported 2026-11-29: 1,431; the owner chose "Reproducing
       rolls only", 2026-11-28; docs/LIBRARIES.md): Ampico, Duo-Art and
       Welte, 1,439 to import with the 26 very heavy ones (the owner's
       choice), SUPRA's copies kept for the 24 Welte twins. The 88-note
@@ -479,9 +479,11 @@ Waiting for the owner's choice (downloaded by the other session, kept in
 
 ## The owner's requests of 2026-11-28
 
-- [ ] **Import every "high quality" transcription** (about 41,500
-      pieces: PERiScoPe 26,561, ATEPP 8,545, Aria-MIDI 2,669, GiantMIDI
-      2,041, and the e-Competition originals MAESTRO lacks). First:
+- [x] **Import every "high quality" transcription** (done 2026-11-29:
+      39,816 pieces, PERiScoPe 26,561, ATEPP 8,545, Aria-MIDI 2,669,
+      GiantMIDI 2,041, none failed; the e-Competition rows were all there
+      already, as MAESTRO or the originals; their PianoCoRe grades set for
+      Best first). First:
   - [x] **The library at that size** (docs/LIBRARY-SCALE.md): one index
         file at start, lists a page at a time, compressed replies. The
         owner approved the design ("Yes, build it").
