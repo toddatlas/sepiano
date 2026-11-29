@@ -954,6 +954,13 @@ and make it "seamless, fast and useful".
 - The PC slept from about 01:50 to 10:00, which paused this session; the
   Pi and the 3 a.m. backup carried on.
 - **Not yet done:** the loudness map heard at the piano with the owner;
-  SUPRA's map decided by ear. Follow-up: the service idles at about a
-  quarter of one core (as before this work; the piano link's traffic, it
-  seems).
+  SUPRA's map decided by ear.
+- **Idle CPU** (the owner: "Yes, look into it"): with the piano idle the
+  service used 30–34% of a core, 21,000 wake-ups a second: the serial
+  port read a byte or two at a time (about 5,400 reads a second) and
+  written every 2 ms. A real serial port is now read in batches (3 ms)
+  and written every 4 ms (`host.SerialGather`, `SerialTick`;
+  docs/SE-SERIAL-PROTOCOL.md): 6–7% of a core, 2,000 wake-ups, the link
+  clean (no retransmits or NAKs). Installed 062b620 (10:49, with the
+  owner's OK, the piano idle). **To confirm at the piano:** a short piece
+  played (upload and playback over the changed timing).

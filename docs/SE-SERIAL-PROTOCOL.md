@@ -344,6 +344,15 @@ deliberate changes:
   most 32 bytes queued, whatever the adapter reports. Better still, on a
   Raspberry Pi the native UART (`/dev/ttyAMA0`/`serial0`) with an RS-232
   level shifter avoids USB altogether.
+  - On a real serial port (`host.dial`, 2026-11-29) the pump writes every
+    4 ms (`SerialTick`; the 32 bytes of headroom outlast the 22 the line
+    sends in that time), and each read first waits 3 ms (`SerialGather`)
+    so bytes arrive in batches. The line is busy both ways even when the
+    piano is idle (about 5,700 bytes a second each way); read as they came,
+    a byte or two at a time, with writes every 2 ms, that woke the Pi
+    21,000 times a second and kept a third of a core busy. Now about 2,000
+    wake-ups and 6–7% of a core, with no retransmits or NAKs. Simulated
+    cables and the capture tests are unchanged.
 * **Handshake hardening.** The handshake only advances when a side receives
   the frame for its *current* state. A side that handles two transitions
   before transmitting can skip a state, and its peer then waits for ever. The

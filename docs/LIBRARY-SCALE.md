@@ -247,5 +247,6 @@ The pages hold some 5,000 elements, not 550,000. Seamless.
 Still slow, and kept only for old app pages and `sepianod tag`: the whole
 list in one reply (`GET /pieces` without `view`), 3.3 s and 6.5 MB.
 
-The service idles at about a quarter of one core, as before this work
-(the piano link's constant traffic, it seems): a follow-up.
+The service idled at about a third of one core: the serial port read a
+byte or two at a time. Fixed 2026-11-29 (docs/SE-SERIAL-PROTOCOL.md):
+6–7% of a core with the piano idle.
