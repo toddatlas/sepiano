@@ -1061,3 +1061,17 @@ authentic"; ATEPP's damper fit back to 100%) and asked for four things:
   page kept across a piece; three Nexts and a Previous gave one load of
   the right track; Stop showed "Stopping as the pedals come up". Not yet
   tried at the piano.
+- **At the piano (14:2x–14:36):** stops in Arrau's études let the pedals
+  go at once: the soft pedal is held for many seconds there, so no moment
+  had both pedals up and the fallback took the first moment. Now it
+  waits for the damper's own lift (`QuietPoint`: Quiet, DamperQuiet,
+  Lowest). Installed 19650d0 (14:39).
+- **An open page kept the old app** across installs (the "Play next"
+  question at the top of the page again, on the History page). Every
+  reply now carries `X-Sepiano-Version`; a page that sees it change
+  reloads itself at once or at the next change of screen (never in the
+  editor or with a question open; otherwise a "Reload" bar), keeping
+  every list's place (`savePlaces`, also on any reload). The History
+  page holds the row in view when a new entry arrives (`keepInView`;
+  Safari does not do it itself). Tried in the simulator: a version swap
+  reloaded the Albums page at the same row, 7,000 px down.

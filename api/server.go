@@ -213,7 +213,20 @@ func (s *Server) Handler() http.Handler {
 			files.ServeHTTP(w, r)
 		}))
 	}
-	return s.logged(compressed(m))
+	return s.logged(s.versioned(compressed(m)))
+}
+
+// versioned labels every reply with the service's version
+// (X-Sepiano-Version), so a page left open since before an install sees
+// that it is out of date and reloads (the owner, 2026-11-29: an open page
+// kept the old app after an install).
+func (s *Server) versioned(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.Version != "" {
+			w.Header().Set("X-Sepiano-Version", s.Version)
+		}
+		h.ServeHTTP(w, r)
+	})
 }
 
 type statusWriter struct {

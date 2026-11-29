@@ -7,6 +7,8 @@ info:
     piano from a Raspberry Pi. The web UI and the future iOS app both use it.
 
     * Home network only, no authentication.
+    * Every reply carries `X-Sepiano-Version`, the service's version: a page
+      that sees it change (an install) reloads itself to the new app.
     * JSON in and out unless noted. Errors are `{"error": "..."}` with a 4xx/5xx
       status.
     * Live state comes from `GET /events` (Server-Sent Events). Clients should

@@ -411,6 +411,7 @@ async function api(method, path, body, { contentType } = {}) {
   } catch {
     throw new ApiError(0, 'Cannot reach the piano service.');
   }
+  noteVersion(res.headers.get('X-Sepiano-Version'));
   if (res.status === 204) return null;
   const text = await res.text().catch(() => '');
   let data = null;
@@ -424,6 +425,65 @@ async function api(method, path, body, { contentType } = {}) {
     throw new ApiError(res.status, msg, data);
   }
   return data;
+}
+
+// A page left open across an install kept the old app (the owner,
+// 2026-11-29). Every reply carries the service's version: the first one
+// seen is this page's, and a different one later means the Pi has a newer
+// app. The page then reloads itself as soon as that is safe (now, or at
+// the next change of screen: never in the editor or with a question open),
+// keeping every list's place (savePlaces).
+let outdated = false;
+function noteVersion(v) {
+  if (!v) return;
+  if (!app.version) { app.version = v; return; }
+  if (v === app.version || outdated) return;
+  outdated = true;
+  reloadIfSafe();
+}
+function reloadIfSafe() {
+  if (!outdated) return false;
+  const editing = currentRoute && currentRoute.name === 'edit';
+  const asking = !!document.querySelector('dialog[open]');
+  const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  if (editing || asking || typing) {
+    showUpdateBar();
+    return false;
+  }
+  savePlaces();
+  location.reload();
+  return true;
+}
+function showUpdateBar() {
+  if (document.querySelector('.update-bar')) return;
+  document.body.append(h('div', { class: 'update-bar', role: 'status' },
+    h('span', null, 'The app on the piano was updated.'),
+    h('button', { class: 'btn btn-small btn-primary', type: 'button', onclick: () => { savePlaces(); location.reload(); } }, 'Reload')));
+}
+
+// savePlaces keeps every screen's place and the lists' filters for a
+// reload (this tab only); restorePlaces puts them back at start.
+const PLACES_KEY = 'sepiano-places';
+function savePlaces() {
+  try {
+    if (currentPath) scrollMemory.set(currentPath, window.scrollY);
+    if (current.unmount) { current.unmount(); current = {}; } // the lists note their place as they close
+    sessionStorage.setItem(PLACES_KEY, JSON.stringify({
+      scroll: [...scrollMemory], lib: libState, fav: favState, albums: albumsState, playlists: playlistsState,
+    }));
+  } catch { /* storage full or off: start at the top */ }
+}
+function restorePlaces() {
+  try {
+    const p = JSON.parse(sessionStorage.getItem(PLACES_KEY) || 'null');
+    sessionStorage.removeItem(PLACES_KEY);
+    if (!p) return;
+    for (const [k, v] of p.scroll || []) scrollMemory.set(k, v);
+    Object.assign(libState, p.lib || {});
+    Object.assign(favState, p.fav || {});
+    Object.assign(albumsState, p.albums || {});
+    Object.assign(playlistsState, p.playlists || {});
+  } catch { /* nothing kept */ }
 }
 
 function isStatus(x) { return !!x && typeof x === 'object' && typeof x.state === 'string'; }
@@ -1252,6 +1312,14 @@ function route() {
     return;
   }
 
+  // A newer app on the Pi (noteVersion): take it now, on the way to a
+  // screen other than the editor; places are kept.
+  if (outdated && r.name !== 'edit' && !document.querySelector('dialog[open]')) {
+    savePlaces();
+    location.reload();
+    return;
+  }
+
   const prev = currentRoute;
   const prevPath = currentPath;
   const from = prev ? prev.name : '';
@@ -1320,6 +1388,21 @@ function restoreScrollTo(y) {
     setTimeout(step, 50);
   };
   step();
+}
+
+// keepInView runs redraw (which replaces the rows in container) and then
+// scrolls so that the first row in view before it (by its data-key) is
+// where it was on the screen.
+function keepInView(container, redraw) {
+  const top = (el) => el.getBoundingClientRect().top;
+  // The first row below the top bar.
+  const before = [...container.querySelectorAll('[data-key]')].find((el) => el.getBoundingClientRect().bottom > 60);
+  const key = before && before.dataset.key;
+  const was = before && top(before);
+  redraw();
+  if (!key || window.scrollY === 0) return;
+  const after = [...container.querySelectorAll('[data-key]')].find((el) => el.dataset.key === key);
+  if (after) window.scrollBy(0, top(after) - was);
 }
 
 // The back-to-top button: shown once a page is scrolled more than a screen
@@ -1804,10 +1887,12 @@ function historyScreen(root) {
       if (!days.length || days[days.length - 1].label !== label) days.push({ label, items: [] });
       days[days.length - 1].items.push(it);
     }
-    fill(body, days.map((d) => [
+    // Redrawn as pieces start: the row in view stays where it is (Safari
+    // does not hold the place itself, and a new row arrives at the top).
+    keepInView(body, () => fill(body, days.map((d) => [
       h('h2', { class: 'list-head' }, d.label),
       h('ul', { class: 'list', role: 'list' }, d.items.map((it) => (it.entry ? row(it.entry) : groupRows(it)))),
-    ]));
+    ])));
   }
 
   const clock = (en) => new Date(en.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -1824,7 +1909,7 @@ function historyScreen(root) {
     const name = en.from_title || en.from_id || 'Untitled';
     const shown = open.has(g.group);
     const key = `${en.from_kind}:${en.from_id}`;
-    const head = h('li', { class: 'row hist-group' },
+    const head = h('li', { class: 'row hist-group', 'data-key': 'g:' + g.group },
       h('span', { class: 'row-num history-time' }, clock(started)),
       h('button', { class: 'row-star hist-toggle', type: 'button', 'aria-expanded': String(shown),
         'aria-label': shown ? `Hide the tracks of ${name}` : `Show the tracks of ${name}`, title: shown ? 'Hide the tracks' : 'Show the tracks',
@@ -1886,7 +1971,7 @@ function historyScreen(root) {
   function row(en) {
     const when = clock(en);
     const from = en.from_kind && `${en.from_kind === 'album' ? 'From the album' : 'From the play list'} ${en.from_title || ''}`;
-    return h('li', { class: 'row' },
+    return h('li', { class: 'row', 'data-key': 'e:' + en.id },
       h('span', { class: 'row-num history-time' }, when),
       h('a', { class: 'row-main', href: pieceHref(en.piece) },
         h('span', { class: 'row-title' }, en.title || 'Untitled'),
@@ -5825,8 +5910,15 @@ function boot() {
   buildMini();
   window.addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', onVisibility);
-  window.addEventListener('pageshow', (e) => { if (e.persisted) connectEvents(); });
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    connectEvents();
+    route(); // pagehide closed the screen (savePlaces)
+  });
+  // A reload (or leaving) keeps every list's place for this tab.
+  window.addEventListener('pagehide', savePlaces);
 
+  restorePlaces();
   connectEvents();
   loadSettings();
   route();

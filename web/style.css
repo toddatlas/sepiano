@@ -1670,3 +1670,21 @@ body.editor-focus .ed-bar .ed-size { min-height: 30px; font-size: 13px; }
 .to-top[hidden] { display: none; }
 .to-top .icon { width: 22px; height: 22px; }
 .to-top:hover { background: var(--accent-soft); }
+
+/* The app on the Pi was updated while this page was open (noteVersion). */
+.update-bar {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--topbar-h) + var(--sat) + 8px);
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 12px;
+  background: var(--bg-elev);
+  color: var(--ink);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  font-size: 14px;
+}
