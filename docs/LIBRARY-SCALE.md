@@ -177,3 +177,42 @@ owner chose:
   0.95, 0.9, 0.8, below; none counts as 0.9), A to Z or newest within
   each. Of the 41,929 graded "high quality", 22,719 are 0.98 or more.
   `sepianod scores` sets it on the imported pieces.
+
+## Faster still at 50,000 pieces (2026-11-28, night)
+
+The owner asked for the browsing to be tested on the Pi once the imports
+are in, and made "seamless, fast and useful" if it is not. First, on the
+PC with the 50,000-piece copy (`bench.sh`-style timings of every request
+the app makes, each twice: making the list, then from the cache):
+
+| | before | after |
+|---|--:|--:|
+| Pieces, first page, whole library | 0.27 s | 0.03 s |
+| a search | 0.04–0.06 s | 0.02–0.04 s |
+| one or two libraries, a filter | 0.03–0.08 s | 0.01–0.02 s |
+| Albums (rebuilt after a change) | 0.29 s | 0.002 s (warmed) |
+| further pages, cached lists | 0.002 s | 0.002 s |
+
+The Pi is about six to eight times slower than this PC.
+
+What changed (`library/query.go`, `library/collections.go`):
+- **The best rendering** of a performance was chosen with `better()`,
+  which read every piece's `.kb` header text with regular expressions at
+  every comparison: half the time of a list, and nine tenths of the
+  albums'. The piece's keys now hold what it needs (whether the header
+  names it, a marked copy, the instrument in lower case).
+- **`listIndex`**: once per change, every piece in A to Z order (sorting
+  50,000 titles by their folded, number-aware keys is the slow part), the
+  performance each renders, and its value for each filter menu, all
+  numbered, the values in order. A list is then one pass over whole
+  numbers and a sort of whole numbers; the filter menus' counts are
+  arrays; the values come out already in order.
+- **Warmed**: the numbering and the albums are worked out again a few
+  seconds after the library settles (with the index) and at start, so the
+  app's next visit does not wait for them.
+- Fit by collection reads the library in one pass without copying it;
+  the Backups card's sizes come from one walk of the data folder, kept
+  ten minutes (it walked some 250,000 files twice on every visit); the
+  suggestion lists (composers, instruments …) come from the numbering.
+- Albums and Play lists draw 150 rows at a time as they are scrolled
+  (about 4,100 albums after the import), the search still over all.
