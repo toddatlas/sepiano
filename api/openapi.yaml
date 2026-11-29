@@ -669,6 +669,16 @@ paths:
         `loudest`). Each collection is measured once on the Pi while the
         piano is idle (again if it grows by more than a tenth). `name` ""
         is converted pieces in no collection.
+
+        The same store holds the **pedal map** (piano/pedalmap.go;
+        docs/LIBRARIES.md, "Pedal depth"): converted pieces whose pedal is
+        drawn in steps (a transcription's, ATEPP's) play with each pedal
+        change made a real lift and the pedal deepened to where the Zenph
+        files hold it; recorded pedals play as recorded. On unless
+        switched off, for all (`pedals_on`) or a collection. Each
+        collection's pedals are measured with its loudness (`pedals`: as
+        recorded and as mapped, before the speed limit), beside the Zenph
+        files' (`zenph_pedals`).
       responses:
         "200":
           description: OK
@@ -678,6 +688,8 @@ paths:
                 type: object
                 properties:
                   on: { type: boolean }
+                  pedals_on: { type: boolean, description: the pedal maps }
+                  zenph_pedals: { $ref: "#/components/schemas/PedalSummary" }
                   loudest: { type: integer, description: the guard }
                   native: { $ref: "#/components/schemas/LoudnessAnchors" }
                   measuring: { type: [object, "null"], properties: { collection: { type: string }, done: { type: integer }, total: { type: integer } } }
@@ -693,8 +705,10 @@ paths:
                         anchors: { $ref: "#/components/schemas/LoudnessAnchors" }
                         measured: { type: [string, "null"], format: date-time }
                         map: { type: array, items: { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }, description: "[from, to] at the anchors and a few velocities past them" }
+                        pedals_on: { type: boolean, description: the collection's pedal map }
+                        pedals: { oneOf: [{ $ref: "#/components/schemas/PedalSummary" }, { type: "null" }], description: null until measured }
     put:
-      summary: Switch the maps on or off (all, or one collection's)
+      summary: Switch the maps on or off (all, or one collection's), loudness and pedals apart
       requestBody:
         required: true
         content:
@@ -703,7 +717,8 @@ paths:
               type: object
               properties:
                 on: { type: boolean }
-                collections: { type: object, additionalProperties: { type: object, properties: { on: { type: boolean } } } }
+                pedals_on: { type: boolean }
+                collections: { type: object, additionalProperties: { type: object, properties: { on: { type: boolean }, pedals_on: { type: boolean } } } }
       responses:
         "200": { description: The maps as stored }
         "400": { $ref: "#/components/responses/Error" }
@@ -1592,6 +1607,24 @@ components:
         meta_version: { type: integer, description: Version of the parser that described the piece }
         added_at: { type: string, format: date-time }
 
+    PedalFigures:
+      type: object
+      description: One pedal of many pieces (sepianod pedals has more)
+      properties:
+        down: { type: number, description: share of the time pressed }
+        per_minute: { type: number, description: presses a minute }
+        rest: { type: integer, description: "median depth (0–255) it rests at when held down (96 or deeper)" }
+        half: { type: number, description: "share of the resting time between 96 and 159: the dampers part lifted" }
+        short_lifts: { type: number, description: "share of the lifts between presses lasting 20 ms or less" }
+        depth: { type: array, items: { type: integer }, minItems: 3, maxItems: 3, description: "each piece's typical depth: 10th, 50th, 90th percentiles over the pieces" }
+    PedalSummary:
+      type: object
+      properties:
+        pieces: { type: integer }
+        damper: { $ref: "#/components/schemas/PedalFigures" }
+        soft: { $ref: "#/components/schemas/PedalFigures" }
+        damper_mapped: { $ref: "#/components/schemas/PedalFigures" }
+        soft_mapped: { $ref: "#/components/schemas/PedalFigures" }
     LoudnessAnchors:
       type: object
       description: Loudness figures over every audible note, in SE velocity (smaller is louder)

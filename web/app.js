@@ -3973,7 +3973,7 @@ function fitsScreen(root) {
   let pollTimer = 0;
   const body = h('div', null, h('p', { class: 'muted center' }, 'Loading…'));
   root.append(h('h1', { class: 'screen-title' }, 'Fit by collection'),
-    h('p', { class: 'muted small' }, 'Loudness is in % hammer speed (+10 is a little louder). Pedal depth is in % of the recorded depth (80 lifts the dampers less, 120 more). They apply to the collection’s pieces as they play, albums included; Now Playing says “Fitted to this piano”.'),
+    h('p', { class: 'muted small' }, 'Loudness is in % hammer speed (+10 is a little louder). Pedal depth is in % (80 lifts the dampers less, 120 more), on top of the pedal map for converted MIDI. They apply to the collection’s pieces as they play, albums included; Now Playing says “Fitted to this piano”.'),
     body);
   load();
 
@@ -4003,11 +4003,13 @@ function fitsScreen(root) {
     const loose = maps.get(''); // converted pieces in no collection
     fill(body,
       loud && loudnessIntro(),
+      loud && loud.zenph_pedals && pedalIntro(),
       h('label', { class: 'fit-on' }, onBox, ' Fits on'),
       data.collections.map((c) => h('section', { class: 'card fit-card' },
         h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, c.name)),
         h('p', { class: 'muted small' }, [`${c.pieces} piece${c.pieces === 1 ? '' : 's'}`, c.captured_on && `captured on a ${c.captured_on}`, c.licence].filter(Boolean).join(' · ')),
         maps.has(c.name) && loudnessBlock(maps.get(c.name)),
+        maps.has(c.name) && pedalBlock(maps.get(c.name)),
         stepper('Loudness', c.fit, 'speed', 5, L.min_speed, L.max_speed, (v) => (v > 0 ? `+${v}%` : `${v}%`)),
         stepper('Damper pedal depth', c.fit, 'damper', 5, L.min_pedal, L.max_pedal, (v) => `${v}%`),
         stepper('Soft pedal depth', c.fit, 'soft', 5, L.min_pedal, L.max_pedal, (v) => `${v}%`),
@@ -4017,7 +4019,46 @@ function fitsScreen(root) {
       loose && h('section', { class: 'card fit-card' },
         h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'MIDI files in no collection')),
         h('p', { class: 'muted small' }, `${loose.pieces} piece${loose.pieces === 1 ? '' : 's'} converted from MIDI (uploads)`),
-        loudnessBlock(loose)));
+        loudnessBlock(loose),
+        pedalBlock(loose)));
+  }
+
+  // The pedal map, explained once at the top (piano/pedalmap.go).
+  function pedalIntro() {
+    const all = h('input', { type: 'checkbox', checked: loud.pedals_on, onchange: () => putLoudness({ pedals_on: all.checked }) });
+    const z = loud.zenph_pedals.damper;
+    return h('section', { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Pedal map for converted MIDI')),
+      h('p', { class: 'muted small' }, `This piano’s ${loud.zenph_pedals.pieces} Zenph Steinway files hold the damper pedal either lightly (the dampers still on the strings) or well down, at about ${z.rest} of 255, and almost never in between (${Math.round(z.half * 100)}% of the time): there the dampers are only part lifted and cut short notes that should ring. Transcriptions from audio such as ATEPP draw the pedal in flat steps at made-up depths in that middle band, and mark each pedal change with a 10 ms gap, too short for the dampers to reach the strings. For such a pedal, piece by piece as it plays, the map makes each pedal change a real lift (at least 80 ms, as the Zenph files’), joins a soft pedal’s brief gaps, and deepens both to where the Zenph files hold them. A pedal recorded from a foot (a Disklavier’s, a roll’s) plays as recorded, and native SE files are never changed. The pedal depth below fine-tunes any of it by ear.`),
+      h('label', { class: 'fit-on' }, all, ' Pedal maps on'));
+  }
+
+  // One collection's pedal map: on or off, and its pedals as recorded and
+  // as mapped, beside the Zenph files'.
+  function pedalBlock(c) {
+    const box = h('input', { type: 'checkbox', checked: c.pedals_on,
+      onchange: () => putLoudness({ collections: { [c.name]: { pedals_on: box.checked } } }) });
+    const p = c.pedals;
+    const z = loud.zenph_pedals;
+    const pct = (x) => `${Math.round(x * 100)}%`;
+    const same = (a, b) => a.rest === b.rest && a.half === b.half && a.short_lifts === b.short_lifts && a.per_minute === b.per_minute;
+    const lines = [];
+    if (p) {
+      const d = p.damper, dm = p.damper_mapped, s = p.soft, sm = p.soft_mapped;
+      lines.push(same(d, dm)
+        ? `Damper: held down at ${d.rest} of 255, ${pct(d.half)} of that time part lifted (Zenph: ${z.damper.rest}, ${pct(z.damper.half)}). Recorded from a foot: plays as recorded.`
+        : `Damper: drawn in steps, held down at ${d.rest} of 255, ${pct(d.half)} of that time part lifted (Zenph: ${z.damper.rest}, ${pct(z.damper.half)}); ${pct(d.short_lifts)} of its pedal changes last 20 ms or less (Zenph: ${pct(z.damper.short_lifts)}). Mapped: held at ${dm.rest}, ${pct(dm.half)} part lifted, ${pct(dm.short_lifts)} of the changes that short; ${d.per_minute.toFixed(0)} → ${dm.per_minute.toFixed(0)} presses a minute (Zenph: ${z.damper.per_minute.toFixed(0)}).`);
+      if (s.down > 0) {
+        lines.push(same(s, sm)
+          ? `Soft pedal: down ${pct(s.down)} of the time, ${s.per_minute.toFixed(1)} presses a minute, held at ${s.rest} of 255: plays as recorded.`
+          : `Soft pedal: drawn in steps, down ${pct(s.down)} of the time, pressed ${s.per_minute.toFixed(1)} times a minute, held at ${s.rest} of 255. Mapped: pressed ${sm.per_minute.toFixed(1)} times a minute, held at ${sm.rest}.`);
+      }
+      if (!same(d, dm)) lines.push(`Each piece’s own damper depth: ${d.depth[0]} to ${d.depth[2]} for most of them (${d.depth[1]} typically); mapped ${dm.depth[0]} to ${dm.depth[2]}.`);
+    }
+    return h('div', { class: 'loud-block' },
+      h('label', { class: 'fit-on' }, box, ' Pedal map'),
+      p ? h('ul', { class: 'pedal-points small' }, lines.map((t) => h('li', null, t)))
+        : h('p', { class: 'muted small' }, 'Pedals not measured yet: they are measured with the loudness while the piano is idle. The map works piece by piece meanwhile.'));
   }
 
   // The loudness map, explained once at the top.

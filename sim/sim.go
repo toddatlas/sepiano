@@ -66,6 +66,9 @@ type Instrument struct {
 	// Played, if set, gets each performance the player reads, as the piano
 	// would play it (tests look at the velocities that arrive).
 	Played func(kb *se.KB)
+	// PlayedPedals, if set, gets the damper and soft pedal the player reads
+	// (tests look at the depths that arrive).
+	PlayedPedals func(damper, soft *se.Pedal)
 	// Log, if set, receives one line per notable event.
 	Log func(format string, args ...any)
 
@@ -431,10 +434,12 @@ func (c *conn) player(banner string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := c.readAll(1, 0x200); err != nil {
+	lpRaw, err := c.readAll(1, 0x200)
+	if err != nil {
 		return err
 	}
-	if _, err := c.readAll(2, 0x100); err != nil {
+	spRaw, err := c.readAll(2, 0x100)
+	if err != nil {
 		return err
 	}
 	kb, err := se.ParseKB(kbRaw)
@@ -443,6 +448,11 @@ func (c *conn) player(banner string) error {
 	}
 	if c.in.Played != nil {
 		c.in.Played(kb)
+	}
+	if c.in.PlayedPedals != nil {
+		damper, _ := se.ParsePedal(lpRaw)
+		soft, _ := se.ParsePedal(spRaw)
+		c.in.PlayedPedals(damper, soft)
 	}
 	c.in.mu.Lock()
 	if !c.in.KeepLevel {

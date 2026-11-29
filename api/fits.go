@@ -127,6 +127,11 @@ func fitLoudness(perf *se.Performance, p library.Piece, fs piano.Fits, ls piano.
 	if m, ok := ls.For(p.Collection, p.Grade); ok {
 		n += m.Apply(perf)
 	}
+	// The pedal map, piece by piece, before the fit (set by ear on top).
+	if ls.MapsPedals(p.Collection, p.Grade) {
+		r := piano.MapPedals(perf)
+		n += r.Damper.Samples + r.Soft.Samples
+	}
 	if f, ok := fs.For(p.Collection); ok {
 		n += f.Apply(perf)
 	}
@@ -137,7 +142,7 @@ func fitLoudness(perf *se.Performance, p library.Piece, fs piano.Fits, ls piano.
 }
 
 // markFixes sets a job's Corrected and Fitted from the pieces it plays.
-// Fitted covers a collection's fit and its loudness map.
+// Fitted covers a collection's fit, its loudness map and its pedal map.
 func (s *Server) markFixes(job *deck.Job, pieces []library.Piece) {
 	c, fs, ls := s.corrections(), s.fits(), s.loudness()
 	for _, p := range pieces {
@@ -148,6 +153,9 @@ func (s *Server) markFixes(job *deck.Job, pieces []library.Piece) {
 			job.Fitted = true
 		}
 		if _, ok := ls.For(p.Collection, p.Grade); ok {
+			job.Fitted = true
+		}
+		if ls.MapsPedals(p.Collection, p.Grade) {
 			job.Fitted = true
 		}
 	}

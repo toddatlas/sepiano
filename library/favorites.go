@@ -141,3 +141,7 @@ func zenphSteinway(p *Piece) bool {
 	return (p.Origin == OriginImport || p.Origin == OriginUpload) && (p.Grade == "" || p.Grade == GradeNative) &&
 		strings.HasPrefix(strings.ToLower(p.Instrument), "steinway")
 }
+
+// ZenphSteinway says whether p is one of the owner's Zenph Steinway files,
+// the reference for how a pedal is used on an SE piano (sepianod pedals).
+func ZenphSteinway(p *Piece) bool { return zenphSteinway(p) }

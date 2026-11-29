@@ -148,6 +148,106 @@ Zenph files' own endings stay exactly as made. About 990 MAESTRO pieces
 get a gentler ending, and so do 5 files in the owner's folder (one Zenph
 file, which ends with its pedal down).
 
+### Pedal depth: the pedal map (2026-11-29)
+
+The owner played Claudio Arrau's Chopin Études from ATEPP and found the
+damper pedal "way too shallow": at 100% it half-pedalled and cut notes
+short that Arrau held. Raising ATEPP's damper fit to 110% "felt much
+better". The owner asked for the Zenph Steinway files to be the
+reference, every collection's pedals compared with them, and each piece
+looked at on its own, starting with Arrau.
+
+**The tool.** `sepianod pedals` measures how pieces use the damper and
+soft pedal (`piano.MeasurePedal`): how much of the time it is down, how
+often it is pressed, how long presses and the lifts between them last,
+how deep it goes, and where it rests while held still. It reads a
+library folder by collection (`-library`, with the Zenph Steinway files
+as the reference), an import manifest's MIDI files by source
+(`-manifest`), or single files; `-collection`, `-performer`, `-composer`
+and `-by-performer` narrow it; `-csv` writes every piece's figures;
+`-mapped` measures the pedals as they play (after the map and the speed
+limit). 41,484 imported MIDI files take about four minutes on the PC.
+
+**What the Zenph files do.** Held still, their damper rests either
+lightly (16 to 95 of 255: the foot on the pedal, the dampers still on the
+strings; 30% of the resting time) or well down (160 and deeper; 67%,
+most of it 240 to 255), and almost never between (3%). That middle band
+is where the dampers are only part lifted. Their lifts between presses
+last 40 ms at the least for a tenth of them and 120 ms typically.
+
+| (resting share by depth) | 16–95 light | 96–159 part lifted | 160–255 down |
+|---|--:|--:|--:|
+| Zenph Steinway (305) | 30% | 3% | 67% |
+| Arrau's Chopin, ATEPP (126) | 1% | 61% | 38% |
+| ATEPP, all (8,545) | 5% | 66% | 29% |
+| MAESTRO, ASAP, e-Competition | about 5% | 8–9% | about 86% |
+| on/off sources (PiJAMA, PERiScoPe, Aria, GiantMIDI, rolls) | 0 | 0 | 100% |
+| Vienna 4x22 (native, a Bösendorfer) | 11% | 27% | 62% |
+
+**Arrau, the case study.** ATEPP's damper is not a foot's: it is flat
+steps at made-up depths (the transcription model's), 118 to 186 for
+Arrau's Chopin (median 148, inside the part-lifted band), with each pedal
+change marked by a single 10 ms drop to 0. 99% of its lifts are that
+short (Zenph: 5%). In ATEPP's Chopin a third of the presses are shorter
+than 150 ms and sit between two such drops: one pedal change split in two by the
+transcription (0.1% of Zenph's presses, none of MAESTRO's). And the speed
+limit that protects the mechanism turns each 10 ms drop into a dip only
+part way up (158 → 98 → 158), so the dampers never reach the strings and
+every pedal change is lost. Together: dampers that drag on the strings
+all the time (the cut notes), and harmonies that never clear. The 110%
+fit lifted the resting depth to about 165, just past the band, which is
+why it sounded better.
+
+Its soft pedal is drawn the same way: down 43% of the time (about what
+the Disklavier players use, 40–46%) but changed 44 times a minute (they
+change it about 3 times), at 74 to 200.
+
+**Every piece.** 8,535 of ATEPP's 8,545 dampers and 8,005 of its soft
+pedals are drawn in steps; no other collection's are. Each ATEPP piece's
+own typical depth lies between 112 and 154 for most of them. Recorded
+pedals differ piece by piece too: 62 MAESTRO, 49 e-Competition and 28
+ASAP performances hold the damper mostly in the part-lifted band, which
+may well be the pianist's half-pedalling, and Vienna's Bösendorfer
+pedals rest there 27% of the time.
+
+**The pedal map** (`piano.MapPedals`, `piano/pedalmap.go`), as each
+piece plays, worked out from the piece's own pedal, for converted MIDI
+whose pedal is drawn in steps (most of its lifts 20 ms or shorter):
+- a pedal change split in two becomes one lift; every other such lift
+  is made 80 ms long by putting the next press down later, so the
+  dampers reach the strings and rest on them for a moment;
+- the soft pedal's brief gaps are filled (lifting it for 20 ms only moves
+  the action);
+- both are deepened in proportion until they rest, held down, at the
+  Zenph files' depth (248), at most twice as deep; 0 stays 0 and the
+  order of depths stays.
+
+Then the collection's fit (by ear), then the speed limit and the gentle
+ending. Recorded pedals (Disklavier, rolls, on/off sources) and native
+SE files play as recorded.
+
+As they play, measured with `-mapped`:
+
+| | rests at | part lifted | lifts ≤ 20 ms | presses a minute | soft presses a minute |
+|---|--:|--:|--:|--:|--:|
+| Zenph Steinway | 248 | 3% | 5% | 29 | 0.3 |
+| Arrau's Chopin, as recorded | 150 | 61% | 99% | 122 | 44 |
+| Arrau's Chopin, mapped | 250 | 1% | 1% | 94 | 3.0 |
+| ATEPP, all, mapped | 247 | 3% | 2% | 105 | 2.9 |
+
+Each Arrau piece's own depth goes from 122–158 to 233–250. Everything
+else measures the same mapped as recorded.
+
+**On the Pi.** Each converted collection's pedals are measured with its
+loudness while the piano is idle (`loudness.json`, `pedals`), and Piano →
+**Fit by collection** shows them beside the Zenph files' figures, with a
+**Pedal map** switch per collection and one for all. ATEPP's damper fit
+of 110% now only takes 250 to 255: it can go back to 100%.
+
+**To listen for at the piano:** an Arrau étude with the map on and off
+(the switch on ATEPP's card): with it on, held notes should ring through
+the pedal, and each harmony should clear at the pedal change.
+
 ## Fitting to this piano
 
 Files from other pianos come out a little "all over the place" here:
@@ -162,7 +262,8 @@ The files never change:
 - **Loudness**, in % hammer speed: +10 is a little louder. Silent presses
   stay silent, and audible notes stay audible;
 - **Damper pedal depth** and **soft pedal depth**, in % of the recorded
-  depth: 80 lifts the dampers less, 120 more, up to fully.
+  depth (after the pedal map, for a transcription's stepped pedal): 80
+  lifts the dampers less, 120 more, up to fully.
 
 "Play a piece from it" tries the fit. Now Playing says **"Fitted to this
 piano"** while a fit applies. The editor's previews use it too. The fits
@@ -170,8 +271,8 @@ are saved in `fits.json` and kept in backups. For converted MIDI the fit
 comes after the collection's loudness map ("The loudness map", below),
 for fine tuning by ear.
 
-Later, if needed: a pedal *threshold* (the depth at which this piano's
-dampers start to lift), and fits per performer or per piece.
+Later, if needed: fits per performer or per piece. The pedal depth
+threshold is now known from the Zenph files ("Pedal depth", above).
 
 ## Favorites and "Best first" (2026-11-26)
 

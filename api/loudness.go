@@ -71,6 +71,10 @@ type loudnessView struct {
 	// Map shows what the collection's anchors become (the native figures)
 	// and a few velocities between.
 	Map [][2]int `json:"map"`
+	// PedalsOn: the pedal map is on for this collection; Pedals how its
+	// pedals measured, as recorded and as mapped (null until measured).
+	PedalsOn bool                `json:"pedals_on"`
+	Pedals   *piano.PedalSummary `json:"pedals"`
 }
 
 func (s *Server) getLoudness(w http.ResponseWriter, r *http.Request) {
@@ -79,7 +83,8 @@ func (s *Server) getLoudness(w http.ResponseWriter, r *http.Request) {
 	out := []loudnessView{}
 	for name, ids := range cols {
 		c, ok := l.Collections[name]
-		v := loudnessView{Name: name, Pieces: len(ids), On: ok && c.On, ByEar: piano.ByEar[name], Anchors: c.Anchors, Map: [][2]int{}}
+		v := loudnessView{Name: name, Pieces: len(ids), On: ok && c.On, ByEar: piano.ByEar[name], Anchors: c.Anchors, Map: [][2]int{},
+			PedalsOn: !c.PedalsOff, Pedals: c.Pedals}
 		if ok && !c.Measured.IsZero() {
 			t := c.Measured
 			v.Measured = &t
@@ -103,7 +108,8 @@ func (s *Server) getLoudness(w http.ResponseWriter, r *http.Request) {
 	}
 	ms.mu.Unlock()
 	writeJSON(w, 200, map[string]any{"on": l.On, "collections": out, "native": piano.Native,
-		"loudest": piano.ConvertedLoudest, "measuring": measuring})
+		"loudest": piano.ConvertedLoudest, "measuring": measuring,
+		"pedals_on": !l.PedalsOff, "zenph_pedals": piano.ZenphPedals})
 }
 
 // putLoudness switches the maps on or off: all of them ("on"), or one
@@ -115,24 +121,38 @@ func (s *Server) putLoudness(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		On          *bool `json:"on"`
+		PedalsOn    *bool `json:"pedals_on"`
 		Collections map[string]struct {
-			On bool `json:"on"`
+			On       *bool `json:"on"`
+			PedalsOn *bool `json:"pedals_on"`
 		} `json:"collections"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		fail(w, 400, err.Error())
 		return
 	}
+	cols := s.convertedCollections()
 	l, err := s.Loudness.Update(func(l *piano.Loudness) error {
 		if req.On != nil {
 			l.On = *req.On
 		}
+		if req.PedalsOn != nil {
+			l.PedalsOff = !*req.PedalsOn
+		}
 		for name, c := range req.Collections {
 			cur, ok := l.Collections[name]
-			if !ok || cur.Anchors.Notes == 0 {
-				return errors.New("no loudness measured yet for “" + name + "”")
+			if c.On != nil {
+				if !ok || cur.Anchors.Notes == 0 {
+					return errors.New("no loudness measured yet for “" + name + "”")
+				}
+				cur.On = *c.On
 			}
-			cur.On = c.On
+			if c.PedalsOn != nil {
+				if _, conv := cols[name]; !conv {
+					return errors.New("no converted pieces in “" + name + "”")
+				}
+				cur.PedalsOff = !*c.PedalsOn
+			}
 			l.Collections[name] = cur
 		}
 		return nil
@@ -221,10 +241,10 @@ func (s *Server) measureDue() {
 		ms.mu.Lock()
 		asked := ms.asked[name]
 		ms.mu.Unlock()
-		if ok && !asked && c.Anchors.Notes > 0 && float64(len(ids)) <= 1.1*float64(c.Anchors.Pieces) {
+		if ok && !asked && c.Anchors.Notes > 0 && c.Pedals != nil && float64(len(ids)) <= 1.1*float64(c.Anchors.Pieces) {
 			continue
 		}
-		a, err := s.measureCollection(name, ids)
+		a, ped, err := s.measureCollection(name, ids)
 		if err != nil {
 			s.logf("loudness of %q: %v", name, err)
 			continue
@@ -235,6 +255,7 @@ func (s *Server) measureDue() {
 				cur.On = !piano.ByEar[name]
 			}
 			cur.Anchors, cur.Measured = a, time.Now().UTC().Truncate(time.Second)
+			cur.Pedals = &ped
 			l.Collections[name] = cur
 			return nil
 		})
@@ -244,7 +265,8 @@ func (s *Server) measureDue() {
 		ms.mu.Lock()
 		delete(ms.asked, name)
 		ms.mu.Unlock()
-		s.logf("loudness of %q: %d pieces, %d notes: %d/%d/%d/%d/%d", name, a.Pieces, a.Notes, a.Loudest, a.Top01, a.Top1, a.Median, a.Softest1)
+		s.logf("loudness of %q: %d pieces, %d notes: %d/%d/%d/%d/%d; damper rests at %d (%.0f%% part lifted), mapped %d (%.0f%%)", name, a.Pieces, a.Notes,
+			a.Loudest, a.Top01, a.Top1, a.Median, a.Softest1, ped.Damper.Rest, ped.Damper.Half*100, ped.DamperMapped.Rest, ped.DamperMapped.Half*100)
 	}
 }
 
@@ -258,8 +280,9 @@ func busy(st deck.State) bool {
 	return true
 }
 
-// measureCollection reads the pieces' .kb files and works their figures out.
-func (s *Server) measureCollection(name string, ids []string) (piano.Anchors, error) {
+// measureCollection reads the pieces' .kb files and works their figures
+// out, and their pedal files (.lp, .sp) for their pedals' figures.
+func (s *Server) measureCollection(name string, ids []string) (piano.Anchors, piano.PedalSummary, error) {
 	ms := s.measures()
 	ms.mu.Lock()
 	ms.collection, ms.done, ms.total = name, 0, len(ids)
@@ -270,6 +293,7 @@ func (s *Server) measureCollection(name string, ids []string) (piano.Anchors, er
 		ms.mu.Unlock()
 	}()
 	var h piano.Histogram
+	var pedals piano.PedalSurvey
 	dir := s.Lib.Dir()
 	for i, id := range ids {
 		for busy(s.Deck.Status().State) {
@@ -281,13 +305,25 @@ func (s *Server) measureCollection(name string, ids []string) (piano.Anchors, er
 				h.Add(k)
 			}
 		}
+		perf := &se.Performance{}
+		for _, f := range []struct {
+			ext string
+			dst **se.Pedal
+		}{{".lp", &perf.Damper}, {".sp", &perf.Soft}} {
+			if b, err := os.ReadFile(filepath.Join(dir, id+f.ext)); err == nil {
+				*f.dst, _ = se.ParsePedal(b)
+			}
+		}
+		if perf.Damper != nil || perf.Soft != nil {
+			pedals.Add(perf)
+		}
 		ms.mu.Lock()
 		ms.done = i + 1
 		ms.mu.Unlock()
 	}
 	a := h.Anchors()
 	if !a.Valid() {
-		return a, errors.New("no audible notes to measure")
+		return a, piano.PedalSummary{}, errors.New("no audible notes to measure")
 	}
-	return a, nil
+	return a, pedals.Summary(), nil
 }

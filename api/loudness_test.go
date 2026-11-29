@@ -120,3 +120,115 @@ func TestLoudnessMapAtPlayback(t *testing.T) {
 		t.Fatalf("native velocities: %v", got)
 	}
 }
+
+// A converted piece's pedals reach the piano through the pedal map: a
+// damper drawn in steps at part-lifted depths rests where the Zenph files'
+// does, and each pedal change lifts the dampers to the strings. Switched
+// off, and for a native piece, the pedals play as recorded
+// (docs/LIBRARIES.md, "Pedal depth").
+func TestPedalMapAtPlayback(t *testing.T) {
+	e := newEnv(t)
+	type pedals struct{ damper, soft *se.Pedal }
+	played := make(chan pedals, 4)
+	e.in.PlayedPedals = func(d, s *se.Pedal) { played <- pedals{d, s} }
+
+	add := func(name, origin, grade, collection string) string {
+		perf := sim.Phrase(20 * se.TicksPerSecond)
+		n := int(perf.KB.End/se.DamperPeriod) + 1
+		var d []byte
+		for len(d) < n-1 { // steps of 0.6 to 1.4 s at 120 to 160, a 10 ms drop between
+			depth := byte(120 + 10*(len(d)/100%5))
+			for range 60 + 20*(len(d)/100%5) {
+				d = append(d, depth)
+			}
+			d = append(d, 0)
+		}
+		perf.Damper = &se.Pedal{Samples: d[:n]}
+		kb, lp, sp, err := perf.Encode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, _, err := e.lib.AddSet(name, kb, lp, sp, origin, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.lib.Update(p.ID, library.Patch{Grade: &grade, Collection: &collection}); err != nil {
+			t.Fatal(err)
+		}
+		return p.ID
+	}
+	play := func(id string) piano.PedalStats {
+		t.Helper()
+		if code, b := e.do("POST", "/api/v1/deck/play", map[string]any{"piece": id, "interrupt": true}); code != 202 {
+			t.Fatalf("play: %d %s", code, b)
+		}
+		var got pedals
+		select {
+		case got = <-played:
+		case <-time.After(10 * time.Second):
+			t.Fatal("nothing played")
+		}
+		e.do("POST", "/api/v1/deck/stop", nil)
+		e.waitState("idle")
+		return piano.MeasurePedal(got.damper, 10)
+	}
+	midi := add("transcribed", library.OriginMIDI, library.GradeTranscribed, "Test transcriptions")
+
+	st := play(midi)
+	if st.DownRest() < piano.DamperTarget-12 || st.HalfShare() > 0.05 || st.ShortLifts > 0 {
+		t.Fatalf("mapped: rests at %d, %.0f%% part lifted, %d of %d lifts short", st.DownRest(), st.HalfShare()*100, st.ShortLifts, st.Lifts)
+	}
+	if st.Lifts < 15 {
+		t.Fatalf("mapped: only %d lifts reach the strings", st.Lifts)
+	}
+
+	// Measured with the loudness: as recorded, and as mapped.
+	if code, b := e.do("POST", "/api/v1/loudness/measure?collection=Test%20transcriptions", nil); code != 202 {
+		t.Fatalf("measure: %d %s", code, b)
+	}
+	var view struct {
+		PedalsOn    bool `json:"pedals_on"`
+		Collections []loudnessView
+		Zenph       piano.PedalSummary `json:"zenph_pedals"`
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		_, b := e.do("GET", "/api/v1/loudness", nil)
+		json.Unmarshal(b, &view)
+		if len(view.Collections) == 1 && view.Collections[0].Pedals != nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("pedals not measured: %s", b)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	c := view.Collections[0]
+	if !view.PedalsOn || !c.PedalsOn || c.Pedals.Damper.Rest > 160 || c.Pedals.Damper.ShortLifts < 0.9 ||
+		c.Pedals.DamperMapped.Rest < piano.DamperTarget-12 || view.Zenph.Damper.Rest != 248 {
+		t.Fatalf("view: %+v %+v", c, view.Zenph)
+	}
+
+	// Off for the collection: as recorded (the speed limit keeps the
+	// dampers off the strings at each 10 ms drop).
+	if code, b := e.do("PUT", "/api/v1/loudness", map[string]any{"collections": map[string]any{"Test transcriptions": map[string]bool{"pedals_on": false}}}); code != 200 {
+		t.Fatalf("switch off: %d %s", code, b)
+	}
+	if st := play(midi); st.DownRest() > 165 || st.Lifts > 0 {
+		t.Fatalf("off: rests at %d, %d lifts", st.DownRest(), st.Lifts)
+	}
+	e.do("PUT", "/api/v1/loudness", map[string]any{"collections": map[string]any{"Test transcriptions": map[string]bool{"pedals_on": true}}})
+
+	// Off for all, then a native piece with the same pedal: as recorded.
+	if code, _ := e.do("PUT", "/api/v1/loudness", map[string]any{"pedals_on": false}); code != 200 {
+		t.Fatal("all off")
+	}
+	if st := play(midi); st.DownRest() > 165 {
+		t.Fatalf("all off: rests at %d", st.DownRest())
+	}
+	e.do("PUT", "/api/v1/loudness", map[string]any{"pedals_on": true})
+	native := add("native", library.OriginUpload, library.GradeNative, "")
+	if st := play(native); st.DownRest() > 165 {
+		t.Fatalf("native: rests at %d", st.DownRest())
+	}
+}

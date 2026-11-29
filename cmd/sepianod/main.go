@@ -63,6 +63,8 @@ func run(args []string) int {
 			return holidayCmd(args[1:])
 		case "work":
 			return workCmd(args[1:])
+		case "pedals":
+			return pedalsCmd(args[1:])
 		case "version", "-version", "--version":
 			fmt.Println("sepianod", version)
 			return 0

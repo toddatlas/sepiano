@@ -202,13 +202,29 @@ type CollectionLoudness struct {
 	Anchors  Anchors   `json:"anchors"`
 	On       bool      `json:"on"`
 	Measured time.Time `json:"measured"`
+	// The pedal map (pedalmap.go) is on unless PedalsOff; Pedals is how
+	// the collection's pedals measured, as recorded and as mapped.
+	PedalsOff bool          `json:"pedals_off,omitempty"`
+	Pedals    *PedalSummary `json:"pedals,omitempty"`
 }
 
 // Loudness is every converted collection's map, by collection name ("" for
-// converted pieces in no collection).
+// converted pieces in no collection). It holds the pedal maps' switches
+// too: on unless PedalsOff.
 type Loudness struct {
 	On          bool                          `json:"on"`
+	PedalsOff   bool                          `json:"pedals_off,omitempty"`
 	Collections map[string]CollectionLoudness `json:"collections"`
+}
+
+// MapsPedals says whether the pedal map applies to a piece of collection
+// and grade: converted MIDI, unless switched off for all or for its
+// collection.
+func (l Loudness) MapsPedals(collection, grade string) bool {
+	if l.PedalsOff || !Converted(grade) {
+		return false
+	}
+	return !l.Collections[collection].PedalsOff
 }
 
 // ByEar are the collections whose map starts off, to be decided by

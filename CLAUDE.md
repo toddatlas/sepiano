@@ -993,3 +993,34 @@ asked that nothing ever take over without asking, on every play button.
 - The owner's question about indexing as the library grows is answered
   in docs/LIBRARY-SCALE.md, "Adding pieces and recordings later": it
   keeps itself up to date; only `.json` files edited by hand need Rescan.
+
+## Status (2026-11-29, afternoon: pedal depth, the pedal map)
+
+The owner found Arrau's Chopin (ATEPP) "way too shallow" on the damper:
+at 100% it half-pedalled and cut notes short (110% helped). They asked
+for the Zenph files as the reference, every collection's pedals
+compared, piece by piece, Arrau first (docs/LIBRARIES.md, "Pedal
+depth").
+- **The tool:** `sepianod pedals` (`piano.MeasurePedal`): a library by
+  collection, an import manifest by source, or files; `-csv` per piece,
+  `-mapped` as played.
+- **Found:** the Zenph damper rests lightly (16–95) or well down (160+,
+  mostly 240–255), almost never between (3%), where the dampers part
+  lift. ATEPP's damper is flat steps at made-up depths, Arrau's Chopin
+  118–186, 61% of the time in that band, and every pedal change is a
+  10 ms drop that the speed limit turns into a dip the dampers never
+  feel (a third of the presses are one change split in two). 8,535 of
+  ATEPP's 8,545 pieces are drawn so, no other collection's.
+- **The pedal map** (`piano.MapPedals`, in `fitLoudness`, before the
+  fit): for converted pieces whose pedal is drawn in steps, each change
+  becomes a real lift (80 ms, split ones joined), the soft pedal's brief
+  gaps are filled, and both are deepened to rest at the Zenph files'
+  248. Arrau's Chopin then rests at 250, 1% part lifted, 94 presses a
+  minute (from 122), soft 3 a minute (from 44). Recorded pedals and
+  native files play as recorded. A switch for all and per collection
+  (in `loudness.json`); pedals measured with the loudness on the Pi and
+  shown on Fit by collection beside Zenph's.
+- Tested: `piano/pedalmap_test.go`, `TestPedalMapAtPlayback` (the
+  simulator now reports the pedals it reads, `sim.Instrument.PlayedPedals`).
+- **Not yet heard at the piano.** ATEPP's damper fit of 110% can go back
+  to 100% (it now only takes 250 to 255); left for the owner.
