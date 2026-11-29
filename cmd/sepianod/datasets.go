@@ -129,6 +129,28 @@ func datasetsCmd(args []string) int {
 
 // importItem uploads one piece and sets its details.
 func importItem(server string, it dsItem) (id string, dup bool, err error) {
+	if id, dup, err = uploadItem(server, it); err != nil {
+		return id, dup, err
+	}
+	base := strings.TrimRight(server, "/") + "/api/v1/pieces"
+	b, _ := json.Marshal(it.meta)
+	req, _ := http.NewRequest("PATCH", base+"/"+id, bytes.NewReader(b))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return id, dup, err
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return id, dup, fmt.Errorf("details: %s: %s", resp.Status, body)
+	}
+	return id, dup, nil
+}
+
+// uploadItem uploads one piece's files: its id, and whether the library
+// already had it.
+func uploadItem(server string, it dsItem) (id string, dup bool, err error) {
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	for _, f := range it.files {
@@ -165,18 +187,6 @@ func importItem(server string, it dsItem) (id string, dup bool, err error) {
 		id, dup = r.Duplicates[0].ID, true
 	default:
 		return "", false, errors.New("nothing was added")
-	}
-	b, _ := json.Marshal(it.meta)
-	req, _ := http.NewRequest("PATCH", base+"/"+id, bytes.NewReader(b))
-	req.Header.Set("Content-Type", "application/json")
-	resp, err = http.DefaultClient.Do(req)
-	if err != nil {
-		return id, dup, err
-	}
-	body, _ = io.ReadAll(resp.Body)
-	resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return id, dup, fmt.Errorf("details: %s: %s", resp.Status, body)
 	}
 	return id, dup, nil
 }
