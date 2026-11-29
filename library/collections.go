@@ -30,25 +30,42 @@ func Rank(instrument, preferred string) int {
 	return 4
 }
 
-// better reports whether a is the rendering to play rather than b.
-func better(a, b *Piece, preferred string) bool {
+// rankKeys is Rank from a piece's keys, with the preferred instrument in
+// lower case: no string is lowered for each comparison.
+func rankKeys(k *pieceKeys, preferredLower string) int {
+	switch {
+	case preferredLower != "" && k.inst == preferredLower:
+		return 0
+	case preferredLower != "" && strings.HasPrefix(k.inst, preferredLower):
+		return 1
+	case strings.HasPrefix(k.inst, "steinway"):
+		return 2
+	case k.inst == "":
+		return 3
+	}
+	return 4
+}
+
+// better reports whether a is the rendering to play rather than b
+// (preferredLower: the preferred instrument in lower case). It reads only
+// the pieces' keys, worked out once: it runs for every piece of every list
+// and album.
+func better(a, b *Piece, preferredLower string) bool {
 	// A starred rendering is the owner's choice.
 	if a.Favorite != b.Favorite {
 		return a.Favorite
 	}
-	if ra, rb := Rank(a.Instrument, preferred), Rank(b.Instrument, preferred); ra != rb {
+	ka, kb := a.k(), b.k()
+	if ra, rb := rankKeys(ka, preferredLower), rankKeys(kb, preferredLower); ra != rb {
 		return ra < rb
 	}
 	// Prefer a file that describes itself, then the plain name over marked
 	// copies ("_VAR1", "@HUNTING"), then a stable order.
-	if ha, hb := ParseHeader(a.HeaderText).Title != "", ParseHeader(b.HeaderText).Title != ""; ha != hb {
-		return ha
+	if ka.titled != kb.titled {
+		return ka.titled
 	}
-	marked := func(p *Piece) bool {
-		return strings.HasPrefix(p.SourceName, "_") || strings.HasPrefix(p.SourceName, "@")
-	}
-	if ma, mb := marked(a), marked(b); ma != mb {
-		return mb
+	if ka.marked != kb.marked {
+		return kb.marked
 	}
 	return a.ID < b.ID
 }
@@ -134,19 +151,25 @@ func (l *Library) albumIndex() *albumIdx {
 			by[p.Album] = append(by[p.Album], p)
 		}
 	}
+	prefLower := strings.ToLower(pref)
 	for name, ps := range by {
-		a := buildAlbum(name, ps, pref)
+		a := buildAlbum(name, ps, prefLower)
 		idx.albums[name] = &a
 		idx.names = append(idx.names, name)
 	}
 	l.mu.RUnlock()
-	sort.Slice(idx.names, func(i, j int) bool { return strings.ToLower(idx.names[i]) < strings.ToLower(idx.names[j]) })
+	lower := make(map[string]string, len(idx.names))
+	for _, n := range idx.names {
+		lower[n] = strings.ToLower(n)
+	}
+	sort.Slice(idx.names, func(i, j int) bool { return lower[idx.names[i]] < lower[idx.names[j]] })
 	l.alb = idx
 	return idx
 }
 
-// buildAlbum makes album name from its pieces.
-func buildAlbum(name string, pieces []*Piece, pref string) Album {
+// buildAlbum makes album name from its pieces (prefLower: the preferred
+// instrument in lower case).
+func buildAlbum(name string, pieces []*Piece, prefLower string) Album {
 	// One entry per track number, or per performance for unnumbered pieces.
 	type slot struct {
 		best  *Piece
@@ -164,7 +187,7 @@ func buildAlbum(name string, pieces []*Piece, pref string) Album {
 			slots[key] = s
 		}
 		s.count++
-		if s.best == nil || better(p, s.best, pref) {
+		if s.best == nil || better(p, s.best, prefLower) {
 			s.best = p
 		}
 	}

@@ -73,6 +73,11 @@ type Server struct {
 	libEvPending bool
 	libEvID      string
 
+	// The data folder's sizes, for the Backups card (dataSizes).
+	sizeMu           sync.Mutex
+	sizesAt          time.Time
+	sizeAll, sizeOwn int64
+
 	qmu   sync.Mutex
 	queue queue
 

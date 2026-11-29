@@ -42,17 +42,20 @@ type collectionInfo struct {
 func (s *Server) getFits(w http.ResponseWriter, r *http.Request) {
 	fs := s.fits()
 	byName := map[string]*collectionInfo{}
-	for _, p := range s.Lib.List(library.Filter{Hidden: "all"}) {
+	// One pass, no copy of the library (50,000 pieces).
+	s.Lib.Each(func(p library.Piece) {
 		if p.Collection == "" {
-			continue
+			return
 		}
 		c := byName[p.Collection]
 		if c == nil {
 			c = &collectionInfo{Name: p.Collection, CapturedOn: p.CapturedOn, Licence: p.Licence, Sample: p.ID}
 			byName[p.Collection] = c
+		} else if p.ID < c.Sample {
+			c.Sample = p.ID // the same sample each time
 		}
 		c.Pieces++
-	}
+	})
 	out := []collectionInfo{}
 	for _, c := range byName {
 		c.Fit = fs.Collections[c.Name]

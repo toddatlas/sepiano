@@ -92,6 +92,8 @@ func (l *Library) KeepIndex() {
 	l.idxKeep = true
 	if !l.idxOnDisk {
 		l.scheduleIndexLocked()
+	} else {
+		go l.warm()
 	}
 }
 
@@ -131,6 +133,17 @@ func (l *Library) indexTimer() {
 	if err := l.saveIndex(false); err != nil && l.Log != nil {
 		l.Log("library index: %v", err)
 	}
+	l.warm()
+}
+
+// warm works out the lists' numbering and the albums ahead of the app's
+// next visit, once the library has been quiet for a moment (and at start),
+// so that visit does not wait for them.
+func (l *Library) warm() {
+	l.mu.RLock()
+	l.listIndex()
+	l.mu.RUnlock()
+	l.albumIndex()
 }
 
 // saveIndex writes the index, unless the library changes while it is being

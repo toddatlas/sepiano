@@ -253,6 +253,7 @@ type Library struct {
 	rescans   int        // Rescans running: no index is written meanwhile
 
 	cache queryCache // recent list queries (query.go)
+	lists listCache  // the library numbered for lists (query.go)
 	albMu sync.Mutex
 	alb   *albumIdx // every album, until the library changes (collections.go)
 }

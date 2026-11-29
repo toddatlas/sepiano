@@ -1788,6 +1788,8 @@ function pieceTime(p) { return Date.parse(p.updated_at || p.added_at) || 0; }
 // the renderings of a performance; the list arrives a page at a time as it
 // is scrolled (docs/LIBRARY-SCALE.md).
 const LIB_PAGE = 100;
+// LIST_CHUNK: rows drawn at a time in lists fetched whole (albums, play lists).
+const LIST_CHUNK = 150;
 
 function libraryScreen(root, _params, ctx, opts = {}) {
   const favs = !!opts.favorites;
@@ -2408,6 +2410,14 @@ function collectionListScreen(root, ctx, cfg) {
   const countEl = h('p', { class: 'lib-count', 'aria-live': 'polite' });
   const list = h('ul', { class: 'list', role: 'list' });
   const body = h('div', null, h('p', { class: 'muted center' }, 'Loading…'));
+  let pending = []; // rows not drawn yet
+  const more = h('p', { class: 'muted center small', hidden: true }, 'Loading more…');
+  const watcher = 'IntersectionObserver' in window
+    ? new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) drawMore(); }, { rootMargin: '800px 0px' })
+    : null;
+  if (watcher) watcher.observe(more);
+  const onScroll = () => { if (!more.hidden && more.getBoundingClientRect().top < window.innerHeight + 800) drawMore(); };
+  if (!watcher) window.addEventListener('scroll', onScroll, { passive: true });
 
   root.append(
     ...libraryHead(cfg.section),
@@ -2415,7 +2425,8 @@ function collectionListScreen(root, ctx, cfg) {
     h('div', { class: 'filters' }, favFirstChip(() => render())),
     cfg.action && h('div', { class: 'coll-action' }, cfg.action()),
     countEl,
-    body);
+    body,
+    more);
 
   load();
 
@@ -2450,9 +2461,18 @@ function collectionListScreen(root, ctx, cfg) {
 
     if (!shown.length) {
       fill(body, emptyState(items.length > 0));
+      pending = [];
+      more.hidden = true;
     } else {
-      fill(list, ...shown.map(row));
+      // Drawn a chunk at a time as the list is scrolled: thousands of
+      // albums at once made the screen slow to open on a phone. Coming back,
+      // as many as were shown.
+      const first = Math.max(LIST_CHUNK, restoreScroll ? st.shown || 0 : 0);
+      fill(list, ...shown.slice(0, first).map(row));
+      pending = shown.slice(first);
       fill(body, list);
+      more.hidden = !pending.length;
+      if (watcher && !more.hidden) { watcher.unobserve(more); watcher.observe(more); } // may be in view already
       playingKey = null;
       markPlaying();
     }
@@ -2460,6 +2480,17 @@ function collectionListScreen(root, ctx, cfg) {
       restoreScroll = false;
       window.scrollTo(0, st.scroll);
     }
+  }
+
+  // drawMore adds the next chunk of rows.
+  function drawMore() {
+    if (!alive || !pending.length) return;
+    list.append(...pending.slice(0, LIST_CHUNK).map(row));
+    pending = pending.slice(LIST_CHUNK);
+    more.hidden = !pending.length;
+    if (watcher && !more.hidden) { watcher.unobserve(more); watcher.observe(more); } // still in view: look again
+    playingKey = null;
+    markPlaying();
   }
 
   function emptyState(filtered) {
@@ -2512,6 +2543,9 @@ function collectionListScreen(root, ctx, cfg) {
     unmount() {
       alive = false;
       st.scroll = window.scrollY;
+      st.shown = list.children.length;
+      if (watcher) watcher.disconnect();
+      else window.removeEventListener('scroll', onScroll);
     },
   };
 }

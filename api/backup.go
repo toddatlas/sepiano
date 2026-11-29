@@ -69,7 +69,31 @@ func backupBy(r *http.Request) string {
 // go in the data part; everything else in the library is library content.
 func (s *Server) ownPiece(id string) bool {
 	p, err := s.Lib.Get(id)
-	return err == nil && (p.Origin == library.OriginRecorded || p.Origin == library.OriginEdited || p.FromRecording)
+	return err == nil && ownPiece(p)
+}
+
+func ownPiece(p library.Piece) bool {
+	return p.Origin == library.OriginRecorded || p.Origin == library.OriginEdited || p.FromRecording
+}
+
+// dataSizes is what a full backup and a data backup would hold, in bytes:
+// one walk over the data folder (some 250,000 files with the whole
+// library), kept for ten minutes.
+func (s *Server) dataSizes() (all, own int64) {
+	s.sizeMu.Lock()
+	defer s.sizeMu.Unlock()
+	if !s.sizesAt.IsZero() && time.Since(s.sizesAt) < 10*time.Minute {
+		return s.sizeAll, s.sizeOwn
+	}
+	owned := map[string]bool{}
+	s.Lib.Each(func(p library.Piece) {
+		if ownPiece(p) {
+			owned[p.ID] = true
+		}
+	})
+	s.sizeAll, s.sizeOwn = dirBytes(s.DataDir, func(id string) bool { return owned[id] })
+	s.sizesAt = time.Now()
+	return s.sizeAll, s.sizeOwn
 }
 
 // recordBackup notes a backup in backup-state.json.
@@ -187,8 +211,9 @@ func (s *Server) backupLibrary(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) backupStatus(w http.ResponseWriter, r *http.Request) {
+	all, own := s.dataSizes()
 	out := map[string]any{"last": nil, "by": "", "pieces": 0, "bytes": 0, "part": "", "library": nil,
-		"data_bytes": dirBytes(s.DataDir, nil), "own_bytes": dirBytes(s.DataDir, s.ownPiece)}
+		"data_bytes": all, "own_bytes": own}
 	if b, err := os.ReadFile(s.backupStatePath()); err == nil {
 		var st backupState
 		if json.Unmarshal(b, &st) == nil && !st.Last.IsZero() {
@@ -203,12 +228,12 @@ func (s *Server) backupStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-// dirBytes is the size of what a backup would hold: everything, or with
-// own the data part (the library's pieces only those own accepts).
-func dirBytes(dir string, own func(id string) bool) int64 {
-	var n int64
+// dirBytes is the size of what a backup would hold: everything (all), and
+// the data part (own: the library's pieces only those own accepts), in one
+// walk.
+func dirBytes(dir string, own func(id string) bool) (all, owned int64) {
 	if dir == "" {
-		return 0
+		return 0, 0
 	}
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -222,17 +247,20 @@ func dirBytes(dir string, own func(id string) bool) int64 {
 			}
 			return nil
 		}
-		if own != nil && !d.IsDir() {
-			if name, ok := strings.CutPrefix(rel, "library/"); ok && !own(strings.TrimSuffix(name, path.Ext(name))) {
-				return nil
-			}
+		if d.IsDir() || !d.Type().IsRegular() {
+			return nil
 		}
-		if info, err := d.Info(); err == nil && d.Type().IsRegular() {
-			n += info.Size()
+		info, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		all += info.Size()
+		if name, ok := strings.CutPrefix(rel, "library/"); !ok || own == nil || own(strings.TrimSuffix(name, path.Ext(name))) {
+			owned += info.Size()
 		}
 		return nil
 	})
-	return n
+	return all, owned
 }
 
 // restoreReport says what a restore did.

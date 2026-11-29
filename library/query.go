@@ -26,6 +26,9 @@ type pieceKeys struct {
 	time                       int64  // updated, else added (Unix ns)
 	recorded                   bool   // RecordedHere
 	collection                 string // Collection, or NoCollection
+	inst                       string // Instrument in lower case (rankKeys)
+	titled                     bool   // its .kb header names it (better)
+	marked                     bool   // a marked copy, "_…" or "@…" (better)
 }
 
 // prepare works out p's keys from its fields.
@@ -35,7 +38,9 @@ func (p *Piece) prepare() {
 			p.SourceName, p.Instrument, p.RecordedOn, p.HeaderText, p.Award}, " ")),
 		composer: fold(p.Composer), title: fold(p.Title), performer: fold(p.Performer),
 		perf: "id:" + p.ID, tier: qualityTier(p), band: scoreBand(p), recorded: p.RecordedHere(),
-		collection: p.Collection,
+		collection: p.Collection, inst: strings.ToLower(p.Instrument),
+		titled: ParseHeader(p.HeaderText).Title != "",
+		marked: strings.HasPrefix(p.SourceName, "_") || strings.HasPrefix(p.SourceName, "@"),
 	}
 	if k.collection == "" {
 		k.collection = NoCollection
@@ -122,9 +127,9 @@ func scoreBand(p *Piece) int {
 // rank is a piece's place in "Best first" for a list: its tier, native SE
 // for this piano (the preferred instrument and its variants, and
 // recordings made here) first; and its score band.
-func (p *Piece) rank(preferred string) (tier, band int) {
+func (p *Piece) rank(preferredLower string) (tier, band int) {
 	k := p.k()
-	if k.tier == TierNative && (k.recorded || Rank(p.Instrument, preferred) <= 1) {
+	if k.tier == TierNative && (k.recorded || rankKeys(k, preferredLower) <= 1) {
 		return TierThisPiano, 0
 	}
 	return k.tier, k.band
@@ -325,25 +330,22 @@ func facetValue(p *Piece, key string) string {
 	return ""
 }
 
-// passes says whether p passes the filter on key (an unset filter passes
-// everything).
-func (q *Query) passes(p *Piece, key string) bool {
-	var want string
+// filterValue is the value q's filter on key asks for ("": none). The
+// collections are a set (q.collections).
+func (q *Query) filterValue(key string) string {
 	switch key {
 	case "composer":
-		want = q.Composer
+		return q.Composer
 	case "performer":
-		want = q.Performer
+		return q.Performer
 	case "instrument":
-		want = q.Instrument
+		return q.Instrument
 	case "origin":
-		want = q.Origin
+		return q.Origin
 	case "grade":
-		want = q.Grade
-	case "collection":
-		return len(q.collections) == 0 || q.collections[p.k().collection]
+		return q.Grade
 	}
-	return want == "" || facetValue(p, key) == want
+	return ""
 }
 
 // normal settles a query's defaults: the old "best" order, the
@@ -398,7 +400,7 @@ func (q Query) cacheKey() string {
 // Query returns one page of the list q asks for.
 func (l *Library) Query(q Query) Page {
 	q.normal()
-	q.preferredInstrument = l.Settings().PreferredInstrument
+	q.preferredInstrument = strings.ToLower(l.Settings().PreferredInstrument) // in lower case: rankKeys, better
 	key, gen := q.cacheKey(), l.generation()
 	l.cache.mu.Lock()
 	var hit *cachedList
@@ -446,25 +448,64 @@ func (l *Library) Query(q Query) Page {
 	return page
 }
 
-// makeList works out the whole list q asks for.
+// makeList works out the whole list q asks for: one pass over the pieces in
+// A to Z order, comparing whole numbers (listIndex), then a sort of the rows
+// by whole numbers.
 func (l *Library) makeList(q Query) cachedList {
 	words := strings.Fields(fold(q.Q))
 	var out cachedList
-	// The facets are always counted (cheap), so the pages after the first
-	// come from the same cached list.
-	counts := map[string]map[string]int{}
-	for _, k := range facetKeys {
-		counts[k] = map[string]int{}
-	}
-	collRank := map[string]int{} // each collection's best tier
-	type group struct {
-		pick  *Piece
-		count int
-	}
-	groups := map[string]*group{}
-	var order []string // groups in the order met (Each: piece ids)
 	l.mu.RLock()
-	for _, p := range l.pieces {
+	defer l.mu.RUnlock()
+	idx := l.listIndex()
+	n := len(idx.ps)
+	const coll, inst = facetCollection, facetInstrument
+	// The filters as value numbers: -1 not set; -2 a value no piece has.
+	var want [numFacets]int32
+	for f, key := range facetKeys {
+		want[f] = -1
+		if v := q.filterValue(key); v != "" {
+			if id, ok := idx.ids[f][v]; ok {
+				want[f] = id
+			} else {
+				want[f] = -2
+			}
+		}
+	}
+	var chosen []bool // the collections chosen, by number
+	if len(q.collections) > 0 {
+		chosen = make([]bool, len(idx.values[coll]))
+		for c := range q.collections {
+			if id, ok := idx.ids[coll][c]; ok {
+				chosen[id] = true
+			}
+		}
+	}
+	passes := func(f, i int) bool {
+		v := idx.facet[f][i]
+		if f == coll {
+			return chosen == nil || v >= 0 && chosen[v]
+		}
+		return want[f] == -1 || v == want[f]
+	}
+	var counts [numFacets][]int32
+	for f := range counts {
+		counts[f] = make([]int32, len(idx.values[f]))
+	}
+	collRank := make([]int8, len(idx.values[coll])) // each collection's best tier
+	for i := range collRank {
+		collRank[i] = 127
+	}
+	groups := idx.nperf
+	if q.Each {
+		groups = n
+	}
+	pick := make([]int32, groups) // the rendering to play, by group
+	count := make([]int32, groups)
+	for g := range pick {
+		pick[g] = -1
+	}
+	var order []int32 // groups in the order met
+	for i, p := range idx.ps {
 		k := p.k()
 		if q.Favorite && !p.Favorite || q.Recorded && !k.recorded {
 			continue
@@ -487,20 +528,20 @@ func (l *Library) makeList(q Query) cachedList {
 		}
 		// Which filters does p fail? A facet counts the pieces every other
 		// filter lets through.
-		failed, failedKey := 0, ""
-		for _, fk := range facetKeys {
-			if !q.passes(p, fk) {
+		failed, failedF := 0, -1
+		for f := range numFacets {
+			if !passes(f, i) {
 				failed++
-				failedKey = fk
+				failedF = f
 			}
 		}
-		for _, fk := range facetKeys {
-			if failed == 0 || failed == 1 && failedKey == fk {
-				if v := facetValue(p, fk); v != "" {
-					counts[fk][v]++
-					if fk == "collection" {
-						if t, _ := p.rank(q.preferredInstrument); !hasRank(collRank, v) || t < collRank[v] {
-							collRank[v] = t
+		for f := range numFacets {
+			if failed == 0 || failed == 1 && failedF == f {
+				if v := idx.facet[f][i]; v >= 0 {
+					counts[f][v]++
+					if f == coll {
+						if t, _ := p.rank(q.preferredInstrument); int8(t) < collRank[v] {
+							collRank[v] = int8(t)
 						}
 					}
 				}
@@ -508,46 +549,41 @@ func (l *Library) makeList(q Query) cachedList {
 		}
 		// The rows: every filter but the instrument, which picks the
 		// rendering within a performance.
-		if failed > 1 || failed == 1 && failedKey != "instrument" {
+		if failed > 1 || failed == 1 && failedF != inst {
 			continue
 		}
-		gk := k.perf
+		g := idx.perf[i]
 		if q.Each {
-			gk = p.ID
+			g = int32(i)
 		}
-		g := groups[gk]
-		if g == nil {
-			g = &group{}
-			groups[gk] = g
-			order = append(order, gk)
+		if count[g] == 0 {
+			order = append(order, g)
 		}
-		g.count++
-		switch {
-		case q.Instrument != "":
-			if p.Instrument == q.Instrument && (g.pick == nil || better(p, g.pick, q.preferredInstrument)) {
-				g.pick = p
-			}
-		case g.pick == nil || better(p, g.pick, q.preferredInstrument):
-			g.pick = p
+		count[g]++
+		if (want[inst] == -1 || idx.facet[inst][i] == want[inst]) && (pick[g] < 0 || better(p, idx.ps[pick[g]], q.preferredInstrument)) {
+			pick[g] = int32(i)
 		}
 	}
 	type row struct {
-		p          *Piece
-		n          int
+		az         int32 // the piece's place in A to Z
+		n          int32
 		tier, band int
+		time       int64
+		fav        bool
 	}
 	rows := make([]row, 0, len(order))
-	for _, gk := range order {
-		if g := groups[gk]; g.pick != nil {
-			t, b := g.pick.rank(q.preferredInstrument)
-			rows = append(rows, row{g.pick, g.count, t, b})
+	for _, g := range order {
+		if j := pick[g]; j >= 0 {
+			p := idx.ps[j]
+			t, b := p.rank(q.preferredInstrument)
+			rows = append(rows, row{j, count[g], t, b, p.k().time, p.Favorite})
 		}
 	}
 	// Favorites first, then the best (tiers, then score bands), then the
 	// chosen order.
 	cmp := func(a, b *row) int {
-		if q.FavoritesFirst && a.p.Favorite != b.p.Favorite {
-			if a.p.Favorite {
+		if q.FavoritesFirst && a.fav != b.fav {
+			if a.fav {
 				return -1
 			}
 			return 1
@@ -560,40 +596,34 @@ func (l *Library) makeList(q Query) cachedList {
 				return c
 			}
 		}
-		if q.Sort == "new" {
-			if ta, tb := a.p.k().time, b.p.k().time; ta != tb {
-				if ta > tb {
-					return -1
-				}
-				return 1
+		if q.Sort == "new" && a.time != b.time {
+			if a.time > b.time {
+				return -1
 			}
+			return 1
 		}
-		return cmpPieces(a.p, b.p)
+		return cmpInt(int(a.az), int(b.az))
 	}
 	sort.Slice(rows, func(i, j int) bool { return cmp(&rows[i], &rows[j]) < 0 })
-	l.mu.RUnlock()
 	out.rows = make([]*Piece, len(rows))
 	out.counts = make([]int, len(rows))
 	for i, r := range rows {
-		out.rows[i], out.counts[i] = r.p, r.n
+		out.rows[i], out.counts[i] = idx.ps[r.az], int(r.n)
 	}
+	// The facets, their values already in order.
 	out.facets = map[string][]Facet{}
-	for _, fk := range facetKeys {
-		fs := make([]Facet, 0, len(counts[fk]))
-		for v, n := range counts[fk] {
-			f := Facet{Value: v, Count: n}
-			if fk == "collection" {
-				f.Rank = collRank[v]
+	for f, key := range facetKeys {
+		fs := []Facet{}
+		for v, c := range counts[f] {
+			if c > 0 {
+				fc := Facet{Value: idx.values[f][v], Count: int(c)}
+				if f == coll {
+					fc.Rank = int(collRank[v])
+				}
+				fs = append(fs, fc)
 			}
-			fs = append(fs, f)
 		}
-		sort.Slice(fs, func(i, j int) bool {
-			if c := natCompare(fold(fs[i].Value), fold(fs[j].Value)); c != 0 {
-				return c < 0
-			}
-			return fs[i].Value < fs[j].Value
-		})
-		out.facets[fk] = fs
+		out.facets[key] = fs
 	}
 	return out
 }
@@ -620,6 +650,15 @@ func (l *Library) Values(field string) ([]string, bool) {
 	}[field]
 	if get == nil {
 		return nil, false
+	}
+	// The filter menus' values are already numbered in order (listIndex).
+	for f, key := range facetKeys {
+		if key == field && key != "collection" {
+			l.mu.RLock()
+			vs := slices.Clone(l.listIndex().values[f])
+			l.mu.RUnlock()
+			return vs, true
+		}
 	}
 	seen := map[string]bool{}
 	l.mu.RLock()
@@ -653,7 +692,7 @@ type Related struct {
 
 // Related returns what is related to piece id.
 func (l *Library) Related(id string) (Related, error) {
-	pref := l.Settings().PreferredInstrument
+	pref := strings.ToLower(l.Settings().PreferredInstrument)
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	p, ok := l.pieces[id]
@@ -717,7 +756,92 @@ func (l *Library) Each(f func(Piece)) {
 // added, changed or removed.
 func (l *Library) Generation() uint64 { return l.generation() }
 
-func hasRank(m map[string]int, k string) bool {
-	_, ok := m[k]
-	return ok
+// listIndex numbers the library, once per change, so that a list is one pass
+// over whole numbers (makeList): every piece in A to Z order (sorting 50,000
+// titles takes the Pi a second or two), the performance each renders, and
+// its value for each filter menu, the values themselves numbered in order.
+type listIndex struct {
+	gen    uint64
+	ps     []*Piece // A to Z (cmpPieces)
+	perf   []int32  // the performance of ps[i]: its renderings share it
+	nperf  int
+	facet  [numFacets][]int32  // the value number of ps[i] for facetKeys[f]; -1: none
+	values [numFacets][]string // the values, in order (natCompare, folded)
+	ids    [numFacets]map[string]int32
+}
+
+// numFacets is len(facetKeys); facetInstrument and facetCollection are
+// their places in it.
+const (
+	numFacets       = 6
+	facetInstrument = 2
+	facetCollection = 5
+)
+
+type listCache struct {
+	mu  sync.Mutex
+	idx *listIndex
+}
+
+// listIndex returns the library numbered, until it changes. The caller
+// holds l.mu for reading.
+func (l *Library) listIndex() *listIndex {
+	gen := l.generation()
+	l.lists.mu.Lock()
+	defer l.lists.mu.Unlock()
+	if idx := l.lists.idx; idx != nil && idx.gen == gen && len(idx.ps) == len(l.pieces) {
+		return idx
+	}
+	idx := &listIndex{gen: gen}
+	idx.ps = make([]*Piece, 0, len(l.pieces))
+	for _, p := range l.pieces {
+		idx.ps = append(idx.ps, p)
+	}
+	sort.Slice(idx.ps, func(i, j int) bool { return cmpPieces(idx.ps[i], idx.ps[j]) < 0 })
+	perfs := map[string]int32{}
+	idx.perf = make([]int32, len(idx.ps))
+	for i, p := range idx.ps {
+		k := p.k().perf
+		id, ok := perfs[k]
+		if !ok {
+			id = int32(len(perfs))
+			perfs[k] = id
+		}
+		idx.perf[i] = id
+	}
+	idx.nperf = len(perfs)
+	for f, key := range facetKeys {
+		seen := map[string]bool{}
+		for _, p := range idx.ps {
+			if v := facetValue(p, key); v != "" {
+				seen[v] = true
+			}
+		}
+		type val struct{ v, folded string }
+		vals := make([]val, 0, len(seen))
+		for v := range seen {
+			vals = append(vals, val{v, fold(v)})
+		}
+		sort.Slice(vals, func(i, j int) bool {
+			if c := natCompare(vals[i].folded, vals[j].folded); c != 0 {
+				return c < 0
+			}
+			return vals[i].v < vals[j].v
+		})
+		idx.values[f] = make([]string, len(vals))
+		idx.ids[f] = make(map[string]int32, len(vals))
+		for i, v := range vals {
+			idx.values[f][i] = v.v
+			idx.ids[f][v.v] = int32(i)
+		}
+		idx.facet[f] = make([]int32, len(idx.ps))
+		for i, p := range idx.ps {
+			idx.facet[f][i] = -1
+			if v := facetValue(p, key); v != "" {
+				idx.facet[f][i] = idx.ids[f][v]
+			}
+		}
+	}
+	l.lists.idx = idx
+	return idx
 }
