@@ -135,7 +135,7 @@ function median(values) {
 export function editHref(id) { return '#/piece/' + encodeURIComponent(id) + '/edit'; }
 
 export function editorScreen(root, [id], ui) {
-  const { h, fill, setText, icon, api, toast, noteName, isBlackKey, app, isStatus, applyReplyStatus } = ui;
+  const { h, fill, setText, icon, api, toast, noteName, isBlackKey, app, isStatus, applyReplyStatus, interruptible } = ui;
   const path = '/pieces/' + encodeURIComponent(id);
   let alive = true;
   let piece = null;
@@ -964,9 +964,10 @@ export function editorScreen(root, [id], ui) {
     const from = Math.max(0, Math.min(Math.round(cursor), doc.end));
     const body = requestBody();
     body.from = from;
-    previews.set(id, from);
     try {
-      const r = await api('POST', path + '/preview', body);
+      const r = await preview(body);
+      if (!r) return;
+      previews.set(id, from);
       if (isStatus(r)) applyReplyStatus(r);
       toast(`Playing from ${fmtClock(from, 1)}. The piano starts in a few seconds.`);
     } catch (err) {
@@ -982,14 +983,22 @@ export function editorScreen(root, [id], ui) {
     const body = requestBody();
     body.from = range.a;
     body.to = range.b;
-    previews.set(id, range.a);
     try {
-      const r = await api('POST', path + '/preview', body);
+      const r = await preview(body);
+      if (!r) return;
+      previews.set(id, range.a);
       if (isStatus(r)) applyReplyStatus(r);
       toast(`Playing ${fmtClock(range.a, 1)} to ${fmtClock(range.b, 1)}. The piano starts in a few seconds.`);
     } catch (err) {
       toast(err.message, 'error');
     }
+  }
+
+  // preview sends a preview. While the piano plays something else (not a
+  // preview) it asks first: nothing takes over without asking. Null when
+  // the person chose to keep listening.
+  function preview(body) {
+    return interruptible('the edited version', (interrupt) => api('POST', path + '/preview', { ...body, interrupt }), { again: PREVIEW_PERFORMER });
   }
 
   function ourPreview(s) {

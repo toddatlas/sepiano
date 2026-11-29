@@ -56,6 +56,8 @@ type editRequest struct {
 	To      int64      `json:"to"` // preview: stop here (0: to the end)
 	// Corrected says the recording corrections are in these notes.
 	Corrected bool `json:"corrected"`
+	// Interrupt (preview): stop what is playing, if it is not a preview.
+	Interrupt bool `json:"interrupt"`
 	// Others replaces the events that are not notes (as GET gives them),
 	// moved with the time edits; left out, they stay as they are.
 	Others *[][4]int64 `json:"others"`
@@ -229,6 +231,10 @@ func (s *Server) saveEdit(w http.ResponseWriter, r *http.Request) {
 func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 	p, d, req, ok := s.editedDoc(w, r)
 	if !ok {
+		return
+	}
+	if s.mayStart(req.Interrupt, PreviewPerformer) != nil {
+		failPlaying(w)
 		return
 	}
 	if req.From < 0 || req.From > int64(d.End) {

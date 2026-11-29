@@ -4,12 +4,14 @@ import (
 	"bufio"
 	"compress/gzip"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"sepiano/deck"
 	"sepiano/library"
 	"sepiano/se"
 	"sepiano/sim"
@@ -189,5 +191,102 @@ func TestLibraryEventsBundled(t *testing.T) {
 	}
 	if n, id := count(3 * time.Second); n != 1 || id != "" {
 		t.Fatalf("%d events at the end (id %q), want 1 naming no piece", n, id)
+	}
+}
+
+// Nothing takes over the piano without asking: while a piece plays, playing
+// a piece, an album, an Up next item or an editor preview is refused unless
+// it says interrupt; one preview may replace another.
+func TestNoTakeoverWithoutAsking(t *testing.T) {
+	e := newEnv(t)
+	var ids []string
+	for i := range 3 {
+		// Five minutes each: the simulator plays ten times as fast here.
+		kb, lp, sp, _ := sim.Phrase(uint32((300 + i) * se.TicksPerSecond)).Encode()
+		r := e.upload(map[string][]byte{"t.kb": kb, "t.lp": lp, "t.sp": sp})
+		ids = append(ids, r.Added[0].ID)
+	}
+	album := "Two"
+	for i, id := range ids[1:] {
+		title := fmt.Sprintf("Track %d", i+1) // pieces of one title are one track
+		if _, err := e.lib.Update(id, library.Patch{Album: &album, Title: &title}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code, b := e.do("POST", "/api/v1/deck/play", map[string]any{"piece": ids[0]}); code != 202 {
+		t.Fatalf("play: %d %s", code, b)
+	}
+	e.waitState("playing")
+	refused := func(what string, code int, b []byte) {
+		t.Helper()
+		if code != 409 || !strings.Contains(string(b), `"playing":true`) {
+			t.Fatalf("%s while playing: %d %s", what, code, b)
+		}
+	}
+	code, b := e.do("POST", "/api/v1/deck/play", map[string]any{"piece": ids[1]})
+	refused("a piece", code, b)
+	code, b = e.do("POST", "/api/v1/deck/play", map[string]any{"album": album, "start": 1})
+	refused("a track of an album", code, b)
+	e.do("POST", "/api/v1/queue", map[string]any{"piece": ids[2]})
+	code, b = e.do("POST", "/api/v1/queue/0/play?kind=piece&id="+ids[2], nil)
+	refused("an Up next item", code, b)
+	code, b = e.do("POST", "/api/v1/pieces/"+ids[1]+"/preview", map[string]any{"from": 0})
+	refused("a preview", code, b)
+	code, b = e.do("POST", "/api/v1/piano/audition", map[string]any{"note": 60})
+	refused("test notes", code, b)
+
+	// "Play next" on an album's second track queues the album from there.
+	code, b = e.do("POST", "/api/v1/queue?next=1", map[string]any{"album": album, "start": 1})
+	var q struct{ Items []upNextItem }
+	if code != 200 || json.Unmarshal(b, &q) != nil || len(q.Items) != 2 || q.Items[0].Start != 1 ||
+		q.Items[0].Title != album || q.Items[0].Detail != "From track 2, “Track 2” · 1 track" {
+		t.Fatalf("an album's track queued: %d %s", code, b)
+	}
+	if code, b := e.do("POST", "/api/v1/queue?next=1", map[string]any{"album": album, "start": 2}); code != 400 {
+		t.Fatalf("a track the album lacks: %d %s", code, b)
+	}
+	if code, b := e.do("POST", "/api/v1/queue/0/play?interrupt=1&kind=album&id="+album, nil); code != 202 {
+		t.Fatalf("the queued track played now: %d %s", code, b)
+	}
+	waitFor(t, e, func(s deck.Status) bool { return s.State == "playing" && s.Piece != nil && s.Piece.ID == ids[2] })
+	if code, b := e.do("POST", "/api/v1/deck/play", map[string]any{"piece": ids[0], "interrupt": true}); code != 202 {
+		t.Fatalf("back to the first piece: %d %s", code, b)
+	}
+	waitFor(t, e, func(s deck.Status) bool { return s.State == "playing" && s.Piece != nil && s.Piece.ID == ids[0] })
+	if st := e.status(); st.Piece == nil || st.Piece.ID != ids[0] {
+		t.Fatalf("the piece playing changed: %+v", st.Piece)
+	}
+
+	// "Play now": the album takes over.
+	if code, b := e.do("POST", "/api/v1/deck/play", map[string]any{"album": album, "interrupt": true}); code != 202 {
+		t.Fatalf("play now: %d %s", code, b)
+	}
+	waitFor(t, e, func(s deck.Status) bool { return s.State == "playing" && s.Piece != nil && s.Piece.ID == ids[1] })
+
+	// A preview, asked for; then another replaces it without asking.
+	if code, b := e.do("POST", "/api/v1/pieces/"+ids[0]+"/preview", map[string]any{"from": 0, "interrupt": true}); code != 202 {
+		t.Fatalf("preview: %d %s", code, b)
+	}
+	waitFor(t, e, func(s deck.Status) bool {
+		return s.State == "playing" && s.Piece != nil && s.Piece.Performer == PreviewPerformer
+	})
+	if code, b := e.do("POST", "/api/v1/pieces/"+ids[0]+"/preview", map[string]any{"from": 8000}); code != 202 {
+		t.Fatalf("a preview over a preview: %d %s", code, b)
+	}
+	waitFor(t, e, func(s deck.Status) bool {
+		return s.State == "playing" && s.Piece != nil && s.Piece.Performer == PreviewPerformer
+	})
+	// Test notes over a preview are asked about too; then they replace
+	// each other without asking.
+	code, b = e.do("POST", "/api/v1/piano/audition", map[string]any{"note": 60})
+	refused("test notes over a preview", code, b)
+	if code, b := e.do("POST", "/api/v1/piano/audition", map[string]any{"note": 60, "interrupt": true}); code != 202 {
+		t.Fatalf("test notes, asked for: %d %s", code, b)
+	}
+	waitFor(t, e, func(s deck.Status) bool {
+		return s.State == "playing" && s.Piece != nil && s.Piece.Performer == VoicingPerformer
+	})
+	if code, b := e.do("POST", "/api/v1/piano/audition", map[string]any{"note": 62}); code != 202 {
+		t.Fatalf("test notes over test notes: %d %s", code, b)
 	}
 }

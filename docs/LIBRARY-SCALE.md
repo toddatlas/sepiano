@@ -112,9 +112,11 @@ piece's page opens at once.
 - Invalidation (`library/index.go`): every metadata write removes the
   index first (`unindex`, inside the library lock writers hold for their
   whole change, with a generation counter); a background writer
-  (`KeepIndex`, sepianod only) saves a new one 5 s after the last change
-  (at least every 3 minutes during an import), and renames it into place
-  only if the generation has not moved and no Rescan is running. `Close`
+  (`KeepIndex`, sepianod only) saves a new one once there have been 5 s
+  without a change, one write at a time (during an import, after it; a
+  "retry later" that became "retry now" kept it writing back to back,
+  2026-11-28), and renames it into place only if the generation has not
+  moved and no Rescan is running. `Close`
   saves at shutdown. At start-up: the index if its format and
   `metaVersion` match and it lists exactly the pieces Rescan would find
   from the folder's names (`ReadDir`, 0.05 s for 100,000 names);
@@ -250,3 +252,35 @@ list in one reply (`GET /pieces` without `view`), 3.3 s and 6.5 MB.
 The service idled at about a third of one core: the serial port read a
 byte or two at a time. Fixed 2026-11-29 (docs/SE-SERIAL-PROTOCOL.md):
 6–7% of a core with the piano idle.
+
+## Adding pieces and recordings later (the owner asked, 2026-11-29)
+
+Nothing needs doing by hand, and no new feature is needed: the index
+keeps itself up to date.
+
+- **A recording made at the piano, an upload, an import, an edited copy,
+  a change of title or star, hiding a piece:** each goes through the
+  library, which drops the index file at once and counts a new
+  generation. Every list is worked out from the pieces in memory, so a
+  new recording shows in Recordings, search and its album straight
+  away. The library's numbering (A to Z order, performances, filter
+  values) and the albums are made again by the service itself once
+  changes stop for a moment (a list asked for before that waits for it,
+  a little longer than usual), and the index file is written again 5
+  seconds after the last change.
+- **A big import** (thousands of pieces): the same, in bursts. The apps
+  are told about changes at most every 3 seconds, and the index is
+  written once the import ends. Browsing stays usable during it; the
+  piano link is never starved (the import pauses while the piano plays).
+- **The only case that needs a button:** a piece's `.json` edited by
+  hand on the Pi while the service is stopped. Status → **Rescan** reads
+  every file again and makes a new index. Nothing in the app does that.
+- **If the index file is damaged or missing** (a power cut while it was
+  written), the service reads the pieces' own files at start (about 2 s
+  on the Pi from a warm disk, a minute or two from cold) and writes a new
+  index. Nothing is lost: each piece's `.json` is the record; the index
+  is only a fast copy.
+- **How big can it get?** At 50,000 pieces every request takes
+  0.03–0.15 s. The work grows with the number of pieces, in whole-number
+  passes; twice the library would be about twice those times, still well
+  under half a second.

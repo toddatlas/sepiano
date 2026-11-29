@@ -386,7 +386,7 @@ func TestAlbumAndPlaylistPlayback(t *testing.T) {
 	waitFor(t, e, func(s deck.Status) bool {
 		return s.State == "playing" && s.Collection != nil && s.Collection.Start == 0
 	})
-	if code, _ := e.do("POST", "/api/v1/deck/play", map[string]any{"album": album, "start": 2}); code != 202 {
+	if code, _ := e.do("POST", "/api/v1/deck/play", map[string]any{"album": album, "start": 2, "interrupt": true}); code != 202 {
 		t.Fatalf("play from track 3: %d", code)
 	}
 	waitFor(t, e, func(s deck.Status) bool {
@@ -402,7 +402,7 @@ func TestAlbumAndPlaylistPlayback(t *testing.T) {
 	}
 	var pl struct{ ID string }
 	json.Unmarshal(b, &pl)
-	if code, b := e.do("POST", "/api/v1/deck/play", map[string]any{"playlist": pl.ID}); code != 202 {
+	if code, b := e.do("POST", "/api/v1/deck/play", map[string]any{"playlist": pl.ID, "interrupt": true}); code != 202 {
 		t.Fatalf("play play list: %d %s", code, b)
 	}
 	waitFor(t, e, func(s deck.Status) bool {
@@ -529,7 +529,7 @@ func TestVoicing(t *testing.T) {
 
 	// Switched off, the same piece plays as recorded.
 	e.do("PUT", "/api/v1/piano/voicing", map[string]any{"on": false, "trims": map[string]int{"60": 10}})
-	if code, _ := e.do("POST", "/api/v1/deck/play", map[string]string{"piece": id}); code != 202 {
+	if code, _ := e.do("POST", "/api/v1/deck/play", map[string]any{"piece": id, "interrupt": true}); code != 202 {
 		t.Fatal("play again")
 	}
 	time.Sleep(300 * time.Millisecond)
@@ -537,7 +537,7 @@ func TestVoicing(t *testing.T) {
 		t.Errorf("voiced while off: %+v", st)
 	}
 
-	if code, b := e.do("POST", "/api/v1/piano/audition", map[string]int{"note": 60}); code != 202 {
+	if code, b := e.do("POST", "/api/v1/piano/audition", map[string]any{"note": 60, "interrupt": true}); code != 202 {
 		t.Fatalf("audition: %d %s", code, b)
 	}
 	time.Sleep(300 * time.Millisecond)
@@ -1418,7 +1418,7 @@ func TestSeek(t *testing.T) {
 
 	// An album: from a point in its first track, the second follows.
 	album := "Bach: The Goldberg Variations (Glenn Gould, 1955)"
-	if code, b := e.do("POST", "/api/v1/deck/play", map[string]any{"album": album}); code != 202 {
+	if code, b := e.do("POST", "/api/v1/deck/play", map[string]any{"album": album, "interrupt": true}); code != 202 {
 		t.Fatalf("play album: %d %s", code, b)
 	}
 	waitFor(t, e, func(s deck.Status) bool { return s.State == "playing" && s.Collection != nil && len(s.Tracks) == 2 })
@@ -1588,10 +1588,10 @@ func TestUpNextSkip(t *testing.T) {
 	if _, b := e.do("GET", "/api/v1/queue", nil); strings.Contains(string(b), ids[1]) || !strings.Contains(string(b), ids[2]) {
 		t.Fatalf("up next after next: %s", b)
 	}
-	if code, _ := e.do("POST", "/api/v1/queue/0/play?kind=piece&id=nosuch", nil); code != 404 {
+	if code, _ := e.do("POST", "/api/v1/queue/0/play?kind=piece&id=nosuch&interrupt=1", nil); code != 404 {
 		t.Fatalf("stale item: %d", code)
 	}
-	if code, b := e.do("POST", "/api/v1/queue/0/play?kind=piece&id="+ids[2], nil); code != 202 {
+	if code, b := e.do("POST", "/api/v1/queue/0/play?interrupt=1&kind=piece&id="+ids[2], nil); code != 202 {
 		t.Fatalf("play item: %d %s", code, b)
 	}
 	waitFor(t, e, func(s deck.Status) bool { return s.State == "playing" && s.Piece != nil && s.Piece.ID == ids[2] })
@@ -1623,7 +1623,7 @@ func TestPlayHistory(t *testing.T) {
 		return r.Entries
 	}
 	for _, id := range ids {
-		e.do("POST", "/api/v1/deck/play", map[string]any{"piece": id})
+		e.do("POST", "/api/v1/deck/play", map[string]any{"piece": id, "interrupt": true})
 		waitFor(t, e, func(s deck.Status) bool { return s.State == "playing" && s.Piece != nil && s.Piece.ID == id })
 	}
 	e.do("POST", "/api/v1/deck/seek", map[string]any{"piece": ids[1], "position_ms": 8000})
@@ -1661,7 +1661,7 @@ func TestPlayHistoryGroups(t *testing.T) {
 	kb, lp, sp, _ := sim.Phrase(uint32(25 * se.TicksPerSecond)).Encode()
 	single, _, _ := e.lib.AddSet("single", kb, lp, sp, library.OriginUpload, "Single")
 	album := "Bach: The Goldberg Variations (Glenn Gould, 1955)"
-	e.do("POST", "/api/v1/deck/play", map[string]any{"album": album})
+	e.do("POST", "/api/v1/deck/play", map[string]any{"album": album, "interrupt": true})
 	waitFor(t, e, func(s deck.Status) bool { return s.State == "playing" && s.Collection != nil })
 	for i := 1; i <= 2; i++ {
 		e.do("POST", "/api/v1/deck/next", nil)
@@ -1669,7 +1669,7 @@ func TestPlayHistoryGroups(t *testing.T) {
 			return s.State == "playing" && s.Collection != nil && s.Collection.Start == i
 		})
 	}
-	e.do("POST", "/api/v1/deck/play", map[string]any{"piece": single.ID})
+	e.do("POST", "/api/v1/deck/play", map[string]any{"piece": single.ID, "interrupt": true})
 	waitFor(t, e, func(s deck.Status) bool { return s.State == "playing" && s.Piece != nil && s.Piece.ID == single.ID })
 	time.Sleep(200 * time.Millisecond)
 	var r struct {

@@ -31,6 +31,9 @@ type playRequest struct {
 	Pieces   []string `json:"pieces"`
 	Title    string   `json:"title"`
 	Start    int      `json:"start"`
+	// Interrupt stops what is playing (the person chose "Play now");
+	// without it a request while the piano plays is refused (mayStart).
+	Interrupt bool `json:"interrupt"`
 }
 
 type httpError struct {
@@ -211,6 +214,10 @@ func (s *Server) play(w http.ResponseWriter, r *http.Request) {
 	var req playRequest
 	if err := readJSON(r, &req); err != nil {
 		fail(w, 400, err.Error())
+		return
+	}
+	if s.mayStart(req.Interrupt, "") != nil {
+		failPlaying(w)
 		return
 	}
 	ids, coll, err := s.resolve(req)

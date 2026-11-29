@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -22,16 +23,34 @@ type upNextItem struct {
 	ID     string `json:"id"`   // piece or play list id, or album name
 	Title  string `json:"title"`
 	Detail string `json:"detail,omitempty"` // composer · performer, or "12 tracks"
+	// Start is the track an album or play list plays from (0, the first):
+	// a track's own Play button queues the rest from there.
+	Start int `json:"start,omitempty"`
 }
 
 func (it upNextItem) request() playRequest {
 	switch it.Kind {
 	case "album":
-		return playRequest{Album: it.ID}
+		return playRequest{Album: it.ID, Start: it.Start}
 	case "playlist":
-		return playRequest{Playlist: it.ID}
+		return playRequest{Playlist: it.ID, Start: it.Start}
 	}
 	return playRequest{Piece: it.ID}
+}
+
+// tracksDetail is a queued album's or play list's detail line: how many
+// tracks will play, and where it starts when not at its first track
+// ("From track 2, “I Got Rhythm” · 14 tracks").
+func (s *Server) tracksDetail(ids []string, start int) string {
+	n := tracksText(len(ids) - start)
+	if start <= 0 || start >= len(ids) {
+		return n
+	}
+	from := "From track " + strconv.Itoa(start+1)
+	if p, err := s.Lib.Get(ids[start]); err == nil && p.Title != "" {
+		from += ", “" + p.Title + "”"
+	}
+	return from + " · " + n
 }
 
 // MaxUpNext is how many things can wait in the queue.
@@ -53,8 +72,8 @@ func (s *Server) getUpNext(w http.ResponseWriter, r *http.Request) {
 }
 
 // addUpNext queues a piece, album or play list (the body is as for
-// /deck/play, without start): at the end, or first with ?next=1. When the
-// piano is idle it plays at once.
+// /deck/play; an album or play list from track `start`): at the end, or
+// first with ?next=1. When the piano is idle it plays at once.
 func (s *Server) addUpNext(w http.ResponseWriter, r *http.Request) {
 	var req playRequest
 	if err := readJSON(r, &req); err != nil {
@@ -70,23 +89,30 @@ func (s *Server) addUpNext(w http.ResponseWriter, r *http.Request) {
 		playError(w, err)
 		return
 	}
+	if req.Piece != "" {
+		req.Start = 0
+	}
+	if req.Start < 0 || req.Start >= len(ids) {
+		fail(w, 400, fmt.Sprintf("start must be between 0 and %d", len(ids)-1))
+		return
+	}
 	it := upNextItem{}
 	switch {
 	case req.Piece != "":
 		p, _ := s.Lib.Get(req.Piece)
 		it = upNextItem{Kind: "piece", ID: p.ID, Title: p.Title, Detail: strings.Join(nonEmpty(p.Composer, p.Performer), " · ")}
 	case req.Album != "":
-		it = upNextItem{Kind: "album", ID: req.Album, Title: req.Album, Detail: tracksText(len(ids))}
+		it = upNextItem{Kind: "album", ID: req.Album, Title: req.Album, Detail: s.tracksDetail(ids, req.Start), Start: req.Start}
 	default:
 		pl, _, _ := s.Lib.GetPlaylist(req.Playlist)
-		it = upNextItem{Kind: "playlist", ID: pl.ID, Title: pl.Name, Detail: tracksText(len(ids))}
+		it = upNextItem{Kind: "playlist", ID: pl.ID, Title: pl.Name, Detail: s.tracksDetail(ids, req.Start), Start: req.Start}
 	}
 	if st := s.Deck.Status().State; st == deck.Idle {
 		// Nothing plays: play it now.
 		ctx, cancel := cmdContext(r)
 		defer cancel()
 		ids, coll, _ := s.resolve(req)
-		if err := s.startQueue(ctx, ids, coll, 0, 0); err != nil {
+		if err := s.startQueue(ctx, ids, coll, req.Start, 0); err != nil {
 			playError(w, err)
 			return
 		}
@@ -156,7 +182,7 @@ func (s *Server) playUpNextAt(ctx context.Context, n int, kind, id string) error
 	s.upNextChanged()
 	ids, coll, err := s.resolve(it.request())
 	if err == nil {
-		err = s.startQueue(ctx, ids, coll, 0, 0)
+		err = s.startQueue(ctx, ids, coll, it.startIn(ids), 0)
 	}
 	return err
 }
@@ -167,6 +193,10 @@ func (s *Server) playUpNextItem(w http.ResponseWriter, r *http.Request) {
 	n, err := strconv.Atoi(r.PathValue("n"))
 	if err != nil {
 		fail(w, 404, "no such item in up next")
+		return
+	}
+	if s.mayStart(flag(r.URL.Query(), "interrupt"), "") != nil {
+		failPlaying(w)
 		return
 	}
 	ctx, cancel := cmdContext(r)
@@ -203,7 +233,7 @@ func (s *Server) playUpNext() {
 		ids, coll, err := s.resolve(it.request())
 		if err == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			err = s.startQueue(ctx, ids, coll, 0, 0)
+			err = s.startQueue(ctx, ids, coll, it.startIn(ids), 0)
 			cancel()
 		}
 		if err == nil {
@@ -229,4 +259,13 @@ func tracksText(n int) string {
 		return "1 track"
 	}
 	return strconv.Itoa(n) + " tracks"
+}
+
+// startIn is the track to start from in ids: the item's own, or the first
+// if the album or play list has since become shorter.
+func (it upNextItem) startIn(ids []string) int {
+	if it.Start < 0 || it.Start >= len(ids) {
+		return 0
+	}
+	return it.Start
 }

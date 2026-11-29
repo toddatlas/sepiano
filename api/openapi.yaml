@@ -58,9 +58,14 @@ paths:
         at a later track. For an album, each track plays in the preferred
         rendering (Steinway first; see Settings.preferred_instrument).
 
-        If something is already playing it is stopped first. Returns at once
-        (202) with the deck in `loading`; follow progress on `/events`. The
-        upload of the player program takes about 2 s.
+        **Nothing takes over without asking** (the owner, 2026-11-29). While
+        the piano plays, is paused, or is loading or stopping a piece, the
+        request is refused (409, `playing: true`) unless it says `interrupt`:
+        the person chose "Play now". The app asks first (Play now, Play
+        next, Add to Up next), and asks too when the service refuses. With
+        `interrupt`, what is playing is stopped first. Returns at once (202)
+        with the deck in `loading`; follow progress on `/events`. The upload
+        of the player program takes about 2 s.
       requestBody:
         required: true
         content:
@@ -74,11 +79,12 @@ paths:
                 pieces: { type: array, items: { type: string }, description: Piece ids, played in this order }
                 title: { type: string, description: "Name shown for `pieces` (default: the first piece's title)" }
                 start: { type: integer, minimum: 0, description: Track to begin with (0-based) }
+                interrupt: { type: boolean, description: "Stop what is playing (the person chose Play now)" }
       responses:
         "202": { $ref: "#/components/responses/Status" }
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Playing" }
         "503": { description: Piano offline or player program missing, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
   /deck/next:
@@ -145,7 +151,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, properties: { piece: { type: string }, album: { type: string }, playlist: { type: string } } }
+            schema:
+              type: object
+              properties:
+                piece: { type: string }
+                album: { type: string }
+                playlist: { type: string }
+                start: { type: integer, minimum: 0, description: "An album or play list from this track (0-based): a track's own Play button" }
       responses:
         "200": { description: "Queued: {items, started: false}" }
         "202": { description: "The piano was idle, so it plays now: {items, started: true}" }
@@ -161,11 +173,13 @@ paths:
       - { name: n, in: path, required: true, schema: { type: integer }, description: The place in Up next, 0 first }
       - { name: kind, in: query, schema: { type: string } }
       - { name: id, in: query, schema: { type: string }, description: "With kind: must match the item there" }
+      - { name: interrupt, in: query, schema: { type: string, enum: ["1"] }, description: "Stop what is playing (the person was asked); without it a busy piano refuses (409, playing)" }
     post:
       summary: Play one item of Up next now; it leaves the list, and the rest stay in order
       responses:
         "202": { $ref: "#/components/responses/Status" }
         "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Playing" }
   /history:
     get:
       summary: The play history, newest first
@@ -980,7 +994,9 @@ paths:
       description: |
         At four dynamics (velocity 64, 100, 256, 400), the note as recorded
         and then with a trim: `trim` if given, else the key's software trim
-        plus the offset.
+        plus the offset. While something else plays (not test notes), it is
+        refused unless `interrupt` (409, `playing`). The status shows
+        performer "Voicing".
       requestBody:
         required: true
         content:
@@ -991,10 +1007,11 @@ paths:
               properties:
                 note: { type: integer, minimum: 21, maximum: 108 }
                 trim: { type: integer }
+                interrupt: { type: boolean, description: "Stop what is playing (the person was asked)" }
       responses:
         "202": { $ref: "#/components/responses/Status" }
         "400": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Playing" }
 
   /deck/replay:
     post:
@@ -1163,7 +1180,9 @@ paths:
         Plays from tick `from`, after a second in which the pedals take
         their places. Notes already sounding at `from` are left out.
         Software voicing applies. The status shows the piece with performer
-        "Editor preview".
+        "Editor preview". A preview replaces another preview at once; while
+        anything else plays it is refused unless `interrupt` (409,
+        `playing`).
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -1176,6 +1195,7 @@ paths:
                 - type: object
                   properties:
                     from: { type: integer, description: Where to start, in ticks }
+                    interrupt: { type: boolean, description: "Stop what is playing (the person was asked)" }
       responses:
         "202":
           description: Started
@@ -1184,7 +1204,7 @@ paths:
               schema: { $ref: "#/components/schemas/Status" }
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Playing" }
         "503": { $ref: "#/components/responses/Error" }
 
   /keycheck:
@@ -1439,6 +1459,19 @@ components:
     Error:
       description: Error
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Playing:
+      description: |
+        The piano is playing (or paused, loading or stopping) and the request
+        did not say `interrupt` (`playing: true`); or, without `playing`,
+        another conflict. Nothing takes over without asking.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
+              playing: { type: boolean, description: "true: ask the person, then send again with interrupt" }
 
   schemas:
     Error:
@@ -1632,7 +1665,8 @@ components:
         kind: { type: string, enum: [piece, album, playlist] }
         id: { type: string, description: "The piece or play list id, or the album name" }
         title: { type: string }
-        detail: { type: string, description: "composer · performer, or \"12 tracks\"" }
+        detail: { type: string, description: "composer · performer, or \"12 tracks\" (\"From track 2, “…” · 11 tracks\")" }
+        start: { type: integer, description: "An album or play list plays from this track (0-based; left out: the first)" }
 
     PlaylistSummary:
       type: object

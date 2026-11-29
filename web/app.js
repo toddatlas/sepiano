@@ -384,9 +384,10 @@ function metaList(rows) {
 // ========================================================================= api
 
 class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, data = null) {
     super(message);
     this.status = status;
+    this.data = data; // the reply's JSON, if any
   }
 }
 
@@ -419,7 +420,7 @@ async function api(method, path, body, { contentType } = {}) {
     const msg = (data && typeof data.error === 'string' && data.error)
       || text.trim().slice(0, 200)
       || `Request failed (${res.status}).`;
-    throw new ApiError(res.status, msg);
+    throw new ApiError(res.status, msg, data);
   }
   return data;
 }
@@ -445,22 +446,52 @@ function applyReplyStatus(s) {
   if (!cur || Date.parse(s.since) > Date.parse(cur.since)) applyStatus(s);
 }
 
-// body: {piece}, {album} or {playlist}, with an optional 0-based `start`.
-// Shows Now Playing once the service has taken it. While something is
-// playing it asks first: play it now, next, or at the end of Up next (a
-// track chosen inside an album or play list, `start`, plays at once).
-async function startPlay(body, btn) {
+// Nothing takes over the piano without asking (the owner, 2026-11-29: "If
+// something is playing, when you go to play something else it should ask
+// you the questions, never hijack automatically"). Every Play asks while
+// the piano plays, is paused, or is loading or stopping a piece; only "Play
+// now" sends `interrupt`, and the service refuses a request without it
+// (409, "playing"), so a stale view of the piano asks too.
+const BUSY_STATES = new Set(['playing', 'paused', 'loading', 'stopping']);
+function pianoBusy() { return !!app.status && BUSY_STATES.has(app.status.state); }
+function isPlayingError(err) { return err instanceof ApiError && err.status === 409 && !!err.data && err.data.playing === true; }
+
+// askPlay asks what to do while the piano plays: 'now', 'next', 'end', or
+// null (keep listening).
+function askPlay() {
   const s = app.status;
-  const busyNow = s && ['playing', 'paused', 'loading', 'stopping'].includes(s.state);
-  if (busyNow && !Number.isInteger(body.start)) {
-    const what = await pickDialog({
-      title: 'The piano is playing',
-      items: [
-        { label: 'Play now', sub: 'Stops what is playing', value: 'now' },
-        { label: 'Play next', sub: 'When the piece playing ends', value: 'next' },
-        { label: 'Add to Up next', sub: upNextText(), value: 'end' },
-      ],
-    });
+  const playing = s && s.piece ? `“${s.piece.title || 'Untitled'}” is playing.` : '';
+  return pickDialog({
+    title: 'The piano is playing',
+    text: playing,
+    items: [
+      { label: 'Play now', sub: 'Stops what is playing', value: 'now' },
+      { label: 'Play next', sub: 'When the piece playing ends', value: 'next' },
+      { label: 'Add to Up next', sub: upNextText(), value: 'end' },
+    ],
+  });
+}
+
+// askInterrupt asks whether to stop what is playing for something that can
+// only play now (an Up next item, an editor preview).
+function askInterrupt(what) {
+  const s = app.status;
+  const playing = s && s.piece ? `“${s.piece.title || 'Untitled'}” is playing.` : 'The piano is playing.';
+  return confirmDialog({ title: 'The piano is playing', text: `${playing} Stop it and play ${what} now?`, ok: 'Play now' });
+}
+
+// body: {piece}, {album} or {playlist}, with an optional 0-based `start`
+// (a track of the album or play list). Shows Now Playing once the service
+// has taken it. While something is playing it asks first, always: play it
+// now, next, or at the end of Up next.
+async function startPlay(body, btn) {
+  let asked = false;
+  let what = 'now';
+  if (pianoBusy()) {
+    what = await askPlay();
+    asked = true;
+  }
+  for (;;) {
     if (!what) return;
     if (what !== 'now') {
       if (btn) btn.disabled = true;
@@ -475,11 +506,51 @@ async function startPlay(body, btn) {
       }
       return;
     }
+    if (btn) btn.disabled = true;
+    try {
+      const r = await api('POST', '/deck/play', { ...body, interrupt: asked });
+      if (isStatus(r)) applyReplyStatus(r);
+      location.hash = '#/';
+      return;
+    } catch (err) {
+      if (isPlayingError(err) && !asked) {
+        // The piano started something since this page last heard: ask.
+        what = await askPlay();
+        asked = true;
+        continue;
+      }
+      toast(err.message, 'error');
+      return;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
-  if (btn) btn.disabled = true;
-  const ok = await command('/deck/play', body);
-  if (btn) btn.disabled = false;
-  if (ok) location.hash = '#/';
+}
+
+// interruptible sends a request that plays something at once (an Up next
+// item, an editor preview, test notes): while the piano plays it asks
+// first, and asks if the service says the piano is playing.
+// `send(interrupt)` makes the request; the result is its reply, or null
+// (the person chose to keep listening). `again` is the performer of what
+// may replace itself without asking (api.PreviewPerformer, "Voicing"),
+// as the service allows too.
+async function interruptible(what, send, { again = '' } = {}) {
+  let asked = false;
+  const s = app.status;
+  const same = again && s && s.piece && s.piece.performer === again;
+  if (pianoBusy() && !same) {
+    if (!(await askInterrupt(what))) return null;
+    asked = true;
+  }
+  try {
+    return await send(asked);
+  } catch (err) {
+    if (isPlayingError(err) && !asked) {
+      if (!(await askInterrupt(what))) return null;
+      return send(true);
+    }
+    throw err;
+  }
 }
 
 // Up next: what plays when the current piece ends (api/queue.go).
@@ -1083,7 +1154,7 @@ function frame() {
 // ====================================================================== router
 
 // What the editor (editor.js) uses from this file.
-const UI = { h, fill, setText, icon, api, command, toast, noteName, isBlackKey, app, isStatus, applyReplyStatus, pieceHref };
+const UI = { h, fill, setText, icon, api, command, toast, noteName, isBlackKey, app, isStatus, applyReplyStatus, pieceHref, interruptible };
 
 // `back: true` goes to the library section last shown; an object names its own.
 const ROUTES = [
@@ -1309,7 +1380,7 @@ function nowPlayingScreen(root) {
       upNextPlay,
       h('button', { class: 'btn btn-small', type: 'button', onclick: clearUpNext }, 'Clear')),
     upNextList,
-    h('p', { class: 'muted small' }, 'Each starts when the one before it ends (the piano takes a few seconds). Next skips to the first; a piece’s own play button plays it now. Stop leaves the list waiting. While a piece plays, a Play button elsewhere offers “Play next” or “Add to Up next”.'));
+    h('p', { class: 'muted small' }, 'Each starts when the one before it ends (the piano takes a few seconds). Next skips to the first; an item’s own play button plays it now, asking first while something plays. Stop leaves the list waiting. While a piece plays, a Play button elsewhere offers “Play next” or “Add to Up next”.'));
   function renderUpNext() {
     const items = app.upNext || [];
     upNextEl.hidden = !items.length;
@@ -1325,10 +1396,19 @@ function nowPlayingScreen(root) {
         onclick: (e) => playUpNextItem(i, it, e.currentTarget) }, icon('play')))));
   }
   // Plays an item now: it leaves Up next, and the others stay in order.
+  // An item played from the list starts at once: while the piano plays
+  // it asks first (never a takeover without asking).
   async function playUpNextItem(i, it, btn) {
     btn.disabled = true;
-    await command(`/queue/${i}/play?kind=${encodeURIComponent(it.kind)}&id=${encodeURIComponent(it.id)}`);
-    btn.disabled = false;
+    const path = `/queue/${i}/play?kind=${encodeURIComponent(it.kind)}&id=${encodeURIComponent(it.id)}`;
+    try {
+      const r = await interruptible(`“${it.title || 'this'}”`, (interrupt) => api('POST', path + (interrupt ? '&interrupt=1' : '')));
+      if (isStatus(r)) applyReplyStatus(r);
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
   }
   async function removeUpNext(i, it) {
     try {
@@ -3857,7 +3937,10 @@ async function auditionKey(note, btn) {
   if (btn) btn.disabled = true;
   await flushVoicing();
   try {
-    const reply = await api('POST', '/piano/audition', { note });
+    // Test notes replace test notes; anything else playing is asked about.
+    const reply = await interruptible(`the test notes for ${noteName(note)}`,
+      (interrupt) => api('POST', '/piano/audition', { note, interrupt }), { again: 'Voicing' });
+    if (!reply) return;
     if (isStatus(reply)) applyReplyStatus(reply);
     toast(`Playing ${noteName(note)}: each dynamic as recorded, then with the trim.`);
   } catch (err) {

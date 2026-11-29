@@ -129,9 +129,15 @@ func (s *Server) audition(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Note int  `json:"note"`
 		Trim *int `json:"trim"`
+		// Interrupt: stop what is playing (not asked while test notes play).
+		Interrupt bool `json:"interrupt"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		fail(w, 400, err.Error())
+		return
+	}
+	if s.mayStart(req.Interrupt, VoicingPerformer) != nil {
+		failPlaying(w)
 		return
 	}
 	if req.Note < 21 || req.Note > 108 {
@@ -158,7 +164,7 @@ func (s *Server) audition(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	title := fmt.Sprintf("Test notes: %s, as recorded then %+d", lut.NoteName(req.Note), trim)
-	job := deck.Job{Piece: deck.PieceRef{Title: title, Performer: "Voicing"}, Dir: dir, Name: "t", Duration: p.Duration()}
+	job := deck.Job{Piece: deck.PieceRef{Title: title, Performer: VoicingPerformer}, Dir: dir, Name: "t", Duration: p.Duration()}
 	ctx, cancel := cmdContext(r)
 	defer cancel()
 	if err := s.Deck.Play(ctx, job); err != nil {

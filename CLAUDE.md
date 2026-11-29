@@ -966,3 +966,30 @@ and make it "seamless, fast and useful".
   owner played seven times, the Arrau Op. 10 Études album (ATEPP, fitted)
   among them; loading to playing about 4 s each time, no retransmits or
   NAKs over 26 MB.
+
+## Status (2026-11-29, afternoon: nothing takes over without asking)
+
+The owner went from a single piece to an album and the album took over at
+once, without the "Play now / Play next / Add to Up next" question. They
+asked that nothing ever take over without asking, on every play button.
+- The cause: a track's own Play button inside an album or play list (and
+  the History page's rows) skipped the question; the Up next list's play
+  buttons, the editor's previews and the Voicing screen's test notes
+  never asked at all; and the service took any request.
+- **Now** (`api/interrupt.go`, `mayStart`): while the piano plays, is
+  paused, or is loading or stopping a piece, the service refuses a play
+  request (409, `playing: true`) unless it says `interrupt` (the person
+  chose "Play now"). The app asks first on every play button
+  (`startPlay`, `interruptible`), and asks if the service refuses (a page
+  that had not heard the piano start). Previews replace previews, and test
+  notes test notes, without asking. Next, Previous, Replay and seeking
+  move within what plays, and Up next follows on by itself.
+- Up next keeps a track's place: "Play next" on an album's third track
+  queues the album from there (`upNextItem.Start`, "From track 3, …").
+- Tested: `TestNoTakeoverWithoutAsking`, and in the simulator every
+  button (piece, album, album track, other rendering, History rows, Up
+  next item, editor preview, test notes), each asking while something
+  played.
+- The owner's question about indexing as the library grows is answered
+  in docs/LIBRARY-SCALE.md, "Adding pieces and recordings later": it
+  keeps itself up to date; only `.json` files edited by hand need Rescan.
