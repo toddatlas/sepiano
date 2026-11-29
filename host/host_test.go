@@ -117,7 +117,14 @@ func fakeZ80(l *link.Link, prog *Program, want [3][]byte, gotKey chan<- byte) er
 	return nil
 }
 
+// The session over a simulated cable: plain, and as a real serial port is
+// driven (read in batches, written every SerialTick).
 func TestSessionAgainstSimulatedInstrument(t *testing.T) {
+	t.Run("plain", func(t *testing.T) { simulatedSession(t, false) })
+	t.Run("serial-like", func(t *testing.T) { simulatedSession(t, true) })
+}
+
+func simulatedSession(t *testing.T, serialLike bool) {
 	// a small performance written with the se package
 	dir := t.TempDir()
 	perf := &se.Performance{KB: &se.KB{Format: 0x0F, Model: 0x11, Text: "sim\r\n", End: 4000}}
@@ -150,8 +157,13 @@ func TestSessionAgainstSimulatedInstrument(t *testing.T) {
 	locked := func(b *bytes.Buffer) writerFunc {
 		return func(p []byte) (int, error) { capMu.Lock(); defer capMu.Unlock(); return b.Write(p) }
 	}
+	var hostPort link.Port = pc
+	var tick time.Duration
+	if serialLike {
+		hostPort, tick = gatherPort{pc, SerialGather}, SerialTick
+	}
 	go func() {
-		(&link.Pump{L: hostL, Port: pc, Baud: 57600, RawTx: locked(&capTx), RawRx: locked(&capRx)}).Run(ctx)
+		(&link.Pump{L: hostL, Port: hostPort, Baud: 57600, Tick: tick, RawTx: locked(&capTx), RawRx: locked(&capRx)}).Run(ctx)
 		close(exited)
 	}()
 	for !hostL.Up() {

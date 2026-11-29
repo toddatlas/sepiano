@@ -50,7 +50,63 @@ type ConnectOptions struct {
 	OnFrame func(out bool, f link.Frame)
 	RawRx   io.Writer
 	RawTx   io.Writer
+	// Tick is how often the link writes (link.Pump.Tick); a real serial
+	// port uses SerialTick.
+	Tick time.Duration
 }
+
+// A real serial port is read in batches and written every few milliseconds
+// (2026-11-29). The link keeps the line busy both ways, as the original
+// did: some 5,700 bytes a second from the piano even when idle. Read as
+// they came, a byte or two at a time, and written every 2 ms, they woke the
+// service some 21,000 times a second and kept a third of a Pi core busy
+// with the piano doing nothing. Waiting SerialGather before each read
+// lets a dozen or more bytes gather in the driver; writing every
+// SerialTick still keeps the line busy (the pump's 32 bytes of headroom
+// outlast the 22 bytes the line sends in 4 ms). Replies are at most a few
+// milliseconds later; the link's timeouts are hundreds.
+const (
+	SerialGather = 3 * time.Millisecond
+	SerialTick   = 4 * time.Millisecond
+)
+
+// gatherPort waits a moment before each read so that bytes arrive in
+// batches rather than one by one. The modem lines and Close pass through.
+type gatherPort struct {
+	link.Port
+	wait time.Duration
+}
+
+func (g gatherPort) Read(p []byte) (int, error) {
+	time.Sleep(g.wait)
+	return g.Port.Read(p)
+}
+
+func (g gatherPort) Close() error {
+	if c, ok := g.Port.(io.Closer); ok {
+		return c.Close()
+	}
+	return nil
+}
+
+func (g gatherPort) modem() modemPort {
+	if m, ok := g.Port.(modemPort); ok {
+		return m
+	}
+	return noModem{}
+}
+
+func (g gatherPort) SetDTR(on bool) error     { return g.modem().SetDTR(on) }
+func (g gatherPort) SetRTS(on bool) error     { return g.modem().SetRTS(on) }
+func (g gatherPort) ResetInputBuffer() error  { return g.modem().ResetInputBuffer() }
+func (g gatherPort) ResetOutputBuffer() error { return g.modem().ResetOutputBuffer() }
+
+type noModem struct{}
+
+func (noModem) SetDTR(bool) error        { return nil }
+func (noModem) SetRTS(bool) error        { return nil }
+func (noModem) ResetInputBuffer() error  { return nil }
+func (noModem) ResetOutputBuffer() error { return nil }
 
 // ErrNoResponse means the instrument did not answer the handshake.
 var ErrNoResponse = errors.New("no response from instrument")
@@ -86,7 +142,10 @@ func dial(ctx context.Context, path string, baud int, o ConnectOptions) (*Conn, 
 	port.SetReadTimeout(5 * time.Millisecond)
 	port.ResetInputBuffer()
 	port.ResetOutputBuffer()
-	c, err := ConnectOn(ctx, port, baud, o)
+	if o.Tick == 0 {
+		o.Tick = SerialTick
+	}
+	c, err := ConnectOn(ctx, gatherPort{port, SerialGather}, baud, o)
 	if errors.Is(err, ErrNoResponse) {
 		return nil, fmt.Errorf("%w on %s at %d baud", ErrNoResponse, path, baud)
 	} else if err != nil {
@@ -102,7 +161,7 @@ func ConnectOn(ctx context.Context, port Port, baud int, o ConnectOptions) (*Con
 		o.Wait = 250 * time.Millisecond
 	}
 	l := link.New()
-	p := &link.Pump{L: l, Port: port, Baud: baud, OnFrame: o.OnFrame, RawRx: o.RawRx, RawTx: o.RawTx}
+	p := &link.Pump{L: l, Port: port, Baud: baud, OnFrame: o.OnFrame, RawRx: o.RawRx, RawTx: o.RawTx, Tick: o.Tick}
 	pctx, stop := context.WithCancel(ctx)
 	c := &Conn{Link: l, Pump: p, Baud: baud, port: port, stop: stop, exited: make(chan struct{})}
 	p.Silence = o.Wait + 500*time.Millisecond
