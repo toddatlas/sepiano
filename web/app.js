@@ -309,6 +309,29 @@ function favFirstChip(onchange) {
   return b;
 }
 
+// "Best first" keeps the best on top (the Pi's tiers: this piano's own SE
+// files, other SE, prizes, Batik, rolls, performances, transcriptions by
+// grading, sequenced) within any choice of libraries and either order. On
+// unless switched off on this device.
+function bestFirstOn() {
+  try { return localStorage.getItem('sepiano.bestFirst') !== '0'; } catch { return true; }
+}
+function bestFirstChip(onchange) {
+  const b = h('button', { class: 'chip chip-toggle', type: 'button', title: 'Keep the best on top: this piano’s own SE files first, transcriptions last',
+    onclick: () => { try { localStorage.setItem('sepiano.bestFirst', bestFirstOn() ? '0' : '1'); } catch { /* private browsing */ } sync(); onchange(); } }, 'Best first');
+  function sync() {
+    b.classList.toggle('active', bestFirstOn());
+    b.setAttribute('aria-pressed', String(bestFirstOn()));
+  }
+  sync();
+  return b;
+}
+
+// libraryName is a collection's name for its button; NO_COLLECTION is the
+// owner's own files (the Zenph renderings and uploads).
+const NO_COLLECTION = '(none)';
+function libraryName(v) { return v === NO_COLLECTION ? 'Your own SE files' : v; }
+
 // starButton stars or un-stars a piece, album or play list (`kind`, `id`);
 // item.favorite is kept in step. `large` makes a page button with words.
 function starButton(kind, id, item, label, opts = {}) {
@@ -1751,7 +1774,7 @@ function libraryHead(active) {
 }
 
 // Kept across visits so coming back from a piece restores search and scroll.
-const libState = { q: '', composer: '', performer: '', instrument: '', origin: '', grade: '', collection: '', sort: 'best', hidden: false, scroll: 0 };
+const libState = { q: '', composer: '', performer: '', instrument: '', origin: '', grade: '', collections: [], sort: 'az', hidden: false, scroll: 0 };
 const favState = { ...libState };
 
 // Where a piece's data comes from (library.Grade*), best first.
@@ -1805,17 +1828,23 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     filterSelect('instrument', 'All instruments'),
     filterSelect('origin', 'All kinds'),
     filterSelect('grade', 'All sources'),
-    filterSelect('collection', 'All collections'),
   ];
   const clearBtn = h('button', { class: 'chip-clear', type: 'button', hidden: true, onclick: clearAll }, 'Clear');
+  // The order within: A to Z, or newest first. "Best first" (a switch)
+  // keeps the best on top of either.
+  if (st.sort !== 'new') st.sort = 'az';
+  if (!Array.isArray(st.collections)) st.collections = [];
   const sortSel = h('select', {
     class: 'chip-select', 'aria-label': 'Order',
     onchange: () => { st.sort = sortSel.value; load(); },
-  }, h('option', { value: 'best', title: 'Native SE files for a Steinway first, then other SE files, then MIDI sources' }, 'Best first'),
-  h('option', { value: 'az' }, 'A to Z'), h('option', { value: 'new' }, 'Newest first'));
+  }, h('option', { value: 'az' }, 'A to Z'), h('option', { value: 'new' }, 'Newest first'));
   sortSel.value = st.sort;
   const sortChip = h('label', { class: 'chip' }, sortSel);
   const favChip = !favs && favFirstChip(() => load());
+  const bestChip = bestFirstChip(() => load());
+  // The libraries (collections), with counts, best first: tap one or
+  // several to show only those.
+  const libRow = h('div', { class: 'filters lib-row', role: 'group', 'aria-label': 'Libraries' });
   // Hidden pieces: a chip that shows them instead, when there are any.
   const hiddenBtn = h('button', { class: 'chip chip-toggle', type: 'button', hidden: true, 'aria-pressed': 'false',
     onclick: () => { st.hidden = !st.hidden; load(); } });
@@ -1851,7 +1880,8 @@ function libraryScreen(root, _params, ctx, opts = {}) {
   root.append(
     ...libraryHead(favs ? 'favorites' : 'library'),
     h('div', { class: 'search-wrap' }, icon('search', 'icon search-icon'), search),
-    h('div', { class: 'filters' }, selectBtn, favChip, filters.map((f) => f.el), sortChip, hiddenBtn, clearBtn),
+    libRow,
+    h('div', { class: 'filters' }, selectBtn, favChip, bestChip, filters.map((f) => f.el), sortChip, hiddenBtn, clearBtn),
     countEl,
     body,
     sentinel,
@@ -1893,6 +1923,8 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     const q = st.q.trim();
     if (q) p.set('q', q);
     for (const f of filters) if (st[f.key]) p.set(f.key, st[f.key]);
+    for (const c of st.collections) p.append('collection', c);
+    if (bestFirstOn()) p.set('best', '1');
     if (favs) p.set('favorite', '1');
     else if (favFirstOn()) p.set('favfirst', '1');
     if (st.hidden) p.set('hidden', 'only');
@@ -1981,6 +2013,27 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     }
   }
 
+  // renderLibraries draws a button per library, the best first (its best
+  // tier, then the biggest), each with its count among the other filters.
+  // Chosen ones stay even when nothing matches now, so they can be cleared.
+  function renderLibraries() {
+    const fs = ((facets && facets.collection) || []).slice()
+      .sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9) || b.count - a.count || cmpText(a.value, b.value));
+    for (const c of st.collections) if (!fs.some((f) => f.value === c)) fs.push({ value: c, count: 0 });
+    const chosen = new Set(st.collections);
+    const toggle = (v) => {
+      st.collections = chosen.has(v) ? st.collections.filter((c) => c !== v) : [...st.collections, v];
+      load();
+    };
+    fill(libRow,
+      h('button', { class: 'chip chip-toggle' + (chosen.size ? '' : ' active'), type: 'button', 'aria-pressed': String(!chosen.size),
+        onclick: () => { if (chosen.size) { st.collections = []; load(); } } }, 'All libraries'),
+      fs.map((f) => h('button', { class: 'chip chip-toggle lib-chip' + (chosen.has(f.value) ? ' active' : ''), type: 'button',
+        'aria-pressed': String(chosen.has(f.value)), onclick: () => toggle(f.value) },
+      libraryName(f.value), h('span', { class: 'lib-count-n' }, f.count.toLocaleString()))));
+    libRow.hidden = fs.length < 2 && !chosen.size;
+  }
+
   function renderMore() {
     sentinel.hidden = !rows || rows.length >= total;
     // Let the watcher see the sentinel afresh, in case it stayed in view.
@@ -1993,7 +2046,8 @@ function libraryScreen(root, _params, ctx, opts = {}) {
   function render() {
     if (!rows || !alive) return;
     for (const f of filters) fillSelect(f, ((facets && facets[f.key]) || []).map((x) => x.value));
-    const anyFilter = !!(st.composer || st.performer || st.instrument || st.origin || st.grade || st.collection || st.hidden);
+    renderLibraries();
+    const anyFilter = !!(st.composer || st.performer || st.instrument || st.origin || st.grade || st.collections.length || st.hidden);
     clearBtn.hidden = !anyFilter;
     hiddenBtn.hidden = !nHidden;
     hiddenBtn.classList.toggle('active', st.hidden);
@@ -2123,7 +2177,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     st.instrument = '';
     st.origin = '';
     st.grade = '';
-    st.collection = '';
+    st.collections = [];
     st.hidden = false;
     if (st.q) {
       st.q = '';

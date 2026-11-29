@@ -6,6 +6,8 @@
 //	sepianod import [-server http://127.0.0.1] DIR...  # add .kb/.lp/.sp sets
 //	sepianod tag [-server http://127.0.0.1] [-n] DIR... # titles and albums from the album .bat files
 //	sepianod manifest [-server URL] [-n] MANIFEST.csv   # MIDI files with their details (docs/LIBRARY-SCALE.md)
+//	sepianod scores [-server URL] [-n] DATASETS          # transcriptions' grading (Best first)
+//	sepianod rolls [-server URL] [-n] DATASETS           # Terry Smythe's reproducing rolls
 //	sepianod version
 package main
 
@@ -51,6 +53,10 @@ func run(args []string) int {
 			return tagCmd(args[1:])
 		case "datasets":
 			return datasetsCmd(args[1:])
+		case "scores":
+			return scoresCmd(args[1:])
+		case "rolls":
+			return rollsCmd(args[1:])
 		case "manifest":
 			return manifestCmd(args[1:])
 		case "holiday":

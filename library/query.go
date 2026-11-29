@@ -1,6 +1,7 @@
 package library
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -20,9 +21,11 @@ type pieceKeys struct {
 	text                       string // every searched field, folded
 	composer, title, performer string // folded, for sorting
 	perf                       string // the performance this piece renders
-	tier                       int    // qualityTier
+	tier                       int    // qualityTier (native SE: TierNative, split by instrument per list)
+	band                       int    // ScoreBand, within its tier
 	time                       int64  // updated, else added (Unix ns)
 	recorded                   bool   // RecordedHere
+	collection                 string // Collection, or NoCollection
 }
 
 // prepare works out p's keys from its fields.
@@ -31,7 +34,11 @@ func (p *Piece) prepare() {
 		text: fold(strings.Join([]string{p.Title, p.Composer, p.Performer, p.Album, p.Notes,
 			p.SourceName, p.Instrument, p.RecordedOn, p.HeaderText, p.Award}, " ")),
 		composer: fold(p.Composer), title: fold(p.Title), performer: fold(p.Performer),
-		perf: "id:" + p.ID, tier: qualityTier(p), recorded: p.RecordedHere(),
+		perf: "id:" + p.ID, tier: qualityTier(p), band: scoreBand(p), recorded: p.RecordedHere(),
+		collection: p.Collection,
+	}
+	if k.collection == "" {
+		k.collection = NoCollection
 	}
 	if p.PerfKey != "" {
 		k.perf = "k:" + p.PerfKey
@@ -51,28 +58,81 @@ func (p *Piece) k() *pieceKeys {
 	return p.keys
 }
 
-// gradeOrder ranks the grades, best first, as the app does (GRADE_ORDER).
-var gradeOrder = map[string]int{GradeNative: 1, GradeSEMIDI: 2, GradePerformance: 3, GradeRoll: 4, GradeTranscribed: 5, GradeSequenced: 6}
+// The "Best first" tiers (the owner's order, 2026-11-28), best first. A
+// piece's tier is worked out once, with its keys; the instrument preferred
+// in the settings splits native SE at each list.
+const (
+	TierThisPiano   = 0 // native SE for this piano (its own rendering, and recordings made on it)
+	TierNative      = 1 // other native SE: other Steinway renderings, Bösendorfer (Vienna)
+	TierPrize       = 2 // prize-winning competition performances
+	TierSEMIDI      = 3 // SE exported as MIDI (Batik)
+	TierRoll        = 4 // reproducing and other piano rolls
+	TierPerformance = 5 // other captured performances (MAESTRO, ASAP, e-Competition)
+	TierTranscribed = 6 // transcribed from audio, better-graded first (ScoreBand)
+	TierSequenced   = 7 // typed in
+)
 
-// qualityTier says how good a piece's data is for this Steinway, best
-// first: SE files for a Steinway (Zenph), other SE files, then MIDI sources
-// by grade ("Best first").
+// qualityTier is a piece's tier (for native SE, TierNative: rank splits
+// off this piano's own).
 func qualityTier(p *Piece) int {
-	g := p.Grade
-	if g == "" {
-		g = GradeNative
-	}
-	if g == GradeNative {
-		if strings.HasPrefix(strings.ToLower(p.Instrument), "steinway") {
-			return 0
+	switch p.Grade {
+	case "", GradeNative:
+		return TierNative
+	case GradePerformance:
+		if p.Award != "" {
+			return TierPrize
 		}
-		return 1
+		return TierPerformance
+	case GradeSEMIDI:
+		return TierSEMIDI
+	case GradeRoll:
+		return TierRoll
+	case GradeTranscribed:
+		return TierTranscribed
+	case GradeSequenced:
+		return TierSequenced
 	}
-	if t, ok := gradeOrder[g]; ok {
-		return t
-	}
-	return 3
+	return TierPerformance
 }
+
+// scoreBand orders a tier's pieces by their source's grading (Score), in
+// a few bands so the chosen order still holds within each: 0.98 and up,
+// 0.95, 0.9, 0.8, then below. A piece without a score counts as 0.9.
+func scoreBand(p *Piece) int {
+	if p.Grade != GradeTranscribed {
+		return 0
+	}
+	s := p.Score
+	if s == 0 {
+		s = 0.9
+	}
+	switch {
+	case s >= 0.98:
+		return 0
+	case s >= 0.95:
+		return 1
+	case s >= 0.9:
+		return 2
+	case s >= 0.8:
+		return 3
+	}
+	return 4
+}
+
+// rank is a piece's place in "Best first" for a list: its tier, native SE
+// for this piano (the preferred instrument and its variants, and
+// recordings made here) first; and its score band.
+func (p *Piece) rank(preferred string) (tier, band int) {
+	k := p.k()
+	if k.tier == TierNative && (k.recorded || Rank(p.Instrument, preferred) <= 1) {
+		return TierThisPiano, 0
+	}
+	return k.tier, k.band
+}
+
+// NoCollection stands for pieces in no collection, where collections are
+// listed or chosen (the owner's own files: Zenph renderings, uploads).
+const NoCollection = "(none)"
 
 // accents maps a lower-case letter with an accent to its letter, as the app's
 // fold does (NFD, then the combining marks dropped), for the letters names in
@@ -192,16 +252,26 @@ type Query struct {
 	Composer, Performer string // exact values (the filter menus)
 	Instrument          string
 	Origin, Grade       string
-	Collection          string
-	Favorite            bool   // starred pieces only
-	Recorded            bool   // recordings made on this piano, and copies of them
-	Hidden              string // "" leaves hidden pieces out, "only", "all"
-	Sort                string // "best" (the default), "az", "new"
+	// Collections: pieces of any of these (NoCollection: in none); none
+	// given, all. Collection, if set, is one more.
+	Collections []string
+	Collection  string
+	Favorite    bool   // starred pieces only
+	Recorded    bool   // recordings made on this piano, and copies of them
+	Hidden      string // "" leaves hidden pieces out, "only", "all"
+	// Sort is "az" (composer, title, performer) or "new" (newest first);
+	// "best" (the default) is "az" with BestFirst.
+	Sort string
+	// BestFirst keeps the best on top (rank: the tiers, then the score
+	// bands), the chosen order within; FavoritesFirst puts starred rows
+	// above even those.
+	BestFirst           bool
 	FavoritesFirst      bool
 	Each                bool // every piece its own row; otherwise one row per performance
 	Offset, Limit       int  // Limit 0: all
 	Facets              bool // the filter menus' values and counts
 	preferredInstrument string
+	collections         map[string]bool
 }
 
 // Row is one row of a list: a piece, and for a performance with several
@@ -213,10 +283,12 @@ type Row struct {
 }
 
 // Facet is one value of a filter menu and how many pieces have it, given
-// the other filters.
+// the other filters. For collections, Rank is the best tier among its
+// pieces, so the app can list the best libraries first.
 type Facet struct {
 	Value string `json:"value"`
 	Count int    `json:"count"`
+	Rank  int    `json:"rank"`
 }
 
 // Page is one page of a list.
@@ -248,27 +320,53 @@ func facetValue(p *Piece, key string) string {
 	case "grade":
 		return p.Grade
 	case "collection":
-		return p.Collection
+		return p.k().collection
 	}
 	return ""
 }
 
-func (q *Query) facetWant(key string) string {
+// passes says whether p passes the filter on key (an unset filter passes
+// everything).
+func (q *Query) passes(p *Piece, key string) bool {
+	var want string
 	switch key {
 	case "composer":
-		return q.Composer
+		want = q.Composer
 	case "performer":
-		return q.Performer
+		want = q.Performer
 	case "instrument":
-		return q.Instrument
+		want = q.Instrument
 	case "origin":
-		return q.Origin
+		want = q.Origin
 	case "grade":
-		return q.Grade
+		want = q.Grade
 	case "collection":
-		return q.Collection
+		return len(q.collections) == 0 || q.collections[p.k().collection]
 	}
-	return ""
+	return want == "" || facetValue(p, key) == want
+}
+
+// normal settles a query's defaults: the old "best" order, the
+// collections as a set.
+func (q *Query) normal() {
+	if q.Sort == "" || q.Sort == "best" {
+		q.Sort, q.BestFirst = "az", true
+	}
+	q.collections = nil
+	for _, c := range append(slices.Clone(q.Collections), q.Collection) {
+		if c != "" {
+			if q.collections == nil {
+				q.collections = map[string]bool{}
+			}
+			q.collections[c] = true
+		}
+	}
+	q.Collections = q.Collections[:0:0]
+	for c := range q.collections {
+		q.Collections = append(q.Collections, c)
+	}
+	sort.Strings(q.Collections)
+	q.Collection = ""
 }
 
 // queryCache keeps the last few lists made (rows in order), so scrolling
@@ -291,14 +389,15 @@ type cachedList struct {
 const cachedLists = 4
 
 func (q Query) cacheKey() string {
-	return strings.Join([]string{q.Q, q.Composer, q.Performer, q.Instrument, q.Origin, q.Grade, q.Collection,
-		strconv.FormatBool(q.Favorite), strconv.FormatBool(q.Recorded), q.Hidden, q.Sort,
+	return strings.Join([]string{q.Q, q.Composer, q.Performer, q.Instrument, q.Origin, q.Grade, strings.Join(q.Collections, "\x01"),
+		strconv.FormatBool(q.Favorite), strconv.FormatBool(q.Recorded), q.Hidden, q.Sort, strconv.FormatBool(q.BestFirst),
 		strconv.FormatBool(q.FavoritesFirst), strconv.FormatBool(q.Each),
 		q.preferredInstrument}, "\x00")
 }
 
 // Query returns one page of the list q asks for.
 func (l *Library) Query(q Query) Page {
+	q.normal()
 	q.preferredInstrument = l.Settings().PreferredInstrument
 	key, gen := q.cacheKey(), l.generation()
 	l.cache.mu.Lock()
@@ -357,6 +456,7 @@ func (l *Library) makeList(q Query) cachedList {
 	for _, k := range facetKeys {
 		counts[k] = map[string]int{}
 	}
+	collRank := map[string]int{} // each collection's best tier
 	type group struct {
 		pick  *Piece
 		count int
@@ -389,7 +489,7 @@ func (l *Library) makeList(q Query) cachedList {
 		// filter lets through.
 		failed, failedKey := 0, ""
 		for _, fk := range facetKeys {
-			if want := q.facetWant(fk); want != "" && facetValue(p, fk) != want {
+			if !q.passes(p, fk) {
 				failed++
 				failedKey = fk
 			}
@@ -398,6 +498,11 @@ func (l *Library) makeList(q Query) cachedList {
 			if failed == 0 || failed == 1 && failedKey == fk {
 				if v := facetValue(p, fk); v != "" {
 					counts[fk][v]++
+					if fk == "collection" {
+						if t, _ := p.rank(q.preferredInstrument); !hasRank(collRank, v) || t < collRank[v] {
+							collRank[v] = t
+						}
+					}
 				}
 			}
 		}
@@ -427,39 +532,45 @@ func (l *Library) makeList(q Query) cachedList {
 		}
 	}
 	type row struct {
-		p *Piece
-		n int
+		p          *Piece
+		n          int
+		tier, band int
 	}
 	rows := make([]row, 0, len(order))
 	for _, gk := range order {
 		if g := groups[gk]; g.pick != nil {
-			rows = append(rows, row{g.pick, g.count})
+			t, b := g.pick.rank(q.preferredInstrument)
+			rows = append(rows, row{g.pick, g.count, t, b})
 		}
 	}
-	cmp := func(a, b *Piece) int {
-		if q.FavoritesFirst && a.Favorite != b.Favorite {
-			if a.Favorite {
+	// Favorites first, then the best (tiers, then score bands), then the
+	// chosen order.
+	cmp := func(a, b *row) int {
+		if q.FavoritesFirst && a.p.Favorite != b.p.Favorite {
+			if a.p.Favorite {
 				return -1
 			}
 			return 1
 		}
-		switch q.Sort {
-		case "new":
-			if ta, tb := a.k().time, b.k().time; ta != tb {
+		if q.BestFirst {
+			if c := cmpInt(a.tier, b.tier); c != 0 {
+				return c
+			}
+			if c := cmpInt(a.band, b.band); c != 0 {
+				return c
+			}
+		}
+		if q.Sort == "new" {
+			if ta, tb := a.p.k().time, b.p.k().time; ta != tb {
 				if ta > tb {
 					return -1
 				}
 				return 1
 			}
-		case "az":
-		default:
-			if c := cmpInt(a.k().tier, b.k().tier); c != 0 {
-				return c
-			}
 		}
-		return cmpPieces(a, b)
+		return cmpPieces(a.p, b.p)
 	}
-	sort.Slice(rows, func(i, j int) bool { return cmp(rows[i].p, rows[j].p) < 0 })
+	sort.Slice(rows, func(i, j int) bool { return cmp(&rows[i], &rows[j]) < 0 })
 	l.mu.RUnlock()
 	out.rows = make([]*Piece, len(rows))
 	out.counts = make([]int, len(rows))
@@ -470,7 +581,11 @@ func (l *Library) makeList(q Query) cachedList {
 	for _, fk := range facetKeys {
 		fs := make([]Facet, 0, len(counts[fk]))
 		for v, n := range counts[fk] {
-			fs = append(fs, Facet{v, n})
+			f := Facet{Value: v, Count: n}
+			if fk == "collection" {
+				f.Rank = collRank[v]
+			}
+			fs = append(fs, f)
 		}
 		sort.Slice(fs, func(i, j int) bool {
 			if c := natCompare(fold(fs[i].Value), fold(fs[j].Value)); c != 0 {
@@ -601,3 +716,8 @@ func (l *Library) Each(f func(Piece)) {
 // Generation counts the library's changes: it moves whenever a piece is
 // added, changed or removed.
 func (l *Library) Generation() uint64 { return l.generation() }
+
+func hasRank(m map[string]int, k string) bool {
+	_, ok := m[k]
+	return ok
+}

@@ -408,6 +408,44 @@ files). MAESTRO is a stripped-down subset of them.
 - `sepianod datasets -only ecomp DOWNLOADS` (`cmd/sepianod/ecomporig.go`);
   it needs `DOWNLOADS/ecomp/` for the names.
 
+## Terry Smythe's reproducing rolls (2026-11-28)
+
+The owner chose "Reproducing rolls only" from Terry Smythe's archive
+(`datasets/downloads/terrysmythe/`, personal enjoyment only): the Ampico,
+Duo-Art and Welte scans, whose expression is worked out into MIDI
+velocities (about 36 to 115, some 70 levels, with pedals). Left out: the
+88-note rolls (4,216, one loudness), the organ rolls (226; the owner
+already left organ rolls out for the solenoids) and the A-Rolls (210, not
+described). Terry Smythe calls the scans "a very close approximation" of
+the rolls.
+
+`sepianod rolls -n` surveys all 1,578 (`datasets/import/smythe_reproducing_survey.csv`):
+
+| | Ampico | Duo-Art | Welte |
+|---|--:|--:|--:|
+| rolls | 755 | 656 | 167 |
+| scanned twice (the copy with fewer details left out) | 21 | 57 | 9 |
+| already in the library (holiday collection: kept as they are) | 21 | 6 | 1 |
+| the same roll as SUPRA's (same number, title and pianist) | | | 24 |
+| very heavy for the solenoids | 26 | | |
+| **to import** (with the very heavy ones) | **713** | **593** | **133** |
+
+- **Details** come from the text Terry Smythe put in each file (/title,
+  /composer, /performer "Surname, First", /roll_number, /roll_type), else
+  from the file name (939 of the 1,578 have the text; the rest, torn
+  leaders or older scans, have the title and roll number in the name).
+- **One collection per system** ("Ampico rolls (Terry Smythe)", "Duo-Art
+  rolls (Terry Smythe)", "Welte rolls (Terry Smythe)"), so each gets its
+  own loudness map: their expression systems differ. Grade "roll".
+- **The 24 Welte twins**: SUPRA's copies stay (the owner's choice); the
+  matches were checked by hand (Paderewski's Erl King, Hofmann's
+  Polonaise Op. 44, Busoni's La Campanella …).
+- **The 26 very heavy Ampico rolls** (Celeste Aida, Kamennoi Ostrow,
+  Magic Fire Scene, Hungarian Rhapsody No. 13 …; holding 5 to 9 keys on
+  average) come in too, the owner's choice (`-heavy`); each piece's page
+  says "Workload: very heavy". Play them sparingly. Over all 1,578: 617
+  light, 503 moderate, 431 heavy, 27 very heavy.
+
 ## The holiday collection (2026-11-26)
 
 The owner asked (through the other session) for holiday music first, in a

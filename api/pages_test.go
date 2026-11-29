@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"sepiano/library"
 	"sepiano/se"
@@ -156,5 +157,37 @@ func TestCompressedReplies(t *testing.T) {
 	sc.Scan()
 	if resp3.Header.Get("Content-Encoding") != "" || sc.Text() != "event: status" {
 		t.Fatalf("event stream: %v %q", resp3.Header, sc.Text())
+	}
+}
+
+// A burst of changes (an import) is told once at once, then once at its end,
+// not once per piece: each event makes every open app page ask again.
+func TestLibraryEventsBundled(t *testing.T) {
+	e := newEnv(t)
+	ch, cancel := e.deck.Subscribe()
+	defer cancel()
+	for i := range 6 {
+		kb, lp, sp, _ := sim.Phrase(uint32((3 + i) * se.TicksPerSecond)).Encode()
+		e.upload(map[string][]byte{"p.kb": kb, "p.lp": lp, "p.sp": sp})
+	}
+	count := func(d time.Duration) (n int, last string) {
+		deadline := time.After(d)
+		for {
+			select {
+			case ev := <-ch:
+				if ev.Type == "library" {
+					n++
+					last = ev.Data.(map[string]string)["id"]
+				}
+			case <-deadline:
+				return
+			}
+		}
+	}
+	if n, _ := count(time.Second); n != 1 {
+		t.Fatalf("%d events at once, want 1", n)
+	}
+	if n, id := count(3 * time.Second); n != 1 || id != "" {
+		t.Fatalf("%d events at the end (id %q), want 1 naming no piece", n, id)
 	}
 }

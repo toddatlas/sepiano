@@ -461,10 +461,11 @@ paths:
         - { name: view, in: query, schema: { type: string, enum: [rows, ids] } }
         - { name: origin, in: query, schema: { type: string }, description: "With `view`: an exact `origin`" }
         - { name: grade, in: query, schema: { type: string }, description: "With `view`: an exact `grade`" }
-        - { name: collection, in: query, schema: { type: string }, description: "With `view`: an exact `collection`" }
+        - { name: collection, in: query, schema: { type: array, items: { type: string } }, explode: true, description: "With `view`: pieces of any of these collections (repeat the parameter; `(none)` for pieces in no collection)" }
         - { name: favorite, in: query, schema: { type: string, enum: ["1"] }, description: "With `view`: starred pieces only" }
         - { name: recorded, in: query, schema: { type: string, enum: ["1"] }, description: "With `view`: recordings made on this piano and copies of them" }
-        - { name: sort, in: query, schema: { type: string, enum: [best, az, new], default: best }, description: "With `view`: best first (native SE for a Steinway, other SE, then MIDI by grade), composer and title, or newest first" }
+        - { name: sort, in: query, schema: { type: string, enum: [az, new, best], default: best }, description: "With `view`: composer and title, or newest first; `best` (the default) is `az` with `best=1`" }
+        - { name: best, in: query, schema: { type: string, enum: ["1"] }, description: "With `view`: the best on top, the chosen order within: native SE for this piano (the preferred instrument, recordings made here), other native SE, prize-winning performances, SE via MIDI, rolls, other performances, transcriptions (better `score` first, in bands 0.98, 0.95, 0.9, 0.8), sequenced" }
         - { name: favfirst, in: query, schema: { type: string, enum: ["1"] }, description: "With `view`: starred rows first" }
         - { name: each, in: query, schema: { type: string, enum: ["1"] }, description: "With `view`: every piece its own row" }
         - { name: facets, in: query, schema: { type: string, enum: ["1"] }, description: "With `view=rows`: the filter menus' values with counts, each among the pieces the other filters leave" }
@@ -563,6 +564,7 @@ paths:
                 track: { type: integer, minimum: 0 }
                 hidden: { type: boolean, description: "Hide the piece from the library's list and search (true) or show it again (false). Its files stay. Not a metadata field: never locked." }
                 favorite: { type: boolean, description: "Star (true) or un-star the piece. Never locked." }
+                score: { type: number, minimum: 0, maximum: 1 }
                 award: { type: string, description: "A prize the performance won; set by an importer" }
                 collection: { type: string, description: "The collection it came from (MAESTRO v3, Vienna 4x22 …)" }
                 captured_on: { type: string, description: "The instrument that captured the playing" }
@@ -1550,6 +1552,7 @@ components:
         grade_why: { type: string, description: The grade's reasons, in words }
         hidden: { type: boolean, description: Kept out of the library's list and search; its files stay }
         favorite: { type: boolean, description: "Starred: listed first and in Favorites. Zenph's Steinway renderings start starred." }
+        score: { type: number, minimum: 0, maximum: 1, description: "The source's own grading of the data, where there is one (PianoCoRe's probability that a transcription is of high quality); orders transcriptions in Best first" }
         award: { type: string, description: "A prize the performance won, e.g. \"1st prize, Piano-e-Competition 2009\" (set by an importer)" }
         updated_at: { type: string, format: date-time, description: When the performance itself last changed (an edited copy saved over); absent if never }
         locked: { type: array, items: { type: string }, description: Fields set by hand or from a catalog; never re-derived from the files }
@@ -1587,7 +1590,7 @@ components:
           description: "With `facets=1`: for composer, performer, instrument, origin, grade and collection, each value and how many pieces have it"
           additionalProperties:
             type: array
-            items: { type: object, properties: { value: { type: string }, count: { type: integer } } }
+            items: { type: object, properties: { value: { type: string }, count: { type: integer }, rank: { type: integer, description: "collections only: the best tier among its pieces (0 best)" } } }
 
     AlbumSummary:
       type: object

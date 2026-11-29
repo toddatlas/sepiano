@@ -1407,6 +1407,11 @@ body.wide-screen main { max-width: none; padding-left: 20px; padding-right: 20px
 .chip-toggle::after { display: none; }
 .chip-toggle.active { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 .chip-toggle:disabled { opacity: 0.45; cursor: default; }
+/* Library → Pieces: a button per library, with its count. */
+.lib-row { padding-bottom: 0; }
+.lib-chip { gap: 8px; align-items: center; }
+.lib-count-n { font-size: 13px; opacity: 0.7; font-variant-numeric: tabular-nums; }
+@media (min-width: 1000px) { .lib-row { flex-wrap: wrap; overflow-x: visible; } }
 
 /* Five library sections fit a phone: each takes the room its name needs. */
 .segmented.lib-tabs a { flex: 1 1 auto; }

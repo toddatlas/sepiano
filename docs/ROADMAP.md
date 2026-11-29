@@ -452,8 +452,12 @@ Waiting for the owner's choice (downloaded by the other session, kept in
       from YouTube). Together about 55,000 pieces: decide first how big the
       library and its backups should grow (now 6,916 pieces; a backup of
       about 230 MB).
-- [ ] **Terry Smythe's other rolls**: 6,230 roll files, Ampico, Duo-Art
-      and Welte among them.
+- [ ] **Terry Smythe's reproducing rolls** (the owner chose "Reproducing
+      rolls only", 2026-11-28; docs/LIBRARIES.md): Ampico, Duo-Art and
+      Welte, 1,439 to import with the 26 very heavy ones (the owner's
+      choice), SUPRA's copies kept for the 24 Welte twins. The 88-note
+      rolls (4,216, one loudness), organ rolls (226) and A-Rolls (210) are
+      left out.
 - [x] **The 11 holiday organ rolls**: measured (docs/LIBRARIES.md, "How
       hard a piece works the piano"): 4 light or moderate, 4 heavy, 3 very
       heavy. **The owner decided to leave all 11 out** (2026-11-27).

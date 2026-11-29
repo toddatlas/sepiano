@@ -83,6 +83,10 @@ type Piece struct {
 	// Award is a prize the performance won, e.g. "1st prize, Piano-e-Competition
 	// 2008 (shared)". Set by an importer; shown beside the piece.
 	Award string `json:"award,omitempty"`
+	// Score is the source's own grading of the data, 0 to 1 (PianoCoRe's
+	// probability that a transcription is of high quality), where there is
+	// one: "Best first" puts better-graded transcriptions first (query.go).
+	Score float64 `json:"score,omitempty"`
 	// UpdatedAt is when the performance itself last changed (an edited copy
 	// saved over); zero if never since it was added.
 	UpdatedAt time.Time `json:"updated_at,omitzero"`
@@ -190,6 +194,8 @@ type Patch struct {
 	// Favorite stars or un-stars the piece.
 	Favorite *bool   `json:"favorite"`
 	Award    *string `json:"award"`
+	// Score, 0 to 1 (see Piece).
+	Score *float64 `json:"score"`
 	// Provenance (see Piece), set by an importer. Grade overrides the grade
 	// found from the data, when the source is known (GradeSEMIDI).
 	Collection *string `json:"collection"`
@@ -632,6 +638,12 @@ func (l *Library) Update(id string, patch Patch) (Piece, error) {
 		if f.src != nil {
 			*f.dst = strings.TrimSpace(*f.src)
 		}
+	}
+	if patch.Score != nil {
+		if *patch.Score < 0 || *patch.Score > 1 {
+			return Piece{}, errors.New("the score must be between 0 and 1")
+		}
+		q.Score = *patch.Score
 	}
 	if patch.Grade != nil {
 		if !validGrade(*patch.Grade) {

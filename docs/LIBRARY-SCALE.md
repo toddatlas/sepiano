@@ -142,3 +142,38 @@ piece's page opens at once.
   `made_from`. `GET /library/values?field=composer|album|instrument`
   gives the distinct values for suggestions.
 - Albums are cached between library changes.
+
+## Choosing libraries, the best on top (2026-11-28)
+
+The owner's requirement: "We need to be able to easily sort and select
+the libraries while continuing to anchor the best stuff at the very top.
+The index needs to accommodate this need, and stay fast." Built as the
+owner chose:
+
+- **Library buttons.** Pieces and Favorites have a row of buttons, one
+  per library (collection) with its count, the best libraries first (by
+  the best tier among their pieces, then size). Tap one or several to
+  show only those; "All libraries" clears. "Your own SE files" are the
+  pieces in no collection (the Zenph renderings and uploads). On a phone
+  the row scrolls sideways; on a computer it wraps. The counts follow the
+  other filters and the search. `GET /pieces?view=rows&collection=A&collection=B`;
+  `(none)` for no collection; `facets.collection[].rank`.
+- **Best first** is a switch (on by default, remembered on each device),
+  beside "Favorites first", and the order menu is A to Z or Newest
+  first: the best stay on top of either, within any choice of libraries
+  or search. Favorites come above even those. `best=1`.
+- **The tiers, best first** (the owner's order): native SE for this piano
+  (its own rendering, `Steinway_SED133291` and its variants, and the
+  recordings made on it); other native SE (other Steinway renderings,
+  Vienna's Bösendorfer); prize-winning competition performances; SE via
+  MIDI (Batik); rolls; other performances (MAESTRO, ASAP, e-Competition);
+  transcriptions, better-graded first; sequenced. Each piece's tier is
+  worked out once, with its search keys, when the library opens or the
+  piece changes (`qualityTier`, `scoreBand`, `rank` in
+  `library/query.go`), never per request.
+- **Transcriptions by grading.** `Piece.Score` holds the source's own
+  grading (PianoCoRe's probability that a transcription is of high
+  quality). Best first orders transcriptions in bands of it (0.98 and up,
+  0.95, 0.9, 0.8, below; none counts as 0.9), A to Z or newest within
+  each. Of the 41,929 graded "high quality", 22,719 are 0.98 or more.
+  `sepianod scores` sets it on the imported pieces.

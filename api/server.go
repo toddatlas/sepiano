@@ -66,6 +66,13 @@ type Server struct {
 	stateMu     sync.Mutex    // backup-state.json
 	libBackupMu sync.Mutex    // one library backup at a time
 
+	// Library events, bundled during a burst (libraryChanged).
+	libEvMu      sync.Mutex
+	libEvLast    time.Time
+	libEvTimer   *time.Timer
+	libEvPending bool
+	libEvID      string
+
 	qmu   sync.Mutex
 	queue queue
 
@@ -308,8 +315,37 @@ func (s *Server) arm(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 202, s.Deck.Status())
 }
 
+// libraryEventGap: during a burst of changes (an import adds a piece or two
+// a second) the app hears of them at most this often. Each event makes
+// every open app page ask again for what it shows; one per piece kept the
+// Pi busy answering instead of importing (2026-11-28).
+const libraryEventGap = 3 * time.Second
+
+// libraryChanged tells the app the library changed (id: the piece, if one).
+// A change on its own is told at once; a burst, once at its end, naming a
+// piece only if it was one piece throughout.
 func (s *Server) libraryChanged(id string) {
-	s.Deck.Publish(deck.Event{Type: "library", Data: map[string]string{"id": id}})
+	s.libEvMu.Lock()
+	defer s.libEvMu.Unlock()
+	if s.libEvTimer == nil && time.Since(s.libEvLast) >= libraryEventGap {
+		s.libEvLast = time.Now()
+		s.Deck.Publish(deck.Event{Type: "library", Data: map[string]string{"id": id}})
+		return
+	}
+	if !s.libEvPending {
+		s.libEvPending, s.libEvID = true, id
+	} else if s.libEvID != id {
+		s.libEvID = ""
+	}
+	if s.libEvTimer == nil {
+		s.libEvTimer = time.AfterFunc(max(libraryEventGap-time.Since(s.libEvLast), 0), func() {
+			s.libEvMu.Lock()
+			id := s.libEvID
+			s.libEvPending, s.libEvID, s.libEvTimer, s.libEvLast = false, "", nil, time.Now()
+			s.libEvMu.Unlock()
+			s.Deck.Publish(deck.Event{Type: "library", Data: map[string]string{"id": id}})
+		})
+	}
 }
 
 func (s *Server) listPieces(w http.ResponseWriter, r *http.Request) {
@@ -327,8 +363,8 @@ func (s *Server) listPieces(w http.ResponseWriter, r *http.Request) {
 	case "rows", "ids":
 		// One page of rows (docs/LIBRARY-SCALE.md), or every row's id.
 		lq := library.Query{Q: q.Get("q"), Composer: q.Get("composer"), Performer: q.Get("performer"), Instrument: q.Get("instrument"),
-			Origin: q.Get("origin"), Grade: q.Get("grade"), Collection: q.Get("collection"),
-			Favorite: flag(q, "favorite"), Recorded: flag(q, "recorded"), Hidden: hidden, Sort: q.Get("sort"),
+			Origin: q.Get("origin"), Grade: q.Get("grade"), Collections: q["collection"],
+			Favorite: flag(q, "favorite"), Recorded: flag(q, "recorded"), Hidden: hidden, Sort: q.Get("sort"), BestFirst: flag(q, "best"),
 			FavoritesFirst: flag(q, "favfirst"), Each: flag(q, "each"), Facets: flag(q, "facets"), Limit: 100}
 		if lq.Sort != "" && lq.Sort != "best" && lq.Sort != "az" && lq.Sort != "new" {
 			fail(w, 400, "sort must be best, az or new")

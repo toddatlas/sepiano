@@ -91,7 +91,7 @@ func TestQuery(t *testing.T) {
 	if got := rowIDs(all); !reflect.DeepEqual(got, want) {
 		t.Fatalf("A–Z: %v, want %v", got, want)
 	}
-	if f := all.Facets["collection"]; len(f) != 1 || f[0] != (Facet{"MAESTRO v3", 2}) {
+	if f := all.Facets["collection"]; len(f) != 2 || f[0] != (Facet{NoCollection, 4, TierThisPiano}) || f[1] != (Facet{"MAESTRO v3", 2, TierPerformance}) {
 		t.Fatalf("collection facet: %+v", f)
 	}
 	if f := all.Facets["instrument"]; len(f) != 2 {
@@ -119,7 +119,7 @@ func TestQuery(t *testing.T) {
 		t.Fatalf("search: %v", got)
 	}
 	c := l.Query(Query{Composer: "Chopin", Facets: true})
-	if c.Total != 2 || len(c.Facets["composer"]) != 3 || c.Facets["composer"][2] != (Facet{"Rachmaninoff", 2}) {
+	if c.Total != 2 || len(c.Facets["composer"]) != 3 || c.Facets["composer"][2] != (Facet{Value: "Rachmaninoff", Count: 2}) {
 		t.Fatalf("Chopin: %d rows, composer facet %+v", c.Total, c.Facets["composer"])
 	}
 	if got := l.Query(Query{Hidden: "only"}); got.Total != 1 || got.Rows[0].Piece.ID != ids["hidden"] {
@@ -181,5 +181,72 @@ func TestRelatedAndValues(t *testing.T) {
 	}
 	if _, ok := l.Values("notes"); ok {
 		t.Fatal("notes are not a value list")
+	}
+}
+
+// The owner's "Best first" (2026-11-28): this piano's native SE, other native
+// SE, prizes, SE via MIDI, rolls, performances, transcriptions by score,
+// sequenced; held with A–Z or Newest within, and in any choice of
+// libraries.
+func TestBestFirstTiersAndLibraries(t *testing.T) {
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := func(v string) *string { return &v }
+	f := func(v float64) *float64 { return &v }
+	type spec struct {
+		name, origin string
+		p            Patch
+	}
+	var ids []string
+	for i, sp := range []spec{
+		{"seq", OriginMIDI, Patch{Title: s("A sequenced"), Grade: s(GradeSequenced), Collection: s("Typed")}},
+		{"tr-low", OriginMIDI, Patch{Title: s("B transcribed low"), Grade: s(GradeTranscribed), Collection: s("PERiScoPe"), Score: f(0.6)}},
+		{"tr-high", OriginMIDI, Patch{Title: s("C transcribed high"), Grade: s(GradeTranscribed), Collection: s("PERiScoPe"), Score: f(0.99)}},
+		{"perf", OriginMIDI, Patch{Title: s("D performance"), Grade: s(GradePerformance), Collection: s("MAESTRO v3")}},
+		{"roll", OriginMIDI, Patch{Title: s("E roll"), Grade: s(GradeRoll), Collection: s("Ampico rolls (Terry Smythe)")}},
+		{"batik", OriginMIDI, Patch{Title: s("F batik"), Grade: s(GradeSEMIDI), Collection: s("Batik plays Mozart")}},
+		{"prize", OriginMIDI, Patch{Title: s("G prize"), Grade: s(GradePerformance), Collection: s("MAESTRO v3"), Award: s("1st prize, Piano-e-Competition 2008")}},
+		{"vienna", OriginImport, Patch{Title: s("H vienna"), Instrument: s("Boesendorfer_SE290"), Collection: s("Vienna 4x22")}},
+		{"zenph", OriginUpload, Patch{Title: s("I zenph"), Instrument: s("Steinway_SED133291")}},
+	} {
+		kb, lp, sp2 := set(t, 3+i)
+		p, _, err := l.AddSet(sp.name, kb, lp, sp2, sp.origin, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := l.Update(p.ID, sp.p); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, p.ID)
+	}
+	want := []string{ids[8], ids[7], ids[6], ids[5], ids[4], ids[3], ids[2], ids[1], ids[0]}
+	if got := rowIDs(l.Query(Query{})); !reflect.DeepEqual(got, want) {
+		t.Fatalf("best first:\n%v\nwant\n%v", got, want)
+	}
+	// Best first with A–Z off: plain A–Z.
+	if got := rowIDs(l.Query(Query{Sort: "az"})); !reflect.DeepEqual(got, ids) {
+		t.Fatalf("A–Z: %v", got)
+	}
+	// Two libraries, best first; their counts and best tiers.
+	p := l.Query(Query{Collections: []string{"PERiScoPe", "MAESTRO v3"}, BestFirst: true, Sort: "new", Facets: true})
+	if got := rowIDs(p); !reflect.DeepEqual(got, []string{ids[6], ids[3], ids[2], ids[1]}) {
+		t.Fatalf("two libraries: %v", got)
+	}
+	var maestro, none Facet
+	for _, fc := range p.Facets["collection"] {
+		switch fc.Value {
+		case "MAESTRO v3":
+			maestro = fc
+		case NoCollection:
+			none = fc
+		}
+	}
+	if maestro != (Facet{"MAESTRO v3", 2, TierPrize}) || none != (Facet{NoCollection, 1, TierThisPiano}) || len(p.Facets["collection"]) != 7 {
+		t.Fatalf("library counts: %+v", p.Facets["collection"])
+	}
+	if got := rowIDs(l.Query(Query{Collections: []string{NoCollection}})); !reflect.DeepEqual(got, []string{ids[8]}) {
+		t.Fatalf("no collection: %v", got)
 	}
 }
