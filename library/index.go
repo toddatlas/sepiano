@@ -37,11 +37,15 @@ import (
 const (
 	indexName   = ".index"
 	indexFormat = 1
-	// indexQuiet: a new index is written this long after the last change …
-	indexQuiet = 5 * time.Second
-	// … or, during a long run of changes (an import), at least this often.
-	indexMaxWait = 3 * time.Minute
 )
+
+// indexQuiet: a new index is written once the library has not changed for
+// this long. During a long run of changes (an import) none is written: a
+// power cut then means one slower start, reading the .json files. (Writing
+// one every few minutes regardless, as first built, retried at once each
+// time a change came during the write, and kept the Pi busy writing
+// indexes through a whole import, 2026-11-28.)
+var indexQuiet = 5 * time.Second
 
 // indexHeader opens the index file; the pieces follow it.
 type indexHeader struct {
@@ -102,7 +106,7 @@ func (l *Library) Close() error {
 	l.idxMu.Unlock()
 	var err error
 	if keep && !onDisk {
-		err = l.saveIndex()
+		err = l.saveIndex(true)
 	}
 	l.idxMu.Lock()
 	l.idxKeep = false
@@ -110,35 +114,37 @@ func (l *Library) Close() error {
 	return err
 }
 
+// scheduleIndexLocked (re)starts the wait for quiet: every change pushes the
+// next index back by indexQuiet.
 func (l *Library) scheduleIndexLocked() {
 	if !l.idxKeep {
 		return
 	}
-	now := time.Now()
-	if l.idxFirst.IsZero() {
-		l.idxFirst = now
-	}
-	delay := indexQuiet
-	if latest := l.idxFirst.Add(indexMaxWait); now.Add(delay).After(latest) {
-		delay = max(latest.Sub(now), 0)
-	}
 	if l.idxTimer == nil {
-		l.idxTimer = time.AfterFunc(delay, l.indexTimer)
+		l.idxTimer = time.AfterFunc(indexQuiet, l.indexTimer)
 	} else {
-		l.idxTimer.Reset(delay)
+		l.idxTimer.Reset(indexQuiet)
 	}
 }
 
 func (l *Library) indexTimer() {
-	if err := l.saveIndex(); err != nil && l.Log != nil {
+	if err := l.saveIndex(false); err != nil && l.Log != nil {
 		l.Log("library index: %v", err)
 	}
 }
 
 // saveIndex writes the index, unless the library changes while it is being
-// written (then it tries again later).
-func (l *Library) saveIndex() error {
+// written (then that change's own wait for quiet brings the next try). One
+// at a time: without wait, a save already running is left to finish.
+func (l *Library) saveIndex(wait bool) error {
+	if wait {
+		l.saveMu.Lock()
+	} else if !l.saveMu.TryLock() {
+		return nil
+	}
+	defer l.saveMu.Unlock()
 	l.idxMu.Lock()
+	l.idxSaves++
 	if !l.idxKeep || l.idxOnDisk || l.rescans > 0 {
 		l.idxMu.Unlock()
 		return nil
@@ -167,7 +173,6 @@ func (l *Library) saveIndex() error {
 	if ok {
 		if err = os.Rename(tmp, l.indexPath()); err == nil {
 			l.idxOnDisk = true
-			l.idxFirst = time.Time{}
 			syncDir(l.dir)
 		}
 	} else {

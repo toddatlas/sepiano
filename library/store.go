@@ -248,8 +248,9 @@ type Library struct {
 	idxOnDisk bool   // the index file is there and up to date
 	idxKeep   bool   // write a new index after changes (KeepIndex)
 	idxTimer  *time.Timer
-	idxFirst  time.Time // the first change not in the index yet
-	rescans   int       // Rescans running: no index is written meanwhile
+	idxSaves  int        // index writes tried (tests)
+	saveMu    sync.Mutex // one index write at a time
+	rescans   int        // Rescans running: no index is written meanwhile
 
 	cache queryCache // recent list queries (query.go)
 	albMu sync.Mutex

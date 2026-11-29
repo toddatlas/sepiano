@@ -8,6 +8,7 @@ import (
 	"sort"
 	"sync"
 	"testing"
+	"time"
 )
 
 // indexed opens a library that keeps its index, closed when the test ends.
@@ -81,7 +82,7 @@ func TestIndexGoesBeforeAnyChange(t *testing.T) {
 	dir := t.TempDir()
 	l := indexed(t, dir)
 	ps := addPieces(t, l, 3)
-	if err := l.saveIndex(); err != nil {
+	if err := l.saveIndex(true); err != nil {
 		t.Fatal(err)
 	}
 	idx := filepath.Join(dir, "library", indexName)
@@ -100,7 +101,7 @@ func TestIndexGoesBeforeAnyChange(t *testing.T) {
 			return err
 		},
 	} {
-		if err := l.saveIndex(); err != nil {
+		if err := l.saveIndex(true); err != nil {
 			t.Fatal(err)
 		}
 		if err := change(); err != nil {
@@ -220,7 +221,7 @@ func TestIndexUnderConcurrentChanges(t *testing.T) {
 			case <-done:
 				return
 			default:
-				l.saveIndex()
+				l.saveIndex(true)
 			}
 		}
 	}()
@@ -245,5 +246,39 @@ func TestIndexUnderConcurrentChanges(t *testing.T) {
 	f, _ := Open(dir)
 	if got := snapshot(f); !reflect.DeepEqual(got, want) {
 		t.Fatalf("files differ:\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// During a long run of changes (an import) the index is not written over
+// and over: only once the library has been quiet for indexQuiet. (The first
+// version retried at once whenever a change came during a write, and kept
+// the Pi writing indexes through a whole import.)
+func TestIndexWaitsForQuiet(t *testing.T) {
+	old := indexQuiet
+	indexQuiet = 150 * time.Millisecond
+	defer func() { indexQuiet = old }()
+	dir := t.TempDir()
+	l := indexed(t, dir)
+	ps := addPieces(t, l, 3)
+	deadline := time.Now().Add(time.Second)
+	for i := 0; time.Now().Before(deadline); i++ {
+		title := fmt.Sprintf("T%d", i)
+		if _, err := l.Update(ps[i%3].ID, Patch{Title: &title}); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	l.idxMu.Lock()
+	during := l.idxSaves
+	l.idxMu.Unlock()
+	if during > 0 {
+		t.Fatalf("%d index writes tried while the library kept changing", during)
+	}
+	time.Sleep(500 * time.Millisecond)
+	l.idxMu.Lock()
+	after, onDisk := l.idxSaves, l.idxOnDisk
+	l.idxMu.Unlock()
+	if after != 1 || !onDisk {
+		t.Fatalf("after the quiet: %d writes, on disk %v", after, onDisk)
 	}
 }
