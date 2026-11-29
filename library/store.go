@@ -387,10 +387,12 @@ func (l *Library) Rescan() (int, error) {
 			return 0, err
 		}
 	}
+	all := make([]*Piece, 0, len(pieces))
 	for id, p := range pieces {
 		bySHA[p.KBSHA256] = id
-		p.prepare()
+		all = append(all, p)
 	}
+	preparePieces(all)
 	l.mu.Lock()
 	l.pieces, l.bySHA = pieces, bySHA
 	l.mu.Unlock()

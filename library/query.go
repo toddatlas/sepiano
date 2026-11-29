@@ -651,7 +651,11 @@ func (l *Library) Values(field string) ([]string, bool) {
 	if get == nil {
 		return nil, false
 	}
-	// The filter menus' values are already numbered in order (listIndex).
+	// The albums are already gathered (albumIndex), and the filter menus'
+	// values numbered in order (listIndex).
+	if field == "album" {
+		return slices.Clone(l.albumIndex().names), true
+	}
 	for f, key := range facetKeys {
 		if key == field && key != "collection" {
 			l.mu.RLock()

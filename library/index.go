@@ -8,8 +8,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -269,10 +271,10 @@ func (l *Library) loadIndex() bool {
 		if !want[p.ID] || pieces[p.ID] != nil {
 			return false
 		}
-		p.prepare()
 		pieces[p.ID] = p
 		bySHA[p.KBSHA256] = p.ID
 	}
+	prepareAll(ps)
 	l.mu.Lock()
 	l.pieces, l.bySHA = pieces, bySHA
 	l.mu.Unlock()
@@ -316,4 +318,30 @@ func syncDir(dir string) {
 		d.Sync()
 		d.Close()
 	}
+}
+
+// prepareAll works out the search and sort keys of every piece, on all the
+// processor's cores: at 50,000 pieces the Pi took most of its start-up on
+// one.
+func prepareAll(ps []Piece) {
+	ptrs := make([]*Piece, len(ps))
+	for i := range ps {
+		ptrs[i] = &ps[i]
+	}
+	preparePieces(ptrs)
+}
+
+func preparePieces(ps []*Piece) {
+	n := max(runtime.NumCPU(), 1)
+	var wg sync.WaitGroup
+	for w := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := w; i < len(ps); i += n {
+				ps[i].prepare()
+			}
+		}()
+	}
+	wg.Wait()
 }

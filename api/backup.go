@@ -81,19 +81,38 @@ func ownPiece(p library.Piece) bool {
 // library), kept for ten minutes.
 func (s *Server) dataSizes() (all, own int64) {
 	s.sizeMu.Lock()
-	defer s.sizeMu.Unlock()
-	if !s.sizesAt.IsZero() && time.Since(s.sizesAt) < 10*time.Minute {
-		return s.sizeAll, s.sizeOwn
+	stale := s.sizesAt.IsZero() || s.sizeGen != s.Lib.Generation() || time.Since(s.sizesAt) >= 10*time.Minute
+	switch {
+	case s.sizesAt.IsZero() || stale && s.sizeWalk < 300*time.Millisecond:
+		// Unknown, or quick to walk again (a small data folder).
+		s.sizeMu.Unlock()
+		return s.measureSizes()
+	case stale && !s.sizing:
+		// Known but old: answer at once and look again in the background
+		// (the walk takes the Pi a few seconds with the whole library).
+		s.sizing = true
+		go s.measureSizes()
 	}
+	all, own = s.sizeAll, s.sizeOwn
+	s.sizeMu.Unlock()
+	return all, own
+}
+
+// measureSizes walks the data folder for dataSizes.
+func (s *Server) measureSizes() (all, own int64) {
+	start, gen := time.Now(), s.Lib.Generation()
 	owned := map[string]bool{}
 	s.Lib.Each(func(p library.Piece) {
 		if ownPiece(p) {
 			owned[p.ID] = true
 		}
 	})
-	s.sizeAll, s.sizeOwn = dirBytes(s.DataDir, func(id string) bool { return owned[id] })
-	s.sizesAt = time.Now()
-	return s.sizeAll, s.sizeOwn
+	all, own = dirBytes(s.DataDir, func(id string) bool { return owned[id] })
+	s.sizeMu.Lock()
+	s.sizeAll, s.sizeOwn, s.sizesAt, s.sizing = all, own, time.Now(), false
+	s.sizeGen, s.sizeWalk = gen, time.Since(start)
+	s.sizeMu.Unlock()
+	return all, own
 }
 
 // recordBackup notes a backup in backup-state.json.

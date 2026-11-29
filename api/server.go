@@ -77,6 +77,9 @@ type Server struct {
 	sizeMu           sync.Mutex
 	sizesAt          time.Time
 	sizeAll, sizeOwn int64
+	sizing           bool          // a background walk is under way
+	sizeGen          uint64        // the library's generation when measured
+	sizeWalk         time.Duration // how long the last walk took
 
 	qmu   sync.Mutex
 	queue queue
@@ -110,6 +113,9 @@ func (s *Server) Handler() http.Handler {
 	s.loadStrikeLimits()
 	s.watchHistory()
 	s.watchLoudness()
+	if s.DataDir != "" {
+		go s.measureSizes() // the Backups card's sizes, ready before it is opened
+	}
 	m := http.NewServeMux()
 	m.HandleFunc("GET /api/v1/status", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, s.Deck.Status()) })
 	m.HandleFunc("GET /api/v1/events", s.events)
