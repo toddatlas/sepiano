@@ -1024,3 +1024,10 @@ depth").
   simulator now reports the pedals it reads, `sim.Instrument.PlayedPedals`).
 - **Not yet heard at the piano.** ATEPP's damper fit of 110% can go back
   to 100% (it now only takes 250 to 255); left for the owner.
+- **Installed on the Pi** (b28724e, 13:13, the piano idle), with the
+  no-takeover fix. Measured there on all 8,545 ATEPP pieces: held at 144,
+  66% part lifted, 98% of the changes 10 ms drops → mapped 245, 3%, none;
+  each piece's depth 112–154 → 220–248; soft pedal 40 → 2.9 presses a
+  minute. The other collections measure the same mapped as recorded.
+  (Ampico rolls press their soft pedal some 11 times a minute, on/off,
+  as the rolls punch it; left as recorded.)
