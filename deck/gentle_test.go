@@ -30,31 +30,40 @@ func TestQuietPoint(t *testing.T) {
 	const sec = se.TicksPerSecond
 	damper := heldPedal(10, 120, 3, 6)
 	// From 1 s: the lift at 3 s.
-	if at, ok := QuietPoint(damper, nil, 1*sec, 4*sec); !ok || at != 3*sec {
-		t.Errorf("lift at 3 s: got %d (%v)", at, ok)
+	if at, how := QuietPoint(damper, nil, 1*sec, 4*sec); how != Quiet || at != 3*sec {
+		t.Errorf("lift at 3 s: got %d (%v)", at, how)
 	}
 	// A lift of 30 ms is too short to land the key in.
 	short := heldPedal(10, 30, 3)
-	if _, ok := QuietPoint(short, nil, 1*sec, 4*sec); ok {
-		t.Error("a 30 ms lift was taken")
+	if _, how := QuietPoint(short, nil, 1*sec, 4*sec); how != Lowest {
+		t.Errorf("a 30 ms lift was taken (%v)", how)
 	}
 	// The soft pedal down over the damper's lift at 3 s: the next one, at 6 s.
 	soft := make([]byte, 10*sec/se.SoftPeriod)
 	for i := 2 * sec / se.SoftPeriod; i < 4*sec/se.SoftPeriod; i++ {
 		soft[i] = 255
 	}
-	if at, ok := QuietPoint(damper, soft, 1*sec, 6*sec); !ok || at != 6*sec {
-		t.Errorf("both up at 6 s: got %d (%v)", at, ok)
+	if at, how := QuietPoint(damper, soft, 1*sec, 6*sec); how != Quiet || at != 6*sec {
+		t.Errorf("both up at 6 s: got %d (%v)", at, how)
 	}
-	// Held through the window: the lowest point, not ok.
-	held := heldPedal(10, 0)
-	held[2*sec/se.DamperPeriod] = 90
-	if at, ok := QuietPoint(held, nil, 1*sec, 2*sec); ok || at != 2*sec {
-		t.Errorf("held: got %d (%v)", at, ok)
+	// The soft pedal held through the window (Arrau's "Tristesse"): the
+	// damper's own lift, at 3 s, not the window's first moment.
+	held := make([]byte, 10*sec/se.SoftPeriod)
+	for i := range held {
+		held[i] = 214
+	}
+	if at, how := QuietPoint(damper, held, 1*sec, 4*sec); how != DamperQuiet || at != 3*sec {
+		t.Errorf("soft held: got %d (%v); want the damper's lift at %d", at, how, 3*sec)
+	}
+	// Both held through: the lowest point, the shallower pedal breaking ties.
+	deep := heldPedal(10, 0)
+	deep[2*sec/se.DamperPeriod] = 90
+	if at, how := QuietPoint(deep, held, 1*sec, 2*sec); how != Lowest || at != 2*sec {
+		t.Errorf("held: got %d (%v)", at, how)
 	}
 	// Past the end of the piece the pedals count as up.
-	if at, ok := QuietPoint(heldPedal(2, 0), nil, 1*sec, 4*sec); !ok || at < 2*sec {
-		t.Errorf("past the end: got %d (%v)", at, ok)
+	if at, how := QuietPoint(heldPedal(2, 0), nil, 1*sec, 4*sec); how != Quiet || at < 2*sec {
+		t.Errorf("past the end: got %d (%v)", at, how)
 	}
 }
 

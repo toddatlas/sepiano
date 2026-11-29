@@ -1042,7 +1042,8 @@ authentic"; ATEPP's damper fit back to 100%) and asked for four things:
   with a backdrop of their own where the browser has no modal dialogs.
 - **Pedals dropped on Stop and Next.** The player holds 8 s of pedal
   data, so a release cannot be slipped in; instead a stop waits for the
-  piece's next pedal lift (both pedals ≤ 64 for 50 ms, within 4 s) and
+  piece's next pedal lift (both pedals ≤ 64 for 50 ms, within 4 s; with
+  the soft pedal held through, the damper's own lift) and
   quits the player there (`deck/gentle.go`; docs/LIBRARIES.md, "A gentle
   stop"). Up next never follows a stop asked for (`session.stopAsked`).
 - **Skipping several tracks** without the piano loading each one:

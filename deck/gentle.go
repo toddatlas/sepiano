@@ -38,18 +38,19 @@ const quietSearchFrom = 20 * time.Millisecond
 
 // QuietPoint finds, in a performance's pedals, the first moment from tick
 // `from` within `window` ticks when both pedals stay at quietPedal or below
-// for quietFor: the tick to quit the player at. With no such moment it
-// gives the tick in the window where the deeper of the two is lowest, and
-// ok false. Past the end of a pedal's samples it counts as up.
-func QuietPoint(damper, soft []byte, from, window int64) (at int64, ok bool) {
+// for quietFor: the tick to quit the player at (Quiet). With no such
+// moment, the first when the damper alone does (DamperQuiet): the soft
+// pedal held through, as transcriptions' often is for many seconds (the
+// owner's Arrau "Tristesse", 2026-11-29), and the dampers falling on the
+// strings are the bang. With neither, the tick where the deeper of the two
+// is lowest, the shallower breaking ties (Lowest). Past the end of a
+// pedal's samples it counts as up.
+func QuietPoint(damper, soft []byte, from, window int64) (at int64, how Quietness) {
 	at2 := func(s []byte, i int64) int {
 		if i < 0 || i >= int64(len(s)) {
 			return 0
 		}
 		return int(s[i])
-	}
-	depth := func(tick int64) int {
-		return max(at2(damper, tick/se.DamperPeriod), at2(soft, tick/se.SoftPeriod))
 	}
 	step := int64(se.DamperPeriod)
 	need := int64(quietFor.Seconds()*se.TicksPerSecond+float64(step)-1) / step // samples
@@ -57,25 +58,48 @@ func QuietPoint(damper, soft []byte, from, window int64) (at int64, ok bool) {
 	start = (start + step - 1) / step * step
 	end := from + window
 	best, bestTick := 1<<30, start
-	run, runStart := int64(0), int64(0)
+	both, bothStart := int64(0), int64(0)
+	damp, dampStart, dampAt := int64(0), int64(0), int64(-1)
 	for t := start; t <= end; t += step {
-		d := depth(t)
-		if d < best {
-			best, bestTick = d, t
+		d, s := at2(damper, t/se.DamperPeriod), at2(soft, t/se.SoftPeriod)
+		if c := max(d, s)*512 + d + s; c < best {
+			best, bestTick = c, t
 		}
 		if d <= quietPedal {
-			if run == 0 {
-				runStart = t
+			if damp == 0 {
+				dampStart = t
 			}
-			if run++; run >= need {
-				return runStart, true
+			if damp++; damp >= need && dampAt < 0 {
+				dampAt = dampStart
+			}
+		} else {
+			damp = 0
+		}
+		if d <= quietPedal && s <= quietPedal {
+			if both == 0 {
+				bothStart = t
+			}
+			if both++; both >= need {
+				return bothStart, Quiet
 			}
 			continue
 		}
-		run = 0
+		both = 0
 	}
-	return bestTick, false
+	if dampAt >= 0 {
+		return dampAt, DamperQuiet
+	}
+	return bestTick, Lowest
 }
+
+// Quietness says what kind of moment QuietPoint found.
+type Quietness int
+
+const (
+	Quiet       Quietness = iota // both pedals up
+	DamperQuiet                  // the damper up, the soft pedal held through
+	Lowest                       // neither: where they are lowest
+)
 
 // gentlePoll is how often a gentle stop looks at the piano's clock.
 const gentlePoll = 5 * time.Millisecond
@@ -110,8 +134,11 @@ func (d *Deck) gentleStart() bool {
 		}
 	}
 	window := int64(d.cfg.GentleStop.Seconds() * se.TicksPerSecond)
-	at, ok := QuietPoint(s.damper, s.soft, d.pos, window)
-	if !ok {
+	at, how := QuietPoint(s.damper, s.soft, d.pos, window)
+	switch how {
+	case DamperQuiet:
+		d.logf("deck: the soft pedal is held through the next %v; stopping as the damper comes up", d.cfg.GentleStop)
+	case Lowest:
 		d.logf("deck: no pedal lift in the next %v; stopping where the pedals are lowest", d.cfg.GentleStop)
 	}
 	if at-d.pos <= int64((quietSearchFrom+time.Millisecond).Seconds()*se.TicksPerSecond) {

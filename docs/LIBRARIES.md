@@ -166,7 +166,10 @@ least 50 ms, keeps playing to it, and quits the player there
 (`deck/gentle.go`, `QuietPoint`; `Config.GentleStop`, 4 s in sepianod).
 Nothing is left to drop. Pianists change the pedal every second or two,
 so a stop usually waits well under a second. With no lift within 4 s (a
-pedal held through), it quits where the pedals are lowest in that time.
+pedal held through), it waits for the damper's own lift (the soft pedal of
+a transcription is often held for many seconds: Arrau's "Tristesse" at the
+piano, 2026-11-29; the dampers falling on the strings are the bang), and
+with none, it quits where the pedals are lowest in that time.
 Now Playing says "Stopping as the pedals come up" while it waits. A
 second Stop does not cut it short. Tested: `TestGentleStop` (the
 simulated player reports the clock it quit at).
