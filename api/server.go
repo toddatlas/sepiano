@@ -13,6 +13,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -56,8 +57,14 @@ type Server struct {
 	// Corrections keeps the per-key corrections for recordings.
 	Corrections *piano.CorrectionsStore
 	// Fits keeps each collection's fit to this piano (fits.go).
-	Fits     *piano.FitStore
-	backupMu sync.Mutex
+	Fits *piano.FitStore
+	// Loudness keeps each converted collection's loudness map (loudness.go).
+	Loudness    *piano.LoudnessStore
+	measureOnce sync.Once
+	measure     *measureState // the loudness being measured (loudness.go)
+	backupMu    sync.Mutex    // one settings backup (getlut) at a time
+	stateMu     sync.Mutex    // backup-state.json
+	libBackupMu sync.Mutex    // one library backup at a time
 
 	qmu   sync.Mutex
 	queue queue
@@ -90,6 +97,7 @@ func (s *Server) Handler() http.Handler {
 	s.Deck.OnPerformanceEnd(s.playUpNext)
 	s.loadStrikeLimits()
 	s.watchHistory()
+	s.watchLoudness()
 	m := http.NewServeMux()
 	m.HandleFunc("GET /api/v1/status", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, s.Deck.Status()) })
 	m.HandleFunc("GET /api/v1/events", s.events)
@@ -140,6 +148,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/v1/pieces/{id}/edits", s.saveEdit)
 	m.HandleFunc("POST /api/v1/pieces/{id}/preview", s.preview)
 	m.HandleFunc("GET /api/v1/export", s.export)
+	m.HandleFunc("GET /api/v1/library/values", s.libraryValues)
 	m.HandleFunc("POST /api/v1/library/rescan", s.rescan)
 	m.HandleFunc("GET /api/v1/instrument", s.instrument)
 	m.HandleFunc("PUT /api/v1/programs/{name}", s.installProgram)
@@ -158,6 +167,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/v1/pieces/{id}/corrected", s.correctedCopy)
 	s.toolRoutes(m)
 	s.fitRoutes(m)
+	s.loudnessRoutes(m)
 	s.backupRoutes(m)
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { fail(w, 404, "no such API endpoint") })
 	m.HandleFunc("GET /apple-touch-icon.png", func(w http.ResponseWriter, r *http.Request) {
@@ -179,7 +189,7 @@ func (s *Server) Handler() http.Handler {
 			files.ServeHTTP(w, r)
 		}))
 	}
-	return s.logged(m)
+	return s.logged(compressed(m))
 }
 
 type statusWriter struct {
@@ -309,11 +319,64 @@ func (s *Server) listPieces(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "hidden must be only or all")
 		return
 	}
-	ps := s.Lib.List(library.Filter{Q: q.Get("q"), Composer: q.Get("composer"), Performer: q.Get("performer"), Instrument: q.Get("instrument"), Hidden: hidden})
-	writeJSON(w, 200, map[string]any{"pieces": ps})
+	switch view := q.Get("view"); view {
+	case "":
+		// The whole list, as before pages (older app pages, sepianod tag).
+		ps := s.Lib.List(library.Filter{Q: q.Get("q"), Composer: q.Get("composer"), Performer: q.Get("performer"), Instrument: q.Get("instrument"), Hidden: hidden})
+		writeJSON(w, 200, map[string]any{"pieces": ps})
+	case "rows", "ids":
+		// One page of rows (docs/LIBRARY-SCALE.md), or every row's id.
+		lq := library.Query{Q: q.Get("q"), Composer: q.Get("composer"), Performer: q.Get("performer"), Instrument: q.Get("instrument"),
+			Origin: q.Get("origin"), Grade: q.Get("grade"), Collection: q.Get("collection"),
+			Favorite: flag(q, "favorite"), Recorded: flag(q, "recorded"), Hidden: hidden, Sort: q.Get("sort"),
+			FavoritesFirst: flag(q, "favfirst"), Each: flag(q, "each"), Facets: flag(q, "facets"), Limit: 100}
+		if lq.Sort != "" && lq.Sort != "best" && lq.Sort != "az" && lq.Sort != "new" {
+			fail(w, 400, "sort must be best, az or new")
+			return
+		}
+		var err error
+		if v := q.Get("limit"); v != "" {
+			if lq.Limit, err = strconv.Atoi(v); err != nil || lq.Limit < 0 {
+				fail(w, 400, "limit must be a whole number, 0 for all")
+				return
+			}
+		}
+		if v := q.Get("offset"); v != "" {
+			if lq.Offset, err = strconv.Atoi(v); err != nil || lq.Offset < 0 {
+				fail(w, 400, "offset must be a whole number")
+				return
+			}
+		}
+		if view == "ids" {
+			writeJSON(w, 200, map[string]any{"ids": s.Lib.IDs(lq)})
+			return
+		}
+		writeJSON(w, 200, s.Lib.Query(lq))
+	default:
+		fail(w, 400, "view must be rows or ids")
+	}
+}
+
+// flag reads a yes/no query parameter: 1 or true.
+func flag(q url.Values, name string) bool {
+	v := q.Get(name)
+	return v == "1" || strings.EqualFold(v, "true")
+}
+
+// libraryValues lists a field's distinct values, for suggestions.
+func (s *Server) libraryValues(w http.ResponseWriter, r *http.Request) {
+	vs, ok := s.Lib.Values(r.URL.Query().Get("field"))
+	if !ok {
+		fail(w, 400, "field must be composer, performer, album, instrument or collection")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"values": vs})
 }
 
 const maxUpload = 512 << 20
+
+// maxRestore is the largest backup a restore takes.
+const maxRestore = 8 << 30
 
 func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxUpload)
@@ -382,6 +445,19 @@ func (s *Server) getPiece(w http.ResponseWriter, r *http.Request) {
 	p, err := s.Lib.Get(r.PathValue("id"))
 	if err != nil {
 		fail(w, 404, err.Error())
+		return
+	}
+	if flag(r.URL.Query(), "related") {
+		// Its other renderings and versions, so the page needs no list.
+		rel, err := s.Lib.Related(p.ID)
+		if err != nil {
+			fail(w, 404, err.Error())
+			return
+		}
+		writeJSON(w, 200, struct {
+			library.Piece
+			Related library.Related `json:"related"`
+		}{p, rel})
 		return
 	}
 	writeJSON(w, 200, p)

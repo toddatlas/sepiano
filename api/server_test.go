@@ -70,7 +70,7 @@ func newEnv(t *testing.T) *env {
 	done := make(chan struct{})
 	go func() { d.Run(ctx); close(done) }()
 	// The folders as sepianod lays them out (cmd/sepianod), so a backup holds them.
-	s = &Server{Deck: d, Lib: lib, Programs: progs, Sim: in, Version: "test", PlayDir: filepath.Join(data, "play"), DataDir: data, Piano: &piano.Store{Dir: filepath.Join(data, "eeprom")}, Voicing: &piano.VoicingStore{Path: filepath.Join(data, "voicing.json")}, Corrections: &piano.CorrectionsStore{Path: filepath.Join(data, "corrections.json")}, Fits: &piano.FitStore{Path: filepath.Join(data, "fits.json")},
+	s = &Server{Deck: d, Lib: lib, Programs: progs, Sim: in, Version: "test", PlayDir: filepath.Join(data, "play"), DataDir: data, Piano: &piano.Store{Dir: filepath.Join(data, "eeprom")}, Voicing: &piano.VoicingStore{Path: filepath.Join(data, "voicing.json")}, Corrections: &piano.CorrectionsStore{Path: filepath.Join(data, "corrections.json")}, Fits: &piano.FitStore{Path: filepath.Join(data, "fits.json")}, Loudness: &piano.LoudnessStore{Path: filepath.Join(data, "loudness.json")},
 		UI: fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>Piano</title>")}}}
 	srv := httptest.NewServer(s.Handler())
 	t.Cleanup(func() { srv.Close(); cancel(); <-done })

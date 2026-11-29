@@ -402,9 +402,9 @@ To do:
   - **From the Pi, straight to Google Drive** (with `rclone`, after a
     one-time sign-in): nightly, even when the PC is off. Keeps the last
     few.
-- [ ] Only what changed: after the first full backup, each run adds
-      only new or changed files, so it stays quick (the pieces are small,
-      about 48 MB in all on 2026-11-26).
+- [x] Only what changed (built 2026-11-28, docs/BACKUPS.md): your own
+      data whole each time (small), the library only the pieces new or
+      changed since the PC's last library file.
 - [x] The Status page shows when the last backup was made, and warns if
       it is more than a week old.
 
@@ -472,3 +472,17 @@ Waiting for the owner's choice (downloaded by the other session, kept in
       the end of MIDI pieces (docs/LIBRARIES.md, "A gentle ending").
 - [x] **History by album or play list**: one row, with + to see the
       tracks, ticked if played.
+
+## The owner's requests of 2026-11-28
+
+- [ ] **Import every "high quality" transcription** (about 41,500
+      pieces: PERiScoPe 26,561, ATEPP 8,545, Aria-MIDI 2,669, GiantMIDI
+      2,041, and the e-Competition originals MAESTRO lacks). First:
+  - [x] **The library at that size** (docs/LIBRARY-SCALE.md): one index
+        file at start, lists a page at a time, compressed replies. The
+        owner approved the design ("Yes, build it").
+  - [x] **Backups in two parts**: the owner's data whole, the library
+        only what is new (docs/BACKUPS.md). To install on the owner's
+        PC (the scheduled task's script).
+  - [x] **A loudness map for converted MIDI** (approved: "Yes, approve
+        it"; docs/LIBRARIES.md). To hear at the piano.

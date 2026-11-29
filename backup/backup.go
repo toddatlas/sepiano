@@ -24,14 +24,28 @@ import (
 	"time"
 )
 
-// Format is the backup layout's version.
-const Format = 1
+// Format is the newest backup layout this package reads: 1 is everything in
+// one zip; 2 adds the parts (Part), the owner's data and the library.
+const Format = 2
 
 // Root is the folder every entry sits in.
 const Root = "sepiano/"
 
 // ManifestName is the manifest's entry name.
 const ManifestName = Root + "manifest.json"
+
+// Parts of a backup (docs/BACKUPS.md). A full backup (format 1) has none.
+const (
+	// PartData is the owner's own data, whole: the recordings made on the
+	// piano and the copies made from them, play lists, favorites, history,
+	// settings, voicing, corrections, fits, the piano's settings backups,
+	// the installed programs. Small.
+	PartData = "data"
+	// PartLibrary is library content (everything else in library/), sent
+	// as the pieces that are new or changed since the backups the PC
+	// already holds (WriteLibrary).
+	PartLibrary = "library"
+)
 
 // Manifest describes a backup.
 type Manifest struct {
@@ -41,6 +55,14 @@ type Manifest struct {
 	Pieces  int       `json:"pieces"`  // performances (.kb files) in library/
 	Bytes   int64     `json:"bytes"`   // all files, before compression
 	Files   []File    `json:"files"`
+
+	// Part is PartData or PartLibrary; empty for a full backup.
+	Part string `json:"part,omitempty"`
+	// For a library part: pieces still new or changed after this one
+	// (another part follows), and the files earlier parts held that are
+	// gone from the Pi.
+	Remaining int      `json:"remaining,omitempty"`
+	Removed   []string `json:"removed,omitempty"`
 }
 
 // File is one backed-up file, by its path in the data folder.
@@ -67,10 +89,37 @@ func Skip(rel string, dir bool) bool {
 }
 
 // Write zips everything under dataDir to w and returns the manifest it
-// wrote last.
+// wrote last. It is a format 1 backup, which every version reads.
 func Write(w io.Writer, dataDir, version string, now time.Time) (Manifest, error) {
+	m := Manifest{Format: 1, Created: now.UTC().Truncate(time.Second), Version: version, Files: []File{}}
+	return write(w, dataDir, m, nil)
+}
+
+// WriteData zips the owner's own data (PartData): everything under dataDir
+// except the library's pieces, of which only those own says are the
+// owner's (recordings made here and copies made from them).
+func WriteData(w io.Writer, dataDir, version string, now time.Time, own func(id string) bool) (Manifest, error) {
+	m := Manifest{Format: Format, Created: now.UTC().Truncate(time.Second), Version: version, Files: []File{}, Part: PartData}
+	return write(w, dataDir, m, func(rel string) bool {
+		id, ok := libraryID(rel)
+		return !ok || own(id)
+	})
+}
+
+// libraryID is the piece a library file belongs to ("library/abcd2345.kb"
+// is abcd2345's).
+func libraryID(rel string) (string, bool) {
+	name, ok := strings.CutPrefix(rel, "library/")
+	if !ok || strings.Contains(name, "/") {
+		return "", false
+	}
+	return strings.TrimSuffix(name, path.Ext(name)), true
+}
+
+// write zips the files under dataDir that include accepts (all, if nil),
+// then the manifest m, completed.
+func write(w io.Writer, dataDir string, m Manifest, include func(rel string) bool) (Manifest, error) {
 	zw := zip.NewWriter(w)
-	m := Manifest{Format: Format, Created: now.UTC().Truncate(time.Second), Version: version, Files: []File{}}
 	err := filepath.WalkDir(dataDir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -86,49 +135,68 @@ func Write(w io.Writer, dataDir, version string, now time.Time) (Manifest, error
 			}
 			return nil
 		}
-		if d.IsDir() || !d.Type().IsRegular() {
+		if d.IsDir() || !d.Type().IsRegular() || include != nil && !include(rel) {
 			return nil
 		}
-		info, err := d.Info()
+		f, err := addFile(zw, p, rel)
 		if err != nil {
 			return err
 		}
-		f, err := os.Open(p)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		hw, err := zw.CreateHeader(&zip.FileHeader{Name: Root + rel, Method: zip.Deflate, Modified: info.ModTime()})
-		if err != nil {
-			return err
-		}
-		h := sha256.New()
-		n, err := io.Copy(io.MultiWriter(hw, h), f)
-		if err != nil {
-			return fmt.Errorf("%s: %w", rel, err)
-		}
-		m.Files = append(m.Files, File{Path: rel, Size: n, SHA256: hex.EncodeToString(h.Sum(nil))})
-		m.Bytes += n
-		if strings.HasPrefix(rel, "library/") && strings.HasSuffix(rel, ".kb") {
-			m.Pieces++
-		}
+		m.add(f)
 		return nil
 	})
 	if err != nil {
 		return m, err
 	}
+	return m, finish(zw, m)
+}
+
+// addFile adds the file at p to the zip as rel, and returns its size and
+// checksum as written.
+func addFile(zw *zip.Writer, p, rel string) (File, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return File{}, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return File{}, err
+	}
+	hw, err := zw.CreateHeader(&zip.FileHeader{Name: Root + rel, Method: zip.Deflate, Modified: info.ModTime()})
+	if err != nil {
+		return File{}, err
+	}
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(hw, h), f)
+	if err != nil {
+		return File{}, fmt.Errorf("%s: %w", rel, err)
+	}
+	return File{Path: rel, Size: n, SHA256: hex.EncodeToString(h.Sum(nil))}, nil
+}
+
+func (m *Manifest) add(f File) {
+	m.Files = append(m.Files, f)
+	m.Bytes += f.Size
+	if strings.HasPrefix(f.Path, "library/") && strings.HasSuffix(f.Path, ".kb") {
+		m.Pieces++
+	}
+}
+
+// finish writes the manifest, last, and closes the zip.
+func finish(zw *zip.Writer, m Manifest) error {
 	b, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
-		return m, err
+		return err
 	}
-	mw, err := zw.CreateHeader(&zip.FileHeader{Name: ManifestName, Method: zip.Deflate, Modified: now})
+	mw, err := zw.CreateHeader(&zip.FileHeader{Name: ManifestName, Method: zip.Deflate, Modified: m.Created})
 	if err != nil {
-		return m, err
+		return err
 	}
 	if _, err := mw.Write(b); err != nil {
-		return m, err
+		return err
 	}
-	return m, zw.Close()
+	return zw.Close()
 }
 
 // Archive is a backup opened for reading.
@@ -136,6 +204,7 @@ type Archive struct {
 	Manifest Manifest
 	files    map[string]*zip.File // by data-folder path
 	listed   map[string]File
+	state    *zip.File // a library part's StateName
 }
 
 // ErrNotBackup means the file is not a sepiano backup.
@@ -153,6 +222,10 @@ func Open(r io.ReaderAt, size int64) (*Archive, error) {
 	for _, f := range zr.File {
 		if f.Name == ManifestName {
 			man = f
+			continue
+		}
+		if f.Name == StateName {
+			a.state = f
 			continue
 		}
 		if rel, ok := strings.CutPrefix(f.Name, Root); ok && rel != "" && !strings.HasSuffix(rel, "/") {

@@ -1,0 +1,185 @@
+package library
+
+import (
+	"reflect"
+	"testing"
+	"time"
+)
+
+func TestFoldAndNatCompare(t *testing.T) {
+	for in, want := range map[string]string{
+		"Dvořák": "dvorak", "Chopin": "chopin", "Liszt, Franz": "liszt, franz", "Satie Érik": "satie erik",
+		"Grieg Ørsted": "grieg ørsted", "Łukasz": "łukasz", "Bartók Béla": "bartok bela", "Enescu Ș": "enescu s",
+	} {
+		if got := fold(in); got != want {
+			t.Errorf("fold(%q) = %q, want %q", in, got, want)
+		}
+	}
+	for _, c := range []struct {
+		a, b string
+		want int
+	}{
+		{"no. 2", "no. 10", -1}, {"no. 10", "no. 2", 1}, {"op. 007", "op. 7", 0}, {"a", "b", -1},
+		{"etude 3", "etude", 1}, {"", "a", -1},
+	} {
+		if got := natCompare(c.a, c.b); got != c.want {
+			t.Errorf("natCompare(%q, %q) = %d, want %d", c.a, c.b, got, c.want)
+		}
+	}
+}
+
+// queryLibrary holds: one performance rendered for two pianos, a native SE
+// piece, two converted MIDI pieces in a collection (one hidden), a
+// recording and an edited copy of it.
+func queryLibrary(t *testing.T) (*Library, map[string]string) {
+	t.Helper()
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]string{}
+	add := func(key, name string, seconds int, origin string, patch Patch) {
+		kb, lp, sp := set(t, seconds)
+		p, dup, err := l.AddSet(name, kb, lp, sp, origin, "")
+		if err != nil || dup {
+			t.Fatal(key, err, dup)
+		}
+		if _, err := l.Update(p.ID, patch); err != nil {
+			t.Fatal(key, err)
+		}
+		ids[key] = p.ID
+	}
+	s := func(v string) *string { return &v }
+	b := func(v bool) *bool { return &v }
+	add("steinway", "Rachmaninoff19280404-Rachmaninoff_PreludeOp3_2-Steinway_SED133291", 3, OriginUpload, Patch{})
+	add("yamaha", "Rachmaninoff19280404-Rachmaninoff_PreludeOp3_2-Yamaha_CFIIIS", 4, OriginUpload, Patch{})
+	add("dvorak", "Dvorak", 5, OriginUpload, Patch{Title: s("Humoresque No. 7"), Composer: s("Dvořák")})
+	add("etude2", "e2", 6, OriginMIDI, Patch{Title: s("Etude No. 2"), Composer: s("Chopin"), Collection: s("MAESTRO v3"), Grade: s(GradePerformance)})
+	add("etude10", "e10", 7, OriginMIDI, Patch{Title: s("Etude No. 10"), Composer: s("Chopin"), Collection: s("MAESTRO v3"), Grade: s(GradePerformance), Favorite: b(true)})
+	add("hidden", "h", 8, OriginMIDI, Patch{Title: s("Etude No. 3"), Composer: s("Chopin"), Collection: s("MAESTRO v3"), Grade: s(GradePerformance), Hidden: b(true)})
+	add("take", "t", 9, OriginRecorded, Patch{Title: s("My take")})
+	return l, ids
+}
+
+func rowIDs(p Page) []string {
+	var out []string
+	for _, r := range p.Rows {
+		out = append(out, r.Piece.ID)
+	}
+	return out
+}
+
+func TestQuery(t *testing.T) {
+	l, ids := queryLibrary(t)
+
+	// One row per performance: the Steinway rendering, counting two.
+	all := l.Query(Query{Sort: "az", Facets: true})
+	if all.Total != 5 || all.Hidden != 1 {
+		t.Fatalf("total %d, hidden %d", all.Total, all.Hidden)
+	}
+	var rach *Row
+	for i, r := range all.Rows {
+		if r.Piece.Composer == "Rachmaninoff" {
+			rach = &all.Rows[i]
+		}
+	}
+	if rach == nil || rach.Piece.ID != ids["steinway"] || rach.Count != 2 {
+		t.Fatalf("the Rachmaninoff row: %+v", rach)
+	}
+	// A–Z: by composer with numbers in order, pieces without a composer last.
+	want := []string{ids["etude2"], ids["etude10"], ids["dvorak"], ids["steinway"], ids["take"]}
+	if got := rowIDs(all); !reflect.DeepEqual(got, want) {
+		t.Fatalf("A–Z: %v, want %v", got, want)
+	}
+	if f := all.Facets["collection"]; len(f) != 1 || f[0] != (Facet{"MAESTRO v3", 2}) {
+		t.Fatalf("collection facet: %+v", f)
+	}
+	if f := all.Facets["instrument"]; len(f) != 2 {
+		t.Fatalf("instrument facet: %+v", f)
+	}
+
+	// Best first: native SE for a Steinway, then other native, then MIDI.
+	best := rowIDs(l.Query(Query{}))
+	if best[0] != ids["steinway"] || best[len(best)-1] != ids["etude10"] {
+		t.Fatalf("best first: %v", best)
+	}
+	// Favorites first (the Steinway rendering started starred, as Zenph's do).
+	if got := rowIDs(l.Query(Query{FavoritesFirst: true})); got[0] != ids["steinway"] || got[1] != ids["etude10"] {
+		t.Fatalf("favorites first: %v", got)
+	}
+
+	// The instrument filter picks the rendering.
+	y := l.Query(Query{Instrument: "Yamaha_CFIIIS"})
+	if got := rowIDs(y); len(got) != 1 || got[0] != ids["yamaha"] || y.Rows[0].Count != 2 {
+		t.Fatalf("Yamaha: %+v", y.Rows)
+	}
+
+	// A search without accents; filters; facets counting the other filters.
+	if got := rowIDs(l.Query(Query{Q: "dvorak humoresque"})); len(got) != 1 || got[0] != ids["dvorak"] {
+		t.Fatalf("search: %v", got)
+	}
+	c := l.Query(Query{Composer: "Chopin", Facets: true})
+	if c.Total != 2 || len(c.Facets["composer"]) != 3 || c.Facets["composer"][2] != (Facet{"Rachmaninoff", 2}) {
+		t.Fatalf("Chopin: %d rows, composer facet %+v", c.Total, c.Facets["composer"])
+	}
+	if got := l.Query(Query{Hidden: "only"}); got.Total != 1 || got.Rows[0].Piece.ID != ids["hidden"] {
+		t.Fatalf("hidden only: %+v", got.Rows)
+	}
+	if got := l.Query(Query{Favorite: true}); got.Total != 2 {
+		t.Fatalf("favorites: %d", got.Total)
+	}
+	if got := l.Query(Query{Recorded: true, Hidden: "all", Each: true}); got.Total != 1 || got.Rows[0].Piece.ID != ids["take"] {
+		t.Fatalf("recorded: %+v", got.Rows)
+	}
+
+	// Pages.
+	p1 := l.Query(Query{Sort: "az", Limit: 2})
+	p2 := l.Query(Query{Sort: "az", Limit: 2, Offset: 2})
+	p3 := l.Query(Query{Sort: "az", Limit: 2, Offset: 4})
+	got := append(append(rowIDs(p1), rowIDs(p2)...), rowIDs(p3)...)
+	if !reflect.DeepEqual(got, want) || p2.Offset != 2 || p3.Total != 5 {
+		t.Fatalf("pages: %v", got)
+	}
+	if ids := l.IDs(Query{Sort: "az"}); !reflect.DeepEqual(ids, want) {
+		t.Fatalf("IDs: %v", ids)
+	}
+
+	// A change shows at once (the cache follows changes).
+	title := "Etude No. 2, retitled"
+	if _, err := l.Update(ids["etude2"], Patch{Title: &title}); err != nil {
+		t.Fatal(err)
+	}
+	if got := l.Query(Query{Q: "retitled"}); got.Total != 1 {
+		t.Fatal("a change was not seen")
+	}
+
+	// Newest first: the time a piece was saved over, else added.
+	l.mu.Lock()
+	l.pieces[ids["take"]].AddedAt = time.Now().Add(time.Hour)
+	l.pieces[ids["dvorak"]].UpdatedAt = time.Now().Add(2 * time.Hour)
+	for _, id := range []string{ids["take"], ids["dvorak"]} {
+		l.writeMeta(l.pieces[id])
+	}
+	l.mu.Unlock()
+	if got := rowIDs(l.Query(Query{Sort: "new"})); got[0] != ids["dvorak"] || got[1] != ids["take"] {
+		t.Fatalf("newest first: %v", got)
+	}
+}
+
+func TestRelatedAndValues(t *testing.T) {
+	l, ids := queryLibrary(t)
+	r, err := l.Related(ids["yamaha"])
+	if err != nil || len(r.Renderings) != 1 || r.Renderings[0].ID != ids["steinway"] || r.MadeFrom != nil {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if _, err := l.Related("nosuchid"); err != ErrNotFound {
+		t.Fatal(err)
+	}
+	v, ok := l.Values("composer")
+	if !ok || !reflect.DeepEqual(v, []string{"Chopin", "Dvořák", "Rachmaninoff"}) {
+		t.Fatalf("%v %v", v, ok)
+	}
+	if _, ok := l.Values("notes"); ok {
+		t.Fatal("notes are not a value list")
+	}
+}

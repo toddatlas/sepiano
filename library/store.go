@@ -108,6 +108,10 @@ type Piece struct {
 	// MetaVersion is the metadata parser that described the piece; older
 	// pieces are described again when the library opens.
 	MetaVersion int `json:"meta_version"`
+
+	// keys are worked out once from the fields above, for searching and
+	// sorting (query.go); never saved.
+	keys *pieceKeys
 }
 
 // metaVersion is the current parser: 2 reads the .kb header text, the newer
@@ -227,6 +231,23 @@ type Library struct {
 
 	plMu  sync.Mutex // play lists file
 	favMu sync.Mutex // favorites file
+
+	// Log, if set, reports problems that have no caller to return them to
+	// (writing the index in the background).
+	Log func(format string, args ...any)
+
+	// The index (index.go). idxMu is taken after mu, never before it.
+	idxMu     sync.Mutex
+	gen       uint64 // changes so far (caches compare it)
+	idxOnDisk bool   // the index file is there and up to date
+	idxKeep   bool   // write a new index after changes (KeepIndex)
+	idxTimer  *time.Timer
+	idxFirst  time.Time // the first change not in the index yet
+	rescans   int       // Rescans running: no index is written meanwhile
+
+	cache queryCache // recent list queries (query.go)
+	albMu sync.Mutex
+	alb   *albumIdx // every album, until the library changes (collections.go)
 }
 
 // Open opens (creating if needed) a library under dataDir: pieces go in
@@ -242,6 +263,9 @@ func Open(dataDir string) (*Library, error) {
 			return nil, fmt.Errorf("%s: %w", l.settings, err)
 		}
 	}
+	if l.loadIndex() {
+		return l, nil
+	}
 	if _, err := l.Rescan(); err != nil {
 		return nil, err
 	}
@@ -255,6 +279,20 @@ func (l *Library) Dir() string { return l.dir }
 // metadata (copied in by hand, or left by a power cut before the metadata was
 // written) get metadata derived from their contents.
 func (l *Library) Rescan() (int, error) {
+	// No index while the folder is read: a power cut part way then means
+	// reading the folder again at the next start.
+	l.idxMu.Lock()
+	l.rescans++
+	l.idxMu.Unlock()
+	defer func() {
+		l.idxMu.Lock()
+		l.rescans--
+		l.idxMu.Unlock()
+		l.unindex() // and a new index soon
+	}()
+	if err := l.unindex(); err != nil {
+		return 0, err
+	}
 	pieces := map[string]*Piece{}
 	bySHA := map[string]string{}
 	entries, err := os.ReadDir(l.dir)
@@ -343,6 +381,7 @@ func (l *Library) Rescan() (int, error) {
 	}
 	for id, p := range pieces {
 		bySHA[p.KBSHA256] = id
+		p.prepare()
 	}
 	l.mu.Lock()
 	l.pieces, l.bySHA = pieces, bySHA
@@ -409,11 +448,19 @@ func fullNames(pieces map[string]*Piece) []*Piece {
 	return changed
 }
 
+// writeMeta saves a piece's details. Every change to a piece passes here
+// (with l.mu held for writing, or from Rescan) before the piece in the index
+// is replaced: the index on disk goes first (unindex), and p's search keys
+// are brought up to date.
 func (l *Library) writeMeta(p *Piece) error {
 	b, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {
 		return err
 	}
+	if err := l.unindex(); err != nil {
+		return err
+	}
+	p.prepare()
 	return writeAtomic(filepath.Join(l.dir, p.ID+".json"), append(b, '\n'))
 }
 
@@ -477,7 +524,7 @@ func newID(taken func(string) bool) string {
 
 // List returns the pieces matching f, sorted by composer, title and instrument.
 func (l *Library) List(f Filter) []Piece {
-	words := strings.Fields(strings.ToLower(f.Q))
+	words := strings.Fields(fold(f.Q))
 	l.mu.RLock()
 	out := make([]Piece, 0, len(l.pieces))
 	for _, p := range l.pieces {
@@ -489,8 +536,7 @@ func (l *Library) List(f Filter) []Piece {
 			f.Instrument != "" && !strings.EqualFold(p.Instrument, f.Instrument) {
 			continue
 		}
-		text := strings.ToLower(strings.Join([]string{p.Title, p.Composer, p.Performer, p.Album, p.Notes,
-			p.SourceName, p.Instrument, p.RecordedOn, p.HeaderText, p.Award}, " "))
+		text := p.k().text
 		match := true
 		for _, w := range words {
 			if !strings.Contains(text, w) {
@@ -610,6 +656,9 @@ func (l *Library) Delete(id string) error {
 	p, ok := l.pieces[id]
 	if !ok {
 		return ErrNotFound
+	}
+	if err := l.unindex(); err != nil {
+		return err
 	}
 	// The performance first: without its .kb a piece no longer exists, even
 	// if the power fails half way.

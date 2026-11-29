@@ -255,11 +255,9 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, err.Error())
 		return
 	}
-	// The collection's fit, as playback gives it.
-	fitted := false
-	if f, ok := s.fits().For(p.Collection); ok {
-		fitted = f.Apply(perf) > 0
-	}
+	// The collection's loudness map and fit, and the guard, as playback
+	// gives them.
+	fitted := fitLoudness(perf, p, s.fits(), s.loudness())
 	piano.SafePedals(perf) // and never a sudden full pedal move
 	dir, err := s.playDir()
 	if err != nil {

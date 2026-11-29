@@ -88,12 +88,15 @@ func (s *Server) putFits(w http.ResponseWriter, r *http.Request) {
 }
 
 // playFix is what playback does to each piece before the piano gets it:
-// the recording corrections for a recording made here, its collection's
-// fit, and always the pedal speed limits (piano.SafePedals), so no sudden
-// full pedal move ever reaches the mechanism.
+// the recording corrections for a recording made here; for converted MIDI
+// its collection's loudness map (piano/loudness.go); its collection's fit;
+// for converted MIDI the guard (no note louder than the native recordings'
+// loudest); and always the pedal speed limits (piano.SafePedals), so no
+// sudden full pedal move ever reaches the mechanism. The level and the
+// strike limits follow in the deck.
 func (s *Server) playFix() library.Fix {
 	corr := s.correctFix()
-	fs := s.fits()
+	fs, ls := s.fits(), s.loudness()
 	return func(p library.Piece, perf *se.Performance) (*se.Performance, bool, error) {
 		changed := false
 		if corr != nil {
@@ -103,7 +106,7 @@ func (s *Server) playFix() library.Fix {
 			}
 			perf, changed = out, ch
 		}
-		if f, ok := fs.For(p.Collection); ok && f.Apply(perf) > 0 {
+		if fitLoudness(perf, p, fs, ls) {
 			changed = true
 		}
 		if piano.SafePedals(perf) > 0 {
@@ -113,14 +116,35 @@ func (s *Server) playFix() library.Fix {
 	}
 }
 
+// fitLoudness gives perf, a piece of p, its loudness for this piano: the
+// collection's loudness map (converted MIDI), its fit, then the guard
+// (converted MIDI). It reports whether any note changed.
+func fitLoudness(perf *se.Performance, p library.Piece, fs piano.Fits, ls piano.Loudness) bool {
+	n := 0
+	if m, ok := ls.For(p.Collection, p.Grade); ok {
+		n += m.Apply(perf)
+	}
+	if f, ok := fs.For(p.Collection); ok {
+		n += f.Apply(perf)
+	}
+	if piano.Converted(p.Grade) {
+		n += piano.GuardConverted(perf)
+	}
+	return n > 0
+}
+
 // markFixes sets a job's Corrected and Fitted from the pieces it plays.
+// Fitted covers a collection's fit and its loudness map.
 func (s *Server) markFixes(job *deck.Job, pieces []library.Piece) {
-	c, fs := s.corrections(), s.fits()
+	c, fs, ls := s.corrections(), s.fits(), s.loudness()
 	for _, p := range pieces {
 		if c.Active() && p.NeedsCorrection() {
 			job.Corrected = true
 		}
 		if _, ok := fs.For(p.Collection); ok {
+			job.Fitted = true
+		}
+		if _, ok := ls.For(p.Collection, p.Grade); ok {
 			job.Fitted = true
 		}
 	}

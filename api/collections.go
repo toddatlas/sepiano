@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"sepiano/deck"
@@ -281,8 +282,54 @@ func (s *Server) skip(next bool) http.HandlerFunc {
 	}
 }
 
+// albums lists the albums: all of them, or with q (words in the name,
+// performer or composer), favorite=1, offset and limit, one page.
 func (s *Server) albums(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, map[string]any{"albums": s.Lib.Albums()})
+	q := r.URL.Query()
+	all := s.Lib.Albums()
+	words := strings.Fields(library.Fold(q.Get("q")))
+	fav := flag(q, "favorite")
+	out := make([]library.AlbumSummary, 0, len(all))
+	for _, a := range all {
+		if fav && !a.Favorite {
+			continue
+		}
+		if len(words) > 0 {
+			text := library.Fold(a.Name + " " + a.Performer + " " + a.Composer)
+			match := true
+			for _, w := range words {
+				if !strings.Contains(text, w) {
+					match = false
+					break
+				}
+			}
+			if !match {
+				continue
+			}
+		}
+		out = append(out, a)
+	}
+	total, offset := len(out), 0
+	if v := q.Get("offset"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			fail(w, 400, "offset must be a whole number")
+			return
+		}
+		offset = min(n, total)
+	}
+	out = out[offset:]
+	if v := q.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			fail(w, 400, "limit must be a whole number, 0 for all")
+			return
+		}
+		if n > 0 && n < len(out) {
+			out = out[:n]
+		}
+	}
+	writeJSON(w, 200, map[string]any{"albums": out, "total": total, "offset": offset})
 }
 
 func (s *Server) album(w http.ResponseWriter, r *http.Request) {

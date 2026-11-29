@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,64 +27,185 @@ import (
 // lacks, never changing or removing anything here; GET /backup/status
 // says when the last full backup was taken.
 
-// backupState is kept in backup-state.json in the data folder.
+// backupState is kept in backup-state.json in the data folder. Its top
+// fields are the last backup of the owner's own data (a full backup or the
+// data part: what the warning after a week is about); Library is the last
+// library part, or full backup.
 type backupState struct {
-	Last   time.Time `json:"last"`
-	By     string    `json:"by"` // "app" (a browser) or "pc" (the scheduled backup)
-	Bytes  int64     `json:"bytes"`
-	Pieces int       `json:"pieces"`
+	Last    time.Time     `json:"last"`
+	By      string        `json:"by"` // "app" (a browser) or "pc" (the scheduled backup)
+	Bytes   int64         `json:"bytes"`
+	Pieces  int           `json:"pieces"`
+	Part    string        `json:"part,omitempty"` // backup.PartData, or "" for everything
+	Library *libraryState `json:"library,omitempty"`
+}
+
+type libraryState struct {
+	Last      time.Time `json:"last"`
+	By        string    `json:"by"`
+	Bytes     int64     `json:"bytes"`  // in that part
+	Pieces    int       `json:"pieces"` // in that part
+	Remaining int       `json:"remaining"`
 }
 
 func (s *Server) backupStatePath() string { return filepath.Join(s.DataDir, "backup-state.json") }
 
 func (s *Server) backupRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/backup", s.backupDownload)
+	m.HandleFunc("POST /api/v1/backup/library", s.backupLibrary)
 	m.HandleFunc("GET /api/v1/backup/status", s.backupStatus)
 	m.HandleFunc("POST /api/v1/backup/restore", s.backupRestore)
 }
 
-func (s *Server) backupDownload(w http.ResponseWriter, r *http.Request) {
-	if s.DataDir == "" {
-		fail(w, 503, "no data folder")
-		return
-	}
-	now := time.Now()
-	name := "sepiano-backup-" + now.Format("20060102-1504") + ".zip"
-	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
-	m, err := backup.Write(w, s.DataDir, s.Version, now)
-	if err != nil {
-		s.logf("backup: %v", err) // the download is cut short; the browser shows it failed
-		return
-	}
-	by := "app"
+func backupBy(r *http.Request) string {
 	if r.URL.Query().Get("by") == "pc" {
-		by = "pc"
+		return "pc"
 	}
-	st := backupState{Last: m.Created, By: by, Bytes: m.Bytes, Pieces: m.Pieces}
+	return "app"
+}
+
+// ownPiece says whether a piece is the owner's own work: a recording made
+// on this piano, or a copy made from any piece (edited, corrected). Those
+// go in the data part; everything else in the library is library content.
+func (s *Server) ownPiece(id string) bool {
+	p, err := s.Lib.Get(id)
+	return err == nil && (p.Origin == library.OriginRecorded || p.Origin == library.OriginEdited || p.FromRecording)
+}
+
+// recordBackup notes a backup in backup-state.json.
+func (s *Server) recordBackup(change func(*backupState)) {
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
+	var st backupState
+	if b, err := os.ReadFile(s.backupStatePath()); err == nil {
+		json.Unmarshal(b, &st)
+	}
+	change(&st)
 	if b, err := json.MarshalIndent(st, "", "  "); err == nil {
 		tmp := s.backupStatePath() + ".tmp"
 		if os.WriteFile(tmp, b, 0o644) == nil {
 			os.Rename(tmp, s.backupStatePath())
 		}
 	}
-	s.logf("backup: %d files, %d pieces, %d bytes, by %s", len(m.Files), m.Pieces, m.Bytes, by)
+}
+
+// backupDownload: everything (part=all, the default), or the owner's own
+// data (part=data).
+func (s *Server) backupDownload(w http.ResponseWriter, r *http.Request) {
+	if s.DataDir == "" {
+		fail(w, 503, "no data folder")
+		return
+	}
+	part := r.URL.Query().Get("part")
+	if part != "" && part != "all" && part != backup.PartData {
+		fail(w, 400, "part must be all or data (the library comes from POST /backup/library)")
+		return
+	}
+	now := time.Now()
+	name := "sepiano-backup-" + now.Format("20060102-1504") + ".zip"
+	if part == backup.PartData {
+		name = "sepiano-data-" + now.Format("20060102-1504") + ".zip"
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+	var m backup.Manifest
+	var err error
+	if part == backup.PartData {
+		m, err = backup.WriteData(w, s.DataDir, s.Version, now, s.ownPiece)
+	} else {
+		m, err = backup.Write(w, s.DataDir, s.Version, now)
+	}
+	if err != nil {
+		s.logf("backup: %v", err) // the download is cut short; the browser shows it failed
+		return
+	}
+	by := backupBy(r)
+	s.recordBackup(func(st *backupState) {
+		st.Last, st.By, st.Bytes, st.Pieces, st.Part = m.Created, by, m.Bytes, m.Pieces, m.Part
+		if m.Part == "" {
+			st.Library = &libraryState{Last: m.Created, By: by, Bytes: m.Bytes, Pieces: m.Pieces}
+		}
+	})
+	s.logf("backup (%s): %d files, %d pieces, %d bytes, by %s", cmp.Or(m.Part, "everything"), len(m.Files), m.Pieces, m.Bytes, by)
+}
+
+// backupLibrary sends the library pieces the PC's backups lack: the body
+// is the state from its last library part (empty for none). The reply is a
+// library part, or 204 when there is nothing new. X-Sepiano-Remaining says
+// how many pieces wait for another part.
+func (s *Server) backupLibrary(w http.ResponseWriter, r *http.Request) {
+	if s.DataDir == "" {
+		fail(w, 503, "no data folder")
+		return
+	}
+	maxBytes := int64(400 << 20)
+	if v := r.URL.Query().Get("max_mb"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			fail(w, 400, "max_mb must be a whole number of megabytes")
+			return
+		}
+		maxBytes = int64(n) << 20
+	}
+	have, err := backup.ReadState(http.MaxBytesReader(w, r.Body, 512<<20))
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	// One library backup at a time: they share the checksum cache.
+	s.libBackupMu.Lock()
+	defer s.libBackupMu.Unlock()
+	now := time.Now()
+	lp, err := backup.PlanLibrary(s.DataDir, backup.LibraryOptions{Version: s.Version, Now: now, Have: have, Own: s.ownPiece, MaxBytes: maxBytes})
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	h := w.Header()
+	h.Set("X-Sepiano-Pieces", strconv.Itoa(lp.Pieces))
+	h.Set("X-Sepiano-Remaining", strconv.Itoa(lp.Remaining))
+	by := backupBy(r)
+	if lp.Empty() {
+		s.recordBackup(func(st *backupState) {
+			st.Library = &libraryState{Last: now.UTC().Truncate(time.Second), By: by}
+		})
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	name := "sepiano-library-" + now.Format("20060102-150405") + ".zip"
+	h.Set("Content-Type", "application/zip")
+	h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+	m, err := lp.Write(w)
+	if err != nil {
+		s.logf("library backup: %v", err)
+		return
+	}
+	s.recordBackup(func(st *backupState) {
+		st.Library = &libraryState{Last: m.Created, By: by, Bytes: m.Bytes, Pieces: m.Pieces, Remaining: m.Remaining}
+	})
+	s.logf("library backup: %d pieces, %d bytes, %d removed, %d to come, by %s", m.Pieces, m.Bytes, len(m.Removed), m.Remaining, by)
 }
 
 func (s *Server) backupStatus(w http.ResponseWriter, r *http.Request) {
-	out := map[string]any{"last": nil, "by": "", "pieces": 0, "bytes": 0, "data_bytes": dirBytes(s.DataDir)}
+	out := map[string]any{"last": nil, "by": "", "pieces": 0, "bytes": 0, "part": "", "library": nil,
+		"data_bytes": dirBytes(s.DataDir, nil), "own_bytes": dirBytes(s.DataDir, s.ownPiece)}
 	if b, err := os.ReadFile(s.backupStatePath()); err == nil {
 		var st backupState
 		if json.Unmarshal(b, &st) == nil && !st.Last.IsZero() {
-			out["last"], out["by"], out["pieces"], out["bytes"] = st.Last, st.By, st.Pieces, st.Bytes
+			out["last"], out["by"], out["pieces"], out["bytes"], out["part"] = st.Last, st.By, st.Pieces, st.Bytes, st.Part
 			out["age_days"] = int(time.Since(st.Last).Hours() / 24)
+		}
+		if st.Library != nil && !st.Library.Last.IsZero() {
+			out["library"] = map[string]any{"last": st.Library.Last, "by": st.Library.By, "pieces": st.Library.Pieces,
+				"bytes": st.Library.Bytes, "remaining": st.Library.Remaining, "age_days": int(time.Since(st.Library.Last).Hours() / 24)}
 		}
 	}
 	writeJSON(w, 200, out)
 }
 
-// dirBytes is the size of what a backup would hold.
-func dirBytes(dir string) int64 {
+// dirBytes is the size of what a backup would hold: everything, or with
+// own the data part (the library's pieces only those own accepts).
+func dirBytes(dir string, own func(id string) bool) int64 {
 	var n int64
 	if dir == "" {
 		return 0
@@ -92,11 +215,17 @@ func dirBytes(dir string) int64 {
 			return nil
 		}
 		rel, _ := filepath.Rel(dir, p)
-		if rel != "." && backup.Skip(filepath.ToSlash(rel), d.IsDir()) {
+		rel = filepath.ToSlash(rel)
+		if rel != "." && backup.Skip(rel, d.IsDir()) {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
 			return nil
+		}
+		if own != nil && !d.IsDir() {
+			if name, ok := strings.CutPrefix(rel, "library/"); ok && !own(strings.TrimSuffix(name, path.Ext(name))) {
+				return nil
+			}
 		}
 		if info, err := d.Info(); err == nil && d.Type().IsRegular() {
 			n += info.Size()
@@ -124,7 +253,9 @@ func (s *Server) backupRestore(w http.ResponseWriter, r *http.Request) {
 		fail(w, 503, "no data folder")
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxUpload)
+	// Written to a file as it comes, not held in memory: a whole backup of
+	// a big library can be some gigabytes.
+	r.Body = http.MaxBytesReader(w, r.Body, maxRestore)
 	var src io.Reader = r.Body
 	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt == "multipart/form-data" {
 		f, _, err := r.FormFile("file")

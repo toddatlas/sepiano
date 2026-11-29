@@ -24,6 +24,9 @@ Stahnke SE reproducing piano. The piano is a Steinway with the SE system
 - `docs/ROADMAP.md` is the next stage (2026-11-26): the owner's six ideas,
   researched, with a suggested order and a to-do list. Tick items off
   there as they are done.
+- `docs/LIBRARY-SCALE.md` is the library at 50,000 pieces: what was
+  measured, the index and the paged lists. `docs/BACKUPS.md` has the two
+  backup parts; `docs/LIBRARIES.md` the loudness map for converted MIDI.
 
 ## Working with the owner
 
@@ -104,7 +107,7 @@ and a file server (channel 2: the Z80 asks for blocks of `.kb/.lp/.sp`).
 | `host/` | Z80 program extraction, session, console keys, file service |
 | `sim/` | simulated instrument: real link protocol, player/recorder behaviour, 800 Hz clock |
 | `deck/` | the instrument controller: one goroutine owns the link, keys ⇄ console confirmations |
-| `library/` | performance store: files + `.json` metadata, in-memory index, upload/zip/MIDI/export |
+| `library/` | performance store: files + `.json` metadata, one index file read at start (`index.go`), lists a page at a time (`query.go`), upload/zip/MIDI/export |
 | `api/` | REST + SSE (`openapi.yaml`), program installs, touch icon |
 | `web/` | the PWA: plain HTML/CSS/JS, no build step, embedded in `sepianod` |
 | `z80/` | Z80 decoder and tracer, for studying the suite's programs (and later the firmware) |
@@ -834,3 +837,49 @@ needs no further decision:
   Wayne's predictions confirmed, the feedback layout seen in the copper. Two
   first-pass readings were corrected (10-contact connectors, not 5; part
   number SSB-, not SSD-).
+
+## Status (2026-11-28: a library six times bigger; backups in two parts; the loudness map)
+
+The owner chose to import every "high quality" transcription (about
+41,500 pieces; `C:\Users\todd\sepiano\datasets\import\good_manifest.csv`,
+built by the conversions session), said the Pi already felt slow, asked
+for the backup of their own data apart from the content (only new files
+for the content), and approved a loudness map for converted MIDI.
+- **Measured** (docs/LIBRARY-SCALE.md) on a copy of the Pi's data: the
+  slowness was the screens downloading the whole library (9.4 MB; 56 MB
+  at 50,000 pieces) for every list, search and piece page, and drawing
+  every row. The Pi (read with the owner's OK): a 4 GB Pi 4, 46 GB free.
+- **Built, approved by the owner** ("Yes, build it"):
+  - `library/index.go`: one index file (`library/.index`, gob + gzip)
+    read at start: 0.1 s for 8,316 pieces. Removed before any change,
+    written again 5 s after (`KeepIndex`, `Close`); used only if it lists
+    exactly what the folder holds;
+  - `library/query.go`: lists a page at a time
+    (`GET /pieces?view=rows|ids`): search without accents, filters with
+    counts, one row per performance, the orders; `?related=1` on a piece;
+    `/library/values`; albums searched and paged; replies gzipped
+    (`api/gzip.go`). The app's Pieces, Favorites, Recordings, piece page,
+    Record, Settings and piece picker no longer fetch the whole library;
+  - albums are worked out in one pass and cached (it was one pass per
+    album).
+- **Backups in two parts** (docs/BACKUPS.md): `GET /backup?part=data`
+  (the owner's own: recordings and copies, play lists, favorites,
+  history, settings, voicing, corrections, fits, loudness, EEPROM
+  backups, programs; 2.2 MB) and `POST /backup/library` (only pieces new
+  or changed since the PC's `library-state.txt`, in files of about
+  400 MB; a checksum cache on the Pi). Full backups still work, and every
+  old backup still restores; the app restores several files, newest
+  first. `deploy/windows/piano-backup.ps1` does both (tried against the
+  copy: data 2.2 MB, library 305 + 48 MB, a second run "nothing new" in
+  3 s). **Not yet installed on the owner's PC** (the task still runs the
+  old script, full backups).
+- **Loudness map** (docs/LIBRARIES.md, "The loudness map";
+  `piano/loudness.go`, `api/loudness.go`): converted collections'
+  loudest, top 0.1%, top 1%, median and softest 1% onto the native 24,
+  35, 43, 91, 288, on a log scale; measured once per collection on the
+  Pi while idle (`loudness.json`); then the fit, the level, the guard (no
+  converted note louder than 24) and the strike limits. SUPRA's map
+  starts off (by ear). Piano → Fit by collection shows it. Tested with
+  the simulator (`sim.Instrument.Played`). Not yet heard at the piano.
+- Lesson again: perl `s|…|…|` with `\|` in the pattern wrote text at the
+  top of `web/app.js`; caught and undone. Use the Edit tool.

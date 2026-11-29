@@ -63,6 +63,9 @@ type Instrument struct {
 	// level of 0 from the table, and the firmware stops the program with
 	// "PROGRAM ERROR AT ADDRESS BEDA" when the note's time comes. 0: no limit.
 	StrikeLimit uint16
+	// Played, if set, gets each performance the player reads, as the piano
+	// would play it (tests look at the velocities that arrive).
+	Played func(kb *se.KB)
 	// Log, if set, receives one line per notable event.
 	Log func(format string, args ...any)
 
@@ -437,6 +440,9 @@ func (c *conn) player(banner string) error {
 	kb, err := se.ParseKB(kbRaw)
 	if err != nil {
 		return c.end("\r\nINVALID PERFORMANCE FILE\r\n")
+	}
+	if c.in.Played != nil {
+		c.in.Played(kb)
 	}
 	c.in.mu.Lock()
 	if !c.in.KeepLevel {

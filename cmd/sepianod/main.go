@@ -77,11 +77,16 @@ func run(args []string) int {
 	logger := log.New(os.Stderr, "", flags)
 	logf := logger.Printf
 
+	started := time.Now()
 	lib, err := library.Open(*data)
 	if err != nil {
 		logger.Print(err)
 		return 1
 	}
+	// One index file read at start; written again after changes (docs/LIBRARY-SCALE.md).
+	lib.Log = logf
+	lib.KeepIndex()
+	defer lib.Close()
 	staging := filepath.Join(*data, "staging")
 	if err := os.MkdirAll(staging, 0o755); err != nil {
 		logger.Print(err)
@@ -161,7 +166,8 @@ func run(args []string) int {
 		PlayDir: filepath.Join(*data, "play"), DataDir: *data, Piano: &piano.Store{Dir: filepath.Join(*data, "eeprom")},
 		Voicing:     &piano.VoicingStore{Path: filepath.Join(*data, "voicing.json")},
 		Corrections: &piano.CorrectionsStore{Path: filepath.Join(*data, "corrections.json")},
-		Fits:        &piano.FitStore{Path: filepath.Join(*data, "fits.json")}}
+		Fits:        &piano.FitStore{Path: filepath.Join(*data, "fits.json")},
+		Loudness:    &piano.LoudnessStore{Path: filepath.Join(*data, "loudness.json")}}
 	srv := &http.Server{Addr: *addr, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	srvErr := make(chan error, 1)
 	go func() { srvErr <- srv.ListenAndServe() }()
@@ -169,7 +175,8 @@ func run(args []string) int {
 	if *simulate {
 		mode = "simulated piano"
 	}
-	logf("sepianod %s: %s, http %s, data %s, %d pieces", version, mode, *addr, *data, len(lib.List(library.Filter{})))
+	logf("sepianod %s: %s, http %s, data %s, %d pieces", version, mode, *addr, *data, lib.Count())
+	logf("started in %v", time.Since(started).Round(time.Millisecond))
 
 	select {
 	case <-ctx.Done():

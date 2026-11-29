@@ -12,6 +12,11 @@ info:
     * Live state comes from `GET /events` (Server-Sent Events). Clients should
       render from the `status` events and use the POST replies only to report
       errors.
+    * Replies are gzip-compressed when the request accepts it
+      (`Accept-Encoding: gzip`); the event stream, downloads and partial
+      replies never are.
+    * The library can hold tens of thousands of pieces: lists come a page
+      at a time (`GET /pieces?view=rows`, docs/LIBRARY-SCALE.md).
 servers:
   - url: /api/v1
 
@@ -227,7 +232,13 @@ paths:
       description: |
         Pieces grouped by their `album` field, in track order. Where a track
         exists in several renderings, the preferred one is listed and
-        `renderings` counts them all.
+        `renderings` counts them all. All albums, or with `q`, `favorite`,
+        `offset` and `limit` those that match, a page at a time.
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: "Words in the name, performer or composer (case and accents ignored)" }
+        - { name: favorite, in: query, schema: { type: string, enum: ["1"] } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 0 }, description: 0 or none for all }
       responses:
         "200":
           description: OK
@@ -237,6 +248,8 @@ paths:
                 type: object
                 properties:
                   albums: { type: array, items: { $ref: "#/components/schemas/AlbumSummary" } }
+                  total: { type: integer, description: Albums matching, on every page }
+                  offset: { type: integer }
   /albums/{name}:
     parameters:
       - { name: name, in: path, required: true, schema: { type: string }, description: "Album.name, URL-escaped" }
@@ -430,21 +443,48 @@ paths:
   /pieces:
     get:
       summary: List the library
+      description: |
+        Without `view`, every matching piece (`{pieces}`), as before. With
+        `view=rows`, one page of the list the app shows
+        (docs/LIBRARY-SCALE.md): searched, filtered, one row per
+        performance (its best rendering, or the `instrument` filtered for)
+        unless `each`, sorted, from `offset`, at most `limit` rows (100 if
+        not given; 0 for all). `view=ids` gives every row's piece id.
+        Words in `q` match without regard to case or accents ("dvorak"
+        finds "Dvořák").
       parameters:
-        - { name: q, in: query, schema: { type: string }, description: Words to match in title, composer, performer, album, notes, file name, instrument, date and .kb header text }
+        - { name: q, in: query, schema: { type: string }, description: Words to match in title, composer, performer, album, notes, file name, instrument, date, award and .kb header text }
         - { name: composer, in: query, schema: { type: string } }
         - { name: performer, in: query, schema: { type: string } }
         - { name: instrument, in: query, schema: { type: string } }
         - { name: hidden, in: query, schema: { type: string, enum: [only, all] }, description: "Hidden pieces are left out unless this is `only` (just them) or `all`" }
+        - { name: view, in: query, schema: { type: string, enum: [rows, ids] } }
+        - { name: origin, in: query, schema: { type: string }, description: "With `view`: an exact `origin`" }
+        - { name: grade, in: query, schema: { type: string }, description: "With `view`: an exact `grade`" }
+        - { name: collection, in: query, schema: { type: string }, description: "With `view`: an exact `collection`" }
+        - { name: favorite, in: query, schema: { type: string, enum: ["1"] }, description: "With `view`: starred pieces only" }
+        - { name: recorded, in: query, schema: { type: string, enum: ["1"] }, description: "With `view`: recordings made on this piano and copies of them" }
+        - { name: sort, in: query, schema: { type: string, enum: [best, az, new], default: best }, description: "With `view`: best first (native SE for a Steinway, other SE, then MIDI by grade), composer and title, or newest first" }
+        - { name: favfirst, in: query, schema: { type: string, enum: ["1"] }, description: "With `view`: starred rows first" }
+        - { name: each, in: query, schema: { type: string, enum: ["1"] }, description: "With `view`: every piece its own row" }
+        - { name: facets, in: query, schema: { type: string, enum: ["1"] }, description: "With `view=rows`: the filter menus' values with counts, each among the pieces the other filters leave" }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 0 } }
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  pieces: { type: array, items: { $ref: "#/components/schemas/Piece" } }
+                oneOf:
+                  - type: object
+                    properties:
+                      pieces: { type: array, items: { $ref: "#/components/schemas/Piece" } }
+                  - $ref: "#/components/schemas/PiecePage"
+                  - type: object
+                    properties:
+                      ids: { type: array, items: { type: string } }
+        "400": { $ref: "#/components/responses/Error" }
     post:
       summary: Upload pieces
       description: |
@@ -484,8 +524,24 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string } }
     get:
       summary: One piece
+      parameters:
+        - { name: related, in: query, schema: { type: string, enum: ["1"] }, description: "Add `related`: the piece's other renderings (best first), the piece it was made from, and the copies made from it (newest first)" }
       responses:
-        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Piece" } } } }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Piece"
+                  - type: object
+                    properties:
+                      related:
+                        type: object
+                        properties:
+                          renderings: { type: array, items: { $ref: "#/components/schemas/Piece" } }
+                          made_from: { nullable: true, allOf: [{ $ref: "#/components/schemas/Piece" }] }
+                          copies: { type: array, items: { $ref: "#/components/schemas/Piece" } }
         "404": { $ref: "#/components/responses/Error" }
     patch:
       summary: Edit metadata
@@ -584,23 +640,19 @@ paths:
         "200": { description: The fits as stored (those that change nothing are dropped) }
         "400": { $ref: "#/components/responses/Error" }
 
-  /backup:
+  /loudness:
     get:
-      summary: Download everything on the Pi as one .zip (docs/BACKUPS.md)
+      summary: The loudness map of each converted collection
       description: |
-        The whole data folder under `sepiano/` (pieces and their details,
-        play lists, settings, voicing, corrections, the piano's settings
-        backups, the installed programs), with `sepiano/manifest.json`
-        listing every file's size and SHA-256. Joined albums, scratch
-        folders and temporary files are left out. A complete download is
-        recorded for `/backup/status`.
-      parameters:
-        - { name: by, in: query, schema: { type: string, enum: [pc] }, description: "`pc`: taken by the PC's scheduled backup (shown in the status)" }
-      responses:
-        "200": { description: Zip, content: { application/zip: {} } }
-  /backup/status:
-    get:
-      summary: When the last full backup was taken
+        Converted MIDI (grades performance, transcribed, roll, sequenced)
+        plays through its collection's loudness map (docs/LIBRARIES.md,
+        "The loudness map"): its loudest note, loudest 0.1% and 1%, median
+        and softest 1% (SE velocity) move onto this piano's own figures
+        (`native`), on a log scale, keeping every note's order; then the
+        fit, the level, and a guard (no converted note louder than
+        `loudest`). Each collection is measured once on the Pi while the
+        piano is idle (again if it grows by more than a tenth). `name` ""
+        is converted pieces in no collection.
       responses:
         "200":
           description: OK
@@ -609,22 +661,133 @@ paths:
               schema:
                 type: object
                 properties:
-                  last: { type: [string, "null"], format: date-time }
+                  on: { type: boolean }
+                  loudest: { type: integer, description: the guard }
+                  native: { $ref: "#/components/schemas/LoudnessAnchors" }
+                  measuring: { type: [object, "null"], properties: { collection: { type: string }, done: { type: integer }, total: { type: integer } } }
+                  collections:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        pieces: { type: integer, description: converted pieces now }
+                        on: { type: boolean }
+                        by_ear: { type: boolean, description: "starts off, to be decided by listening (SUPRA's rolls)" }
+                        anchors: { $ref: "#/components/schemas/LoudnessAnchors" }
+                        measured: { type: [string, "null"], format: date-time }
+                        map: { type: array, items: { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }, description: "[from, to] at the anchors and a few velocities past them" }
+    put:
+      summary: Switch the maps on or off (all, or one collection's)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                on: { type: boolean }
+                collections: { type: object, additionalProperties: { type: object, properties: { on: { type: boolean } } } }
+      responses:
+        "200": { description: The maps as stored }
+        "400": { $ref: "#/components/responses/Error" }
+  /loudness/measure:
+    post:
+      summary: Measure a collection again, as soon as the piano is idle
+      parameters:
+        - { name: collection, in: query, required: true, schema: { type: string } }
+      responses:
+        "202": { description: Asked }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /backup:
+    get:
+      summary: Download a backup as one .zip (docs/BACKUPS.md)
+      description: |
+        `part=all` (the default): the whole data folder under `sepiano/`
+        (pieces and their details, play lists, settings, voicing,
+        corrections, the piano's settings backups, the installed programs),
+        a format 1 backup. `part=data`: the owner's own data only, a
+        format 2 backup (`"part": "data"`): everything but the library's
+        pieces, of which only the recordings made here and the copies made
+        from any piece. Either way `sepiano/manifest.json` lists every
+        file's size and SHA-256; joined albums, scratch folders and
+        temporary files are left out; a complete download is recorded for
+        `/backup/status`. The library comes from `POST /backup/library`.
+      parameters:
+        - { name: part, in: query, schema: { type: string, enum: [all, data], default: all } }
+        - { name: by, in: query, schema: { type: string, enum: [pc] }, description: "`pc`: taken by the PC's scheduled backup (shown in the status)" }
+      responses:
+        "200": { description: Zip, content: { application/zip: {} } }
+        "400": { $ref: "#/components/responses/Error" }
+  /backup/library:
+    post:
+      summary: The library pieces the PC's backups lack (docs/BACKUPS.md)
+      description: |
+        The body is the state that ended the last library part
+        (`sepiano/library-state.txt`, lines of `<sha256>  <path>`; gzipped
+        or not), or empty for none. The reply is a format 2 backup
+        (`"part": "library"`) with every file of each library piece that
+        is new or changed since (the owner's own pieces are in the data
+        part), up to about `max_mb` megabytes; its manifest lists `removed`
+        files (gone from the Pi) and `remaining` pieces; it ends with the
+        new state. 204 when nothing is new. A checksum cache on the Pi
+        (`.backup-sums`) means only new files are read.
+      parameters:
+        - { name: max_mb, in: query, schema: { type: integer, minimum: 1, default: 400 } }
+        - { name: by, in: query, schema: { type: string, enum: [pc] } }
+      requestBody:
+        content:
+          text/plain: { schema: { type: string } }
+      responses:
+        "200":
+          description: Zip
+          headers:
+            X-Sepiano-Pieces: { schema: { type: integer }, description: Pieces in this part }
+            X-Sepiano-Remaining: { schema: { type: integer }, description: New or changed pieces left for the next part }
+          content: { application/zip: {} }
+        "204": { description: Nothing new }
+        "400": { $ref: "#/components/responses/Error" }
+  /backup/status:
+    get:
+      summary: When the owner's data and the library were last backed up
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  last: { type: [string, "null"], format: date-time, description: the last full or data backup }
                   by: { type: string, description: "app or pc" }
+                  part: { type: string, description: "`data`, or empty for a full backup" }
                   pieces: { type: integer }
                   bytes: { type: integer, description: the backed-up files' total size }
                   age_days: { type: integer }
-                  data_bytes: { type: integer, description: what a backup would hold now }
+                  library:
+                    type: [object, "null"]
+                    description: the last library part (or full backup)
+                    properties:
+                      last: { type: string, format: date-time }
+                      by: { type: string }
+                      pieces: { type: integer }
+                      bytes: { type: integer }
+                      remaining: { type: integer }
+                      age_days: { type: integer }
+                  data_bytes: { type: integer, description: what a full backup would hold now }
+                  own_bytes: { type: integer, description: what a data backup would hold now }
   /backup/restore:
     post:
       summary: Add back from a backup what this Pi lacks
       description: |
-        The body is a backup .zip (`application/zip`, or multipart with a
-        `file` part). Every file is checked against the manifest. Nothing
-        here is changed or removed: pieces already here (the same .kb),
-        play lists, settings backups and programs already here are kept;
-        settings.json, voicing.json and corrections.json are restored only
-        if this Pi has none.
+        The body is a backup .zip of any part (`application/zip`, or
+        multipart with a `file` part); restore library parts newest first.
+        Every file is checked against the manifest. Nothing here is changed
+        or removed: pieces already here (the same .kb), play lists,
+        settings backups and programs already here are kept; settings.json,
+        voicing.json and corrections.json are restored only if this Pi has
+        none.
       responses:
         "200":
           description: What was done
@@ -647,8 +810,22 @@ paths:
   /library/rescan:
     post:
       summary: Re-read the library folder (after files were copied in by hand)
+      description: |
+        Reads every piece's `.json` again, as at a start with no valid index
+        (docs/LIBRARY-SCALE.md), and writes a new index. Needed only after a
+        `.json` was changed by hand: pieces whose files appeared or vanished
+        while the service was off are found at start anyway.
       responses:
         "200": { description: OK, content: { application/json: { schema: { type: object, properties: { pieces: { type: integer } } } } } }
+
+  /library/values:
+    get:
+      summary: The distinct values of a field, for suggestions
+      parameters:
+        - { name: field, in: query, required: true, schema: { type: string, enum: [composer, performer, album, instrument, collection] } }
+      responses:
+        "200": { description: Sorted, content: { application/json: { schema: { type: object, properties: { values: { type: array, items: { type: string } } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
 
   /instrument:
     get:
@@ -1378,6 +1555,39 @@ components:
         locked: { type: array, items: { type: string }, description: Fields set by hand or from a catalog; never re-derived from the files }
         meta_version: { type: integer, description: Version of the parser that described the piece }
         added_at: { type: string, format: date-time }
+
+    LoudnessAnchors:
+      type: object
+      description: Loudness figures over every audible note, in SE velocity (smaller is louder)
+      properties:
+        loudest: { type: integer }
+        top_0_1: { type: integer, description: 0.1% of notes are this loud or louder }
+        top_1: { type: integer }
+        median: { type: integer }
+        softest_1: { type: integer, description: 1% of notes are this soft or softer }
+        notes: { type: integer }
+        pieces: { type: integer }
+
+    PiecePage:
+      type: object
+      description: One page of the library's list (GET /pieces?view=rows)
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              piece: { $ref: "#/components/schemas/Piece" }
+              count: { type: integer, description: The performance's renderings (1 for most) }
+        total: { type: integer, description: Rows in the whole list }
+        offset: { type: integer }
+        hidden: { type: integer, description: Hidden pieces the search matches, whatever `hidden` asks for }
+        facets:
+          type: object
+          description: "With `facets=1`: for composer, performer, instrument, origin, grade and collection, each value and how many pieces have it"
+          additionalProperties:
+            type: array
+            items: { type: object, properties: { value: { type: string }, count: { type: integer } } }
 
     AlbumSummary:
       type: object

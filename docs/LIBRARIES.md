@@ -166,7 +166,9 @@ The files never change:
 
 "Play a piece from it" tries the fit. Now Playing says **"Fitted to this
 piano"** while a fit applies. The editor's previews use it too. The fits
-are saved in `fits.json` and kept in backups.
+are saved in `fits.json` and kept in backups. For converted MIDI the fit
+comes after the collection's loudness map ("The loudness map", below),
+for fine tuning by ear.
 
 Later, if needed: a pedal *threshold* (the depth at which this piano's
 dampers start to lift), and fits per performer or per piece.
@@ -247,6 +249,76 @@ of 0, which it refuses (docs/SUITE-PROGRAMS.md, the section of that name).
   - The Zenph files are untouched.
 - **Where to see it.** A piece's Workload line says how many of its notes
   are too loud.
+
+## The loudness map (2026-11-28)
+
+**Why.** Converted collections are far louder at the top than this
+piano's own recordings. The owner's 305 Zenph Steinway files (542,595
+audible notes; SE velocity, smaller is louder) never go past 24; MIDI 127
+becomes 12 through the Disklavier curve. The owner approved a map
+(2026-11-28: "Yes, approve it") so converted MIDI never plays louder than
+the native recordings.
+
+| (SE velocity) | loudest | top 0.1% | top 1% | median | softest 1% |
+|---|--:|--:|--:|--:|--:|
+| **Native (Zenph Steinway, the target)** | **24** | **35** | **43** | **91** | **288** |
+| MAESTRO v3 (1,276 pieces) | 12 | 20 | 27 | 94 | 338 |
+| ASAP (513) | 12 | 20 | 27 | 94 | 338 |
+| Piano-e-Competition originals (1,279) | 12 | 18 | 25 | 91 | 347 |
+| PiJAMA (2,777) | 17 | 28 | 36 | 91 | 240 |
+| SUPRA Welte-Mignon rolls (456) | 56 | 56 | 56 | 124 | 232 |
+| Terry Smythe rolls (52, holiday) | 18 | 23 | 33 | 116 | 296 |
+
+Measured by sepianod from the library's own files on a copy of the Pi's
+data (2026-11-28): the native row is exactly the conversions session's
+figures, the others within a few units of theirs (they measured from the
+source MIDI). The figures used are always the library's own.
+
+**How it works** (`piano/loudness.go`, `api/loudness.go`):
+- **Per converted collection**, a smooth, order-preserving map applied as
+  a piece plays. Its loudest note, loudest 0.1% and 1%, median and
+  softest 1% go onto 24, 35, 43, 91 and 288, with straight lines between
+  on a log scale (an SE velocity is a time, the inverse of hammer speed:
+  equal ratios stay equal ratios), and the end segments' slopes beyond.
+  Where figures coincide (ATEPP's loudest 0.1% are all at 12; SUPRA's
+  56 three times) the softer target is taken. Notes stay audible (at most
+  639) and silent presses stay silent.
+- **Only converted MIDI**: grades performance, transcribed, roll and
+  sequenced. Native SE (Zenph, Vienna, recordings made here) and Batik
+  (`se-midi`) are never touched. Edited copies are left out of the
+  measuring. Converted pieces in no collection (uploads) are one group of
+  their own, "MIDI files in no collection".
+- **SUPRA's rolls are decided by ear**: their loudness is modelled from
+  the roll's expression system, so their map starts off; Piano → Fit by
+  collection switches it on to compare.
+- **Measured once per collection**, on the Pi, from every piece's `.kb`,
+  only while the piano is idle (it waits while anything plays, records
+  or runs), and kept in `loudness.json` (in the data backups). Again only
+  when the collection has grown by more than a tenth (an import; the Pi
+  waits for 10 quiet minutes after the library last changed), or when
+  the owner taps **Measure again**. Until a collection is measured, the
+  guard alone applies to it.
+- **The order at playback**: the map, the collection's fit (`piano/fit.go`,
+  kept for fine tuning by ear), the level (`deck.Subdue`), the guard (no
+  converted note louder than 24, no audible note at 640 or more), and the
+  per-key strike limits last (`piano.StrikeLimits` in `deck.openPerf`).
+  The guard is applied with the fit, before the level: the level only
+  ever makes notes softer and keeps them audible, so the result is the
+  same, never louder. Albums and play lists apply it piece by piece, and
+  the editor's previews too.
+- **The files never change**: they stay a faithful conversion, and
+  nothing is converted again.
+- **Where to see it**: Piano → Fit by collection has the map of each
+  converted collection (its figures and where they go, on or off, Measure
+  again) and one switch for all; Now Playing says "Fitted to this piano".
+- **Stahnke's own MIDI players** in Tools (playmidi, midiin, playeseq)
+  play the MIDI themselves and bypass all of this; their descriptions
+  say so.
+
+Tested against the simulator (`TestLoudnessMapAtPlayback`): a converted
+piece is measured, played, and the velocities the simulated piano
+receives are mapped and never louder than 24; with its map off, the guard
+alone; a native piece as recorded. Not yet heard at the piano.
 
 ## How hard a piece works the piano (2026-11-26)
 

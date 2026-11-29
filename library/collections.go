@@ -82,52 +82,78 @@ type AlbumSummary struct {
 
 // Albums lists every album.
 func (l *Library) Albums() []AlbumSummary {
-	pref := l.Settings().PreferredInstrument
-	l.mu.RLock()
-	names := map[string]bool{}
-	for _, p := range l.pieces {
-		if p.Album != "" {
-			names[p.Album] = true
-		}
-	}
-	l.mu.RUnlock()
+	idx := l.albumIndex()
 	fav := map[string]bool{}
 	for _, n := range l.Favorites().Albums {
 		fav[n] = true
 	}
-	out := make([]AlbumSummary, 0, len(names))
-	for n := range names {
-		a := l.album(n, pref)
+	out := make([]AlbumSummary, 0, len(idx.names))
+	for _, n := range idx.names {
+		a := idx.albums[n]
 		out = append(out, AlbumSummary{Name: a.Name, Favorite: fav[a.Name], Performer: a.Performer, Composer: a.Composer,
 			Tracks: len(a.Tracks), DurationMs: a.DurationMs})
 	}
-	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
 	return out
 }
 
 // Album returns one album with its tracks.
 func (l *Library) Album(name string) (Album, error) {
-	a := l.album(name, l.Settings().PreferredInstrument)
-	if len(a.Tracks) == 0 {
+	a, ok := l.albumIndex().albums[name]
+	if !ok || len(a.Tracks) == 0 {
 		return Album{}, ErrNotFound
 	}
-	a.Favorite = slices.Contains(l.Favorites().Albums, a.Name)
-	return a, nil
+	out := *a
+	out.Tracks = slices.Clone(a.Tracks)
+	out.Favorite = slices.Contains(l.Favorites().Albums, a.Name)
+	return out, nil
 }
 
-func (l *Library) album(name, pref string) Album {
+// albumIdx is every album, worked out in one pass over the library and kept
+// until the library changes (a pass per album made the list slow once there
+// are thousands of albums).
+type albumIdx struct {
+	gen    uint64
+	pref   string
+	albums map[string]*Album
+	names  []string // sorted
+}
+
+func (l *Library) albumIndex() *albumIdx {
+	pref := l.Settings().PreferredInstrument
+	gen := l.generation()
+	l.albMu.Lock()
+	defer l.albMu.Unlock()
+	if l.alb != nil && l.alb.gen == gen && l.alb.pref == pref {
+		return l.alb
+	}
+	idx := &albumIdx{gen: gen, pref: pref, albums: map[string]*Album{}}
 	l.mu.RLock()
-	defer l.mu.RUnlock()
+	by := map[string][]*Piece{}
+	for _, p := range l.pieces {
+		if p.Album != "" {
+			by[p.Album] = append(by[p.Album], p)
+		}
+	}
+	for name, ps := range by {
+		a := buildAlbum(name, ps, pref)
+		idx.albums[name] = &a
+		idx.names = append(idx.names, name)
+	}
+	l.mu.RUnlock()
+	sort.Slice(idx.names, func(i, j int) bool { return strings.ToLower(idx.names[i]) < strings.ToLower(idx.names[j]) })
+	l.alb = idx
+	return idx
+}
+
+// buildAlbum makes album name from its pieces.
+func buildAlbum(name string, pieces []*Piece, pref string) Album {
 	// One entry per track number, or per performance for unnumbered pieces.
 	type slot struct {
 		best  *Piece
 		count int
 	}
 	slots := map[string]*slot{}
-	for _, p := range l.pieces {
-		if p.Album != name {
-			continue
-		}
+	for _, p := range pieces {
 		key := fmt.Sprintf("%04d", p.Track)
 		if p.Track == 0 {
 			key = "9999 " + strings.ToLower(p.Title) + " " + p.PerfKey

@@ -329,10 +329,6 @@ function starButton(kind, id, item, label, opts = {}) {
     sync();
     try {
       await api('POST', '/favorites', { kind, id, favorite: on });
-      if (kind === 'piece' && app.pieces) {
-        const p = app.pieces.find((x) => x.id === id);
-        if (p) p.favorite = on;
-      }
       if (opts.onchange) opts.onchange(on);
     } catch (err) {
       item.favorite = !on;
@@ -521,22 +517,11 @@ async function loadSettings() {
   }
 }
 
-// The whole library, unfiltered, cached until the next `library` event.
-let piecesPromise = null;
-function getAllPieces() {
-  if (app.pieces && !app.piecesStale) return Promise.resolve(app.pieces);
-  if (!piecesPromise) {
-    const gen = app.piecesGen;
-    piecesPromise = api('GET', '/pieces')
-      .then((res) => {
-        const list = (res && res.pieces) || [];
-        app.pieces = list;
-        if (gen === app.piecesGen) app.piecesStale = false;
-        return list;
-      })
-      .finally(() => { piecesPromise = null; });
-  }
-  return piecesPromise;
+// The distinct values of a field (composer, performer, album, instrument,
+// collection), for suggestions. The Pi works them out: the app never needs
+// the whole library (docs/LIBRARY-SCALE.md).
+function libraryValues(field) {
+  return api('GET', '/library/values?field=' + encodeURIComponent(field)).then((r) => (r && r.values) || []);
 }
 
 // =================================================================== app state
@@ -547,9 +532,6 @@ const app = {
   conn: 'init', // EventSource: init | connecting | open
   everOpen: false,
   settings: null, // Settings
-  pieces: null, // unfiltered library list
-  piecesStale: true,
-  piecesGen: 0,
   consoleLines: [],
   upNext: [], // what plays when the current piece ends
   rec: { title: '', awaitingSince: 0, saved: null, thenKeys: false }, // saved: {id, title}; thenKeys: open the Key check once saved
@@ -736,8 +718,6 @@ function consoleLine(line) {
 }
 
 function libraryChanged(id) {
-  app.piecesStale = true;
-  app.piecesGen++;
   if (id && app.rec.awaitingSince && Date.now() - app.rec.awaitingSince < SAVE_WINDOW_MS) recordingSaved(id);
   if (current.onLibrary) current.onLibrary(id);
 }
@@ -1781,14 +1761,22 @@ const GRADES = { native: 'Native SE', 'se-midi': 'SE, via MIDI', performance: 'P
 function pieceTime(p) { return Date.parse(p.updated_at || p.added_at) || 0; }
 
 // The Pieces section, and with `favorites` the Favorites section: the starred
-// pieces, albums and play lists.
+// pieces, albums and play lists. The Pi searches, filters, orders and groups
+// the renderings of a performance; the list arrives a page at a time as it
+// is scrolled (docs/LIBRARY-SCALE.md).
+const LIB_PAGE = 100;
+
 function libraryScreen(root, _params, ctx, opts = {}) {
   const favs = !!opts.favorites;
   const st = favs ? favState : libState;
   let alive = true;
-  let pieces = null;
+  let rows = null; // the rows fetched so far: { piece, count }
+  let total = 0; // rows in the whole list
+  let facets = null; // the filter menus' values
+  let nHidden = 0; // hidden pieces the search matches
   let colls = null; // albums and play lists matching the search (all starred ones, in Favorites)
   let seq = 0;
+  let fetching = false; // a further page is on its way
   let restoreScroll = ctx.from === 'piece';
   let playingId = null;
 
@@ -1822,19 +1810,28 @@ function libraryScreen(root, _params, ctx, opts = {}) {
   const clearBtn = h('button', { class: 'chip-clear', type: 'button', hidden: true, onclick: clearAll }, 'Clear');
   const sortSel = h('select', {
     class: 'chip-select', 'aria-label': 'Order',
-    onchange: () => { st.sort = sortSel.value; render(); },
+    onchange: () => { st.sort = sortSel.value; load(); },
   }, h('option', { value: 'best', title: 'Native SE files for a Steinway first, then other SE files, then MIDI sources' }, 'Best first'),
   h('option', { value: 'az' }, 'A to Z'), h('option', { value: 'new' }, 'Newest first'));
   sortSel.value = st.sort;
   const sortChip = h('label', { class: 'chip' }, sortSel);
-  const favChip = !favs && favFirstChip(() => render());
+  const favChip = !favs && favFirstChip(() => load());
   // Hidden pieces: a chip that shows them instead, when there are any.
   const hiddenBtn = h('button', { class: 'chip chip-toggle', type: 'button', hidden: true, 'aria-pressed': 'false',
-    onclick: () => { st.hidden = !st.hidden; applyHidden(); render(); } });
+    onclick: () => { st.hidden = !st.hidden; load(); } });
   const countEl = h('p', { class: 'lib-count', 'aria-live': 'polite' });
   const list = h('ul', { class: 'list', role: 'list' });
+  // Reaching the end of the rows fetched asks for the next page.
+  const sentinel = h('p', { class: 'muted center small', hidden: true }, 'Loading more…');
   const body = h('div', null, h('p', { class: 'muted center' }, 'Loading…'));
-  let allPieces = null; // hidden ones included
+  const watcher = 'IntersectionObserver' in window
+    ? new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) loadMore(); }, { rootMargin: '800px 0px' })
+    : null;
+  if (watcher) watcher.observe(sentinel);
+  else window.addEventListener('scroll', onScroll, { passive: true });
+  function onScroll() {
+    if (!sentinel.hidden && sentinel.getBoundingClientRect().top < window.innerHeight + 800) loadMore();
+  }
 
   // Select: tick pieces (from a search, say) and add them to a play list.
   let selecting = false;
@@ -1847,7 +1844,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
   icon('plus'), 'Add to play list…');
   const selBar = h('div', { class: 'sel-bar', hidden: true },
     selCount,
-    h('button', { class: 'btn btn-small', type: 'button', onclick: () => { for (const r of rows()) picked.add(r.piece.id); render(); } }, 'All shown'),
+    h('button', { class: 'btn btn-small', type: 'button', onclick: pickAllShown }, 'All shown'),
     selAdd,
     h('button', { class: 'btn btn-small', type: 'button', onclick: () => { selecting = false; picked.clear(); render(); } }, 'Done'));
 
@@ -1857,6 +1854,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     h('div', { class: 'filters' }, selectBtn, favChip, filters.map((f) => f.el), sortChip, hiddenBtn, clearBtn),
     countEl,
     body,
+    sentinel,
     selBar);
 
   function renderSelect() {
@@ -1867,13 +1865,14 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     selAdd.disabled = !picked.size;
   }
 
-  load();
+  // Coming back from a piece: as many rows as were shown, to scroll back to.
+  load(restoreScroll ? st.loaded : 0);
 
   function filterSelect(key, allLabel) {
     const sel = h('select', {
       class: 'chip-select',
       'aria-label': allLabel.replace(/^All /, 'Filter by '),
-      onchange: () => { st[key] = sel.value; render(); },
+      onchange: () => { st[key] = sel.value; load(); },
     });
     return { key, allLabel, sel, el: h('label', { class: 'chip' }, sel) };
   }
@@ -1888,106 +1887,122 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     f.el.classList.toggle('active', !!cur);
   }
 
-  // Does p pass every active filter except `except`?
-  function matches(p, except) {
-    return (except === 'composer' || !st.composer || p.composer === st.composer)
-      && (except === 'performer' || !st.performer || p.performer === st.performer)
-      && (except === 'instrument' || !st.instrument || p.instrument === st.instrument)
-      && (except === 'origin' || !st.origin || p.origin === st.origin)
-      && (except === 'grade' || !st.grade || p.grade === st.grade)
-      && (except === 'collection' || !st.collection || p.collection === st.collection);
+  // The list's query: view rows (a page from offset) or ids (every row).
+  function query(view, offset = 0, limit = LIB_PAGE) {
+    const p = new URLSearchParams({ view, sort: st.sort });
+    const q = st.q.trim();
+    if (q) p.set('q', q);
+    for (const f of filters) if (st[f.key]) p.set(f.key, st[f.key]);
+    if (favs) p.set('favorite', '1');
+    else if (favFirstOn()) p.set('favfirst', '1');
+    if (st.hidden) p.set('hidden', 'only');
+    if (view === 'rows') {
+      p.set('offset', String(offset));
+      p.set('limit', String(limit));
+      if (!offset) p.set('facets', '1');
+    }
+    return '/pieces?' + p.toString();
   }
 
-  async function load() {
+  // load fetches the list's first page (at least `keep` rows, so a refresh
+  // keeps what was scrolled to).
+  async function load(keep = 0) {
     const my = ++seq;
+    fetching = false;
     const q = st.q.trim();
     try {
       // A search also looks through the albums and the folders' play lists;
       // Favorites always lists the starred ones.
       const withColls = q || favs;
-      const [res, al, pl] = await Promise.all([
-        api('GET', '/pieces?hidden=all' + (q ? '&q=' + encodeURIComponent(q) : '')),
-        withColls ? api('GET', '/albums').catch(() => null) : null,
+      const albumQuery = new URLSearchParams();
+      if (q) albumQuery.set('q', q);
+      if (favs) albumQuery.set('favorite', '1');
+      const [page, al, pl] = await Promise.all([
+        api('GET', query('rows', 0, Math.max(LIB_PAGE, keep || 0))),
+        withColls ? api('GET', '/albums?' + albumQuery.toString()).catch(() => null) : null,
         withColls ? api('GET', '/playlists').catch(() => null) : null,
       ]);
       if (!alive || my !== seq) return;
-      let albums = (al && al.albums) || [];
+      if (st.hidden && !page.hidden) { // nothing hidden any more: back to the list
+        st.hidden = false;
+        load(keep);
+        return;
+      }
       let lists = (pl && pl.playlists) || [];
-      if (favs) {
-        albums = albums.filter((a) => a.favorite);
-        lists = lists.filter((p) => p.favorite);
-      }
-      colls = withColls ? matchCollections(q, albums, lists) : null;
-      allPieces = (res && res.pieces) || [];
-      if (favs) allPieces = allPieces.filter((p) => p.favorite);
-      else if (!q) {
-        app.pieces = allPieces.filter((p) => !p.hidden);
-        app.piecesStale = false;
-      }
-      applyHidden();
+      if (favs) lists = lists.filter((p) => p.favorite);
+      colls = withColls ? { albums: (al && al.albums) || [], playlists: matchPlaylists(q, lists) } : null;
+      rows = page.rows || [];
+      total = page.total || 0;
+      facets = page.facets || {};
+      nHidden = page.hidden || 0;
       render();
     } catch (err) {
       if (!alive || my !== seq) return;
-      if (pieces) { toast(err.message, 'error'); return; }
+      if (rows) { toast(err.message, 'error'); return; }
       fill(body, h('div', { class: 'empty small' },
         h('p', { class: 'empty-text' }, `Could not load the library. ${err.message}`),
-        h('button', { class: 'btn', type: 'button', onclick: load }, icon('refresh'), 'Try again')));
+        h('button', { class: 'btn', type: 'button', onclick: () => load() }, icon('refresh'), 'Try again')));
     }
   }
 
-  // applyHidden picks the shown or the hidden pieces, and labels the chip.
-  function applyHidden() {
-    if (!allPieces) return;
-    const nHidden = allPieces.filter((p) => p.hidden).length;
-    if (!nHidden) st.hidden = false;
-    pieces = allPieces.filter((p) => !!p.hidden === st.hidden);
+  // loadMore fetches the next page and adds its rows.
+  async function loadMore() {
+    if (!alive || !rows || fetching || rows.length >= total) return;
+    const my = seq;
+    fetching = true;
+    try {
+      const page = await api('GET', query('rows', rows.length));
+      if (!alive || my !== seq) return;
+      const fresh = page.rows || [];
+      rows = rows.concat(fresh);
+      total = page.total || 0;
+      list.append(...fresh.map(row));
+      renderMore();
+      playingId = null;
+      markPlaying();
+    } catch (err) {
+      if (alive && my === seq) toast(err.message, 'error');
+    } finally {
+      if (my === seq) fetching = false;
+    }
+    // The end of the list may be in view again at once (a tall screen).
+    if (alive && my === seq && !watcher) onScroll();
+  }
+
+  // Every row of the list, not only those fetched: "All shown".
+  async function pickAllShown() {
+    try {
+      const r = await api('GET', query('ids'));
+      if (!alive) return;
+      for (const id of (r && r.ids) || []) picked.add(id);
+      render();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+
+  function renderMore() {
+    sentinel.hidden = !rows || rows.length >= total;
+    // Let the watcher see the sentinel afresh, in case it stayed in view.
+    if (watcher && !sentinel.hidden) {
+      watcher.unobserve(sentinel);
+      watcher.observe(sentinel);
+    }
+  }
+
+  function render() {
+    if (!rows || !alive) return;
+    for (const f of filters) fillSelect(f, ((facets && facets[f.key]) || []).map((x) => x.value));
+    const anyFilter = !!(st.composer || st.performer || st.instrument || st.origin || st.grade || st.collection || st.hidden);
+    clearBtn.hidden = !anyFilter;
     hiddenBtn.hidden = !nHidden;
     hiddenBtn.classList.toggle('active', st.hidden);
     hiddenBtn.setAttribute('aria-pressed', String(st.hidden));
     setText(hiddenBtn, st.hidden ? `Showing hidden (${nHidden}) ✕` : `Hidden (${nHidden})`);
-  }
 
-  // One row per performance (perf_key): the filtered instrument's rendering,
-  // or else the best one (rankRenderings: Steinway first).
-  function rows() {
-    const groups = new Map();
-    for (const p of pieces) {
-      if (!matches(p, 'instrument')) continue;
-      const key = p.perf_key ? 'k:' + p.perf_key : 'id:' + p.id;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(p);
-    }
-    const out = [];
-    for (const group of groups.values()) {
-      let pick;
-      if (st.instrument) {
-        pick = group.find((p) => p.instrument === st.instrument);
-        if (!pick) continue;
-      } else {
-        pick = bestRendering(group);
-      }
-      out.push({ piece: pick, count: group.length });
-    }
-    // Favorites first (if on), then the chosen order. "Best first" puts
-    // native SE files for a Steinway above everything else (qualityTier).
-    const order = st.sort === 'new'
-      ? (a, b) => pieceTime(b) - pieceTime(a) || cmpPieces(a, b)
-      : st.sort === 'az' ? cmpPieces : cmpBest;
-    const cmp = withFavFirst(order);
-    out.sort((a, b) => cmp(a.piece, b.piece));
-    return out;
-  }
-
-  function render() {
-    if (!pieces || !alive) return;
-    for (const f of filters) fillSelect(f, uniqSorted(pieces.filter((p) => matches(p, f.key)).map((p) => p[f.key])));
-    const anyFilter = !!(st.composer || st.performer || st.instrument || st.origin || st.grade || st.collection || st.hidden);
-    clearBtn.hidden = !anyFilter;
-
-    const items = rows();
     renderSelect();
-    setText(countEl, items.length === 1 ? '1 performance' : `${items.length} performances`);
-    countEl.hidden = !items.length;
+    setText(countEl, total === 1 ? '1 performance' : `${total.toLocaleString()} performances`);
+    countEl.hidden = !total;
 
     const collFirst = withFavFirst(() => 0);
     const albums = ((colls && colls.albums) || []).slice().sort(collFirst);
@@ -1998,17 +2013,18 @@ function libraryScreen(root, _params, ctx, opts = {}) {
         albums.length && h('ul', { class: 'list', role: 'list' }, albums.map(albumRow)),
         lists.length && h('h2', { class: 'list-head' }, lists.length === 1 ? '1 folder or play list' : `${lists.length} folders and play lists`),
         lists.length && h('ul', { class: 'list', role: 'list' }, lists.map(playlistRow)),
-        items.length && h('h2', { class: 'list-head' }, 'Pieces'),
+        rows.length && h('h2', { class: 'list-head' }, 'Pieces'),
       ]
       : [];
-    if (!items.length && !found.length) {
+    if (!rows.length && !found.length) {
       fill(body, emptyState(anyFilter || !!st.q.trim()));
     } else {
-      fill(list, ...items.map(row));
-      fill(body, ...found, items.length ? list : null);
+      fill(list, ...rows.map(row));
+      fill(body, ...found, rows.length ? list : null);
       playingId = null;
       markPlaying();
     }
+    renderMore();
     if (restoreScroll) {
       restoreScroll = false;
       window.scrollTo(0, st.scroll);
@@ -2032,15 +2048,12 @@ function libraryScreen(root, _params, ctx, opts = {}) {
       h('a', { class: 'btn btn-primary', href: '#/upload' }, icon('upload'), 'Upload'));
   }
 
-  // Search hits among the albums and play lists. Tapping opens the page with
-  // "Play all"; the button here plays all at once.
-  function matchCollections(q, albums, lists) {
+  // Search hits among the play lists (the Pi searches the albums). Tapping
+  // opens the page with "Play all"; the button here plays all at once.
+  function matchPlaylists(q, lists) {
     const words = fold(q).split(/\s+/).filter(Boolean);
     const hit = (text) => { const t = fold(text); return words.every((w) => t.includes(w)); };
-    return {
-      albums: albums.filter((a) => hit([a.name, a.performer, a.composer].join(' '))),
-      playlists: lists.filter((p) => hit([p.name, p.source].join(' '))),
-    };
+    return lists.filter((p) => hit([p.name, p.source].join(' ')));
   }
 
   function albumRow(a) {
@@ -2103,6 +2116,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     for (const li of list.children) li.classList.toggle('playing', !!id && li.dataset.id === id);
   }
 
+
   function clearAll() {
     st.composer = '';
     st.performer = '';
@@ -2111,23 +2125,23 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     st.grade = '';
     st.collection = '';
     st.hidden = false;
-    applyHidden();
     if (st.q) {
       st.q = '';
       search.value = '';
-      load();
-    } else {
-      render();
     }
+    load();
   }
 
   return {
     update: markPlaying,
-    onLibrary: load,
-    onSettings: render,
+    onLibrary: () => load(rows ? rows.length : 0),
+    onSettings: () => load(rows ? rows.length : 0),
     unmount() {
       alive = false;
       st.scroll = window.scrollY;
+      st.loaded = rows ? rows.length : 0;
+      if (watcher) watcher.disconnect();
+      else window.removeEventListener('scroll', onScroll);
     },
   };
 }
@@ -2157,9 +2171,10 @@ function recordingsScreen(root) {
 
   async function load() {
     try {
-      const r = await api('GET', '/pieces?hidden=all');
+      // Only the recordings and their copies, hidden ones too: the Pi picks them.
+      const r = await api('GET', '/pieces?view=rows&each=1&recorded=1&hidden=all&sort=new&limit=0');
       if (!alive) return;
-      all = ((r && r.pieces) || []).filter((p) => p.origin === 'recorded' || p.from_recording);
+      all = ((r && r.rows) || []).map((x) => x.piece);
       render();
     } catch (err) {
       if (alive) fill(body, h('p', { class: 'message message-error' }, err.message));
@@ -2229,7 +2244,6 @@ function recordingsScreen(root) {
       }
     }
     checked.clear();
-    app.piecesStale = true;
     const what = done === 1 ? '1 recording' : `${done} recordings`;
     toast(hide ? `${what} hidden. “Hidden” shows them again.` : `${what} back in the library.`);
     if (alive) load();
@@ -2734,13 +2748,20 @@ function playlistScreen(root, [id]) {
 
 // The piece an edited or corrected copy was made from, and the copies made
 // from a piece. Hidden when there are none.
+// What the Pi knows is related to a piece: its other renderings, the piece
+// it was made from and the copies made from it (GET /pieces/{id}?related=1).
+function relatedOf(p) {
+  if (p.related) return Promise.resolve(p.related);
+  return api('GET', piecePath(p.id) + '?related=1').then((r) => (r && r.related) || { renderings: [], copies: [], made_from: null });
+}
+
 function versionsCard(p) {
   const body = h('div');
   const card = h('section', { class: 'card', hidden: true },
     h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Versions')), body);
-  getAllPieces().then((pieces) => {
-    const from = p.edited_from ? pieces.find((x) => x.id === p.edited_from) : null;
-    const copies = pieces.filter((x) => x.edited_from === p.id).sort((a, b) => cmpText(b.added_at, a.added_at));
+  relatedOf(p).then((rel) => {
+    const from = rel.made_from || null;
+    const copies = rel.copies || [];
     if (!p.edited_from && !copies.length) return;
     fill(body,
       from && h('p', null, 'Made from ', h('a', { href: pieceHref(from.id) }, from.title || 'Untitled'), '.'),
@@ -2770,7 +2791,7 @@ function pieceScreen(root, [id]) {
   async function load() {
     const my = ++seq;
     try {
-      const p = await api('GET', piecePath(id));
+      const p = await api('GET', piecePath(id) + '?related=1');
       if (!alive || my !== seq) return;
       piece = p;
       if (!editing) render();
@@ -2859,7 +2880,6 @@ function pieceScreen(root, [id]) {
   async function setHidden(hidden) {
     try {
       piece = await api('PATCH', piecePath(id), { hidden });
-      app.piecesStale = true;
       toast(hidden ? `“${piece.title || 'Untitled'}” is hidden. Library → Recordings or the “Hidden” filter shows it again.` : `“${piece.title || 'Untitled'}” is back in the library.`);
       render();
     } catch (err) {
@@ -2900,14 +2920,19 @@ function pieceScreen(root, [id]) {
       h('span', { class: 'hint work-hint' }, ' How hard it works the keys’ solenoids (heat and wear), against this piano’s own Zenph recordings.'));
   }
 
-  async function loadRenderings() {
+  // loadRenderings shows the other renderings; fresh asks the Pi again
+  // (another piece changed).
+  async function loadRenderings(fresh) {
     if (!piece || !piece.perf_key) { renderingsSection.hidden = true; return; }
-    let all;
-    try { all = await getAllPieces(); } catch { return; }
+    let rel;
+    try {
+      if (fresh) delete piece.related;
+      rel = await relatedOf(piece);
+      if (piece) piece.related = rel;
+    } catch { return; }
     if (!alive || !piece) return;
     // Best first (Steinway first); by instrument name within a rank.
-    const others = rankRenderings(all
-      .filter((o) => o.perf_key === piece.perf_key && o.id !== piece.id)
+    const others = rankRenderings((rel.renderings || []).slice()
       .sort((a, b) => cmpText(a.instrument, b.instrument)));
     if (!others.length) { renderingsSection.hidden = true; return; }
     const pref = preferredInstrument();
@@ -2939,8 +2964,8 @@ function pieceScreen(root, [id]) {
       ['notes', 'Notes'],
     ];
     const inputs = {};
-    const instruments = uniqSorted((app.pieces || []).map((p) => p.instrument));
-    const datalist = h('datalist', { id: 'dl-instruments' }, instruments.map((v) => h('option', { value: v })));
+    const datalist = h('datalist', { id: 'dl-instruments' });
+    libraryValues('instrument').then((vs) => fill(datalist, vs.map((v) => h('option', { value: v }))), () => {});
     const saveBtn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Save');
 
     const form = h('form', { class: 'edit-form', onsubmit: save },
@@ -3030,7 +3055,7 @@ function pieceScreen(root, [id]) {
     onLibrary(changed) {
       if (editing) return;
       if (!changed || changed === id) load();
-      else loadRenderings();
+      else loadRenderings(true);
     },
     onSettings() { if (!editing && piece) loadRenderings(); },
     unmount() { alive = false; },
@@ -3320,11 +3345,8 @@ function recordScreen(root) {
   favInput.addEventListener('change', sendDetails);
   showPianistHint();
   // Suggestions: the composers and albums already in the library.
-  getAllPieces().then((ps) => {
-    if (!alive) return;
-    fill(composersList, uniqSorted(ps.map((p) => p.composer)).map((c) => h('option', { value: c })));
-    fill(albumsList, uniqSorted(ps.map((p) => p.album)).map((a) => h('option', { value: a })));
-  }, () => {});
+  libraryValues('composer').then((vs) => { if (alive) fill(composersList, vs.map((c) => h('option', { value: c }))); }, () => {});
+  libraryValues('album').then((vs) => { if (alive) fill(albumsList, vs.map((a) => h('option', { value: a }))); }, () => {});
 
   const armBtn = h('button', { class: 'btn btn-primary btn-large btn-block', type: 'submit' }, 'Get ready');
   const armForm = h('form', { onsubmit: (e) => { e.preventDefault(); arm(); } });
@@ -3765,14 +3787,19 @@ async function auditionKey(note, btn) {
 function fitsCard() {
   return h('section', { class: 'card' },
     h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Fit by collection')),
-    h('p', { class: 'muted small' }, 'Pieces from other pianos and sources (MAESTRO, Vienna, Batik …) can play a little loud, soft, or heavy on the pedal here. Set each collection’s loudness and pedal depth by ear; the files never change.'),
+    h('p', { class: 'muted small' }, 'Pieces from other pianos and sources (MAESTRO, Vienna, Batik …) can play a little loud, soft, or heavy on the pedal here. Converted MIDI is brought to this piano’s own loudness by a map; set each collection’s loudness and pedal depth by ear too. The files never change.'),
     h('a', { class: 'btn', href: '#/piano/fits' }, 'Open'));
 }
+
+// SE velocity in words, for the loudness map: smaller is louder.
+const LOUDNESS_POINTS = [['loudest', 'Loudest note'], ['top_0_1', 'Loudest 0.1%'], ['top_1', 'Loudest 1%'], ['median', 'Middle (median)'], ['softest_1', 'Softest 1%']];
 
 function fitsScreen(root) {
   let alive = true;
   let data = null;
+  let loud = null; // GET /loudness: each converted collection's map
   let saveTimer = 0;
+  let pollTimer = 0;
   const body = h('div', null, h('p', { class: 'muted center' }, 'Loading…'));
   root.append(h('h1', { class: 'screen-title' }, 'Fit by collection'),
     h('p', { class: 'muted small' }, 'Loudness is in % hammer speed (+10 is a little louder). Pedal depth is in % of the recorded depth (80 lifts the dampers less, 120 more). They apply to the collection’s pieces as they play, albums included; Now Playing says “Fitted to this piano”.'),
@@ -3781,8 +3808,14 @@ function fitsScreen(root) {
 
   async function load() {
     try {
-      data = await api('GET', '/fits');
-      if (alive) render();
+      const [d, l] = await Promise.all([api('GET', '/fits'), api('GET', '/loudness').catch(() => null)]);
+      if (!alive) return;
+      data = d;
+      loud = l;
+      render();
+      // While a collection is being measured, look again now and then.
+      clearTimeout(pollTimer);
+      if (loud && loud.measuring) pollTimer = setTimeout(load, 5000);
     } catch (err) {
       if (alive) fill(body, h('p', { class: 'message message-error' }, err.message));
     }
@@ -3794,18 +3827,73 @@ function fitsScreen(root) {
       fill(body, h('div', { class: 'empty small' }, h('p', { class: 'empty-text' }, 'No collections yet. Pieces imported from MAESTRO, Vienna 4x22 or Batik appear here by collection.')));
       return;
     }
+    const maps = new Map(((loud && loud.collections) || []).map((c) => [c.name, c]));
     const onBox = h('input', { type: 'checkbox', checked: data.on, onchange: () => { data.on = onBox.checked; save(); } });
+    const loose = maps.get(''); // converted pieces in no collection
     fill(body,
+      loud && loudnessIntro(),
       h('label', { class: 'fit-on' }, onBox, ' Fits on'),
       data.collections.map((c) => h('section', { class: 'card fit-card' },
         h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, c.name)),
         h('p', { class: 'muted small' }, [`${c.pieces} piece${c.pieces === 1 ? '' : 's'}`, c.captured_on && `captured on a ${c.captured_on}`, c.licence].filter(Boolean).join(' · ')),
+        maps.has(c.name) && loudnessBlock(maps.get(c.name)),
         stepper('Loudness', c.fit, 'speed', 5, L.min_speed, L.max_speed, (v) => (v > 0 ? `+${v}%` : `${v}%`)),
         stepper('Damper pedal depth', c.fit, 'damper', 5, L.min_pedal, L.max_pedal, (v) => `${v}%`),
         stepper('Soft pedal depth', c.fit, 'soft', 5, L.min_pedal, L.max_pedal, (v) => `${v}%`),
         h('div', { class: 'btn-row' },
           c.sample && h('button', { class: 'btn btn-small', type: 'button', onclick: (e) => playPiece(c.sample, e.currentTarget) }, icon('play'), 'Play a piece from it'),
-          h('button', { class: 'btn btn-small', type: 'button', onclick: () => { c.fit = { speed: 0, damper: 100, soft: 100 }; save(); render(); } }, 'As recorded')))));
+          h('button', { class: 'btn btn-small', type: 'button', onclick: () => { c.fit = { speed: 0, damper: 100, soft: 100 }; save(); render(); } }, 'As recorded')))),
+      loose && h('section', { class: 'card fit-card' },
+        h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'MIDI files in no collection')),
+        h('p', { class: 'muted small' }, `${loose.pieces} piece${loose.pieces === 1 ? '' : 's'} converted from MIDI (uploads)`),
+        loudnessBlock(loose)));
+  }
+
+  // The loudness map, explained once at the top.
+  function loudnessIntro() {
+    const all = h('input', { type: 'checkbox', checked: loud.on, onchange: () => putLoudness({ on: all.checked }) });
+    const m = loud.measuring;
+    return h('section', { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Loudness map for converted MIDI')),
+      h('p', { class: 'muted small' }, `Pieces converted from MIDI (performances, transcriptions, rolls) are often far louder at the top than this piano’s own recordings: its 305 Zenph Steinway files never play louder than ${loud.native.loudest} (SE velocity: smaller is louder). Each converted collection is measured once, and as it plays its loudest note, loudest 0.1% and 1%, middle and softest 1% are moved onto this piano’s own figures, smoothly and keeping every note’s order. Then the fit below, the volume, and a guard: no converted note louder than ${loud.loudest}. Native SE files are never changed, nor are Stahnke’s own MIDI players in Tools.`),
+      h('label', { class: 'fit-on' }, all, ' Loudness maps on'),
+      m && h('p', { class: 'muted small' }, `Measuring ${m.collection || 'MIDI files in no collection'}: ${m.done.toLocaleString()} of ${m.total.toLocaleString()} pieces (only while the piano is idle).`));
+  }
+
+  // One collection's map: on or off, its figures and where they go.
+  function loudnessBlock(c) {
+    const box = h('input', { type: 'checkbox', checked: c.on, disabled: !c.measured,
+      onchange: () => putLoudness({ collections: { [c.name]: { on: box.checked } } }) });
+    const again = h('button', { class: 'btn btn-small', type: 'button', onclick: async () => {
+      again.disabled = true;
+      try {
+        await api('POST', '/loudness/measure?collection=' + encodeURIComponent(c.name));
+        toast('Measuring again while the piano is idle.');
+        setTimeout(load, 1500);
+      } catch (err) {
+        toast(err.message, 'error');
+        again.disabled = false;
+      }
+    } }, 'Measure again');
+    const a = c.anchors || {};
+    const target = loud.native;
+    return h('div', { class: 'loud-block' },
+      h('label', { class: 'fit-on' }, box, ' Loudness map', c.by_ear && h('span', { class: 'hint-pill' }, 'decide by ear')),
+      c.by_ear && h('p', { class: 'muted small' }, 'This collection’s loudness is modelled from the roll’s expression system, not measured, so its map starts off. Play a piece with it on and off, and keep what sounds right.'),
+      c.measured
+        ? [h('ul', { class: 'loud-points small' }, LOUDNESS_POINTS.map(([k, label]) => h('li', null, `${label}: ${a[k]} → ${target[k]}`))),
+          h('p', { class: 'muted small' }, `Measured ${fmtDateTime(c.measured)} from ${a.pieces.toLocaleString()} pieces (${a.notes.toLocaleString()} notes).`)]
+        : h('p', { class: 'muted small' }, 'Not measured yet: it is measured while the piano is idle. Until then the guard alone keeps its notes no louder than this piano’s own.'),
+      h('div', { class: 'btn-row' }, again));
+  }
+
+  async function putLoudness(change) {
+    try {
+      await api('PUT', '/loudness', change);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+    load();
   }
 
   function stepper(label, fit, key, step, lo, hi, fmt) {
@@ -3838,7 +3926,7 @@ function fitsScreen(root) {
     }, 400);
   }
 
-  return { unmount() { alive = false; } };
+  return { unmount() { alive = false; clearTimeout(pollTimer); } };
 }
 
 function pianoScreen(root) {
@@ -4594,8 +4682,8 @@ function correctionsCard(p) {
 // opens the Key check of the ticked ones together.
 function recordingsChecklist(preselect) {
   const el = h('div', { class: 'rec-checklist' }, h('p', { class: 'muted small' }, 'Loading…'));
-  getAllPieces().then((pieces) => {
-    const recs = pieces.filter((p) => p.origin === 'recorded').sort((a, b) => cmpText(b.added_at, a.added_at)).slice(0, 30);
+  api('GET', '/pieces?view=rows&each=1&origin=recorded&sort=new&limit=30').then((page) => {
+    const recs = ((page && page.rows) || []).map((r) => r.piece);
     if (!recs.length) {
       fill(el, h('p', { class: 'muted small' }, 'No recordings yet.'));
       return;
@@ -4717,16 +4805,31 @@ function toolsCard() {
 function piecePicker(onPick, filter) {
   const input = h('input', { class: 'input', type: 'search', placeholder: 'Search the library', 'aria-label': 'Search for a piece', autocomplete: 'off' });
   const results = h('div', { class: 'pick-results' });
-  let pieces = [];
-  getAllPieces().then((ps) => { pieces = filter ? ps.filter(filter) : ps; show(); }, () => {});
-  input.addEventListener('input', debounce(show, 150));
-  function show() {
-    const q = fold(input.value.trim());
-    const hits = pieces.filter((p) => !q || fold([p.title, p.composer, p.performer, p.source_name].join(' ')).includes(q)).slice(0, 8);
+  let seq = 0;
+  show();
+  input.addEventListener('input', debounce(show, 200));
+  // The Pi searches; with a filter (pieces with their MIDI file, say) a few
+  // more are asked for, to find eight that pass.
+  async function show() {
+    const my = ++seq;
+    const p = new URLSearchParams({ view: 'rows', each: '1', sort: 'az', limit: filter ? '60' : '8' });
+    const q = input.value.trim();
+    if (q) p.set('q', q);
+    let hits = [];
+    try {
+      const page = await api('GET', '/pieces?' + p.toString());
+      hits = ((page && page.rows) || []).map((r) => r.piece);
+    } catch (err) {
+      if (my === seq) fill(results, h('p', { class: 'muted small' }, err.message));
+      return;
+    }
+    if (my !== seq) return;
+    if (filter) hits = hits.filter(filter);
+    hits = hits.slice(0, 8);
     fill(results, hits.length
-      ? hits.map((p) => h('button', { class: 'pick-row', type: 'button', onclick: () => onPick(p) },
-        h('span', { class: 'pick-title' }, p.title || 'Untitled'), h('span', { class: 'muted small' }, [byline(p), p.source_name].filter(Boolean).join(' · '))))
-      : h('p', { class: 'muted small' }, pieces.length ? 'No match.' : 'No pieces to choose from.'));
+      ? hits.map((x) => h('button', { class: 'pick-row', type: 'button', onclick: () => onPick(x) },
+        h('span', { class: 'pick-title' }, x.title || 'Untitled'), h('span', { class: 'muted small' }, [byline(x), x.source_name].filter(Boolean).join(' · '))))
+      : h('p', { class: 'muted small' }, q ? 'No match.' : 'No pieces to choose from.'));
   }
   return h('div', { class: 'piece-picker' }, input, results);
 }
@@ -4980,22 +5083,31 @@ function toolScreen(root, [name, arg]) {
 
 // ====================================================================== Backups
 
-// The Status page's Backups card (docs/BACKUPS.md): one file with
-// everything on the Pi, when the last one was made, and restoring from one.
+// The Status page's Backups card (docs/BACKUPS.md). Your own data (the
+// recordings made here and their copies, play lists, favorites, history,
+// settings, voicing, corrections, the piano's settings backups, programs)
+// is one small file; the library's pieces are backed up by the PC, only
+// what is new each time. Restoring takes any of these files, several at
+// once.
 function backupCard() {
   const lastEl = h('div', { class: 'backup-last' }, 'Checking…');
+  const libEl = h('p', { class: 'muted small' });
   const report = h('div', { class: 'backup-report' });
-  const fileInput = h('input', { type: 'file', accept: '.zip,application/zip', hidden: true, 'aria-label': 'Backup file to restore from' });
-  const restoreBtn = h('button', { class: 'btn', type: 'button', onclick: () => fileInput.click() }, icon('upload'), 'Restore from a backup…');
-  fileInput.addEventListener('change', () => { const f = fileInput.files && fileInput.files[0]; fileInput.value = ''; if (f) restore(f); });
+  const fileInput = h('input', { type: 'file', accept: '.zip,application/zip', multiple: true, hidden: true, 'aria-label': 'Backup files to restore from' });
+  const restoreBtn = h('button', { class: 'btn', type: 'button', onclick: () => fileInput.click() }, icon('upload'), 'Restore from backups…');
+  fileInput.addEventListener('change', () => { const fs = [...(fileInput.files || [])]; fileInput.value = ''; if (fs.length) restore(fs); });
+  const allBtn = h('a', { class: 'btn', href: API + '/backup', download: '', onclick: () => setTimeout(refresh, 4000) }, icon('download'), 'Everything, library too');
   const card = h('section', { class: 'card' },
     h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Backups')),
     lastEl,
+    libEl,
     h('div', { class: 'btn-col' },
-      h('a', { class: 'btn btn-primary', href: API + '/backup', download: '', onclick: () => setTimeout(refresh, 4000) }, icon('download'), 'Back up now'),
+      h('a', { class: 'btn btn-primary', href: API + '/backup?part=data', download: '', onclick: () => setTimeout(refresh, 3000) }, icon('download'), 'Back up your data'),
+      allBtn,
       restoreBtn, fileInput),
-    h('p', { class: 'hint' }, 'Back up now saves one .zip file with everything on the Pi (every piece and its details, play lists, settings, voicing, corrections, the piano’s settings backups, and the installed programs) to the device you are using. On a computer, choose a folder in Google Drive to keep it in the cloud too. The PC’s automatic backup (every 3 days) goes to Google Drive by itself.'),
-    h('p', { class: 'hint' }, 'Restoring adds what a backup has and this Pi lacks. Nothing here is changed or removed.'),
+    h('p', { class: 'hint' }, 'Back up your data saves one small .zip with what only this Pi has: the recordings made on the piano and the copies made from them, play lists, favorites, the play history, settings, voicing, corrections, the piano’s settings backups and the installed programs. On a computer, choose a folder in Google Drive to keep it in the cloud too.'),
+    h('p', { class: 'hint' }, 'The library’s pieces are backed up by the PC every 3 days, into Google Drive: after the first time, only pieces that are new or changed. “Everything” saves all of it in one file, which takes a while with a big library.'),
+    h('p', { class: 'hint' }, 'Restoring adds what the backups have and this Pi lacks. Nothing here is changed or removed. Choose several files at once (your data and the library’s files): they are restored newest first.'),
     report);
   refresh();
   return card;
@@ -5003,51 +5115,64 @@ function backupCard() {
   async function refresh() {
     try {
       const s = await api('GET', '/backup/status');
-      const size = s.data_bytes ? ` Everything is about ${fmtBytes(s.data_bytes)}.` : '';
+      const size = s.own_bytes ? ` Your data is about ${fmtBytes(s.own_bytes)}.` : '';
+      if (s.data_bytes) allBtn.title = `About ${fmtBytes(s.data_bytes)} before compression`;
+      const lib = s.library;
+      setText(libEl, lib && lib.last
+        ? `Library backed up ${fmtDateTime(lib.last)}${lib.by === 'pc' ? ' by the PC' : ' from the app'}` +
+          (lib.remaining ? `, ${lib.remaining} pieces still to come.` : '.')
+        : 'The library has not been backed up yet.');
       if (!s.last) {
         lastEl.className = 'backup-last message message-warn';
-        fill(lastEl, h('p', null, 'No full backup yet.' + size + ' The only copies of recordings made here are on the Pi’s memory card.'));
+        fill(lastEl, h('p', null, 'Your data has not been backed up yet.' + size + ' The only copies of recordings made here are on the Pi’s memory card.'));
         return;
       }
       const old = s.age_days >= 7;
       lastEl.className = 'backup-last ' + (old ? 'message message-warn' : 'muted small');
       const by = s.by === 'pc' ? ' by the PC’s automatic backup' : ' from the app';
-      fill(lastEl, h('p', null, `Last full backup: ${fmtDateTime(s.last)}${by}, ${s.pieces} pieces.` + (old ? ` That is ${s.age_days} days ago: time for another.` : '') + size));
+      const what = s.part === 'data' ? 'Your data was last backed up' : 'Last full backup';
+      fill(lastEl, h('p', null, `${what}: ${fmtDateTime(s.last)}${by}.` + (old ? ` That is ${s.age_days} days ago: time for another.` : '') + size));
     } catch (err) {
       fill(lastEl, err.message);
     }
   }
 
-  async function restore(file) {
+  async function restore(files) {
+    // Newest first, so a piece's newest details are the ones put back (the
+    // names carry the date and time).
+    files.sort((a, b) => cmpText(b.name, a.name));
     const ok = await confirmDialog({
-      title: 'Restore from this backup?',
-      text: `“${file.name}”: what it has and this Pi lacks is added. Nothing here is changed or removed.`,
+      title: files.length === 1 ? 'Restore from this backup?' : `Restore from these ${files.length} backups?`,
+      text: (files.length === 1 ? `“${files[0].name}”: what it has` : 'What they have') + ' and this Pi lacks is added. Nothing here is changed or removed.',
       ok: 'Restore',
     });
     if (!ok) return;
     restoreBtn.disabled = true;
+    const done = [];
     fill(report, h('p', { class: 'muted' }, 'Restoring…'));
     try {
-      const form = new FormData();
-      form.append('file', file);
-      const res = await fetch(API + '/backup/restore', { method: 'POST', body: form });
-      const r = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(r.error || `HTTP ${res.status}`);
-      const added = [
-        r.pieces && `${r.pieces} piece${r.pieces === 1 ? '' : 's'}`,
-        r.playlists && `${r.playlists} play list${r.playlists === 1 ? '' : 's'}`,
-        r.backups && `${r.backups} piano settings backup${r.backups === 1 ? '' : 's'}`,
-        r.programs && `${r.programs} program${r.programs === 1 ? '' : 's'}`,
-        ...(r.restored || []),
-      ].filter(Boolean);
-      fill(report,
-        h('div', { class: r.errors && r.errors.length ? 'message message-warn' : 'message message-info' },
+      for (const [i, file] of files.entries()) {
+        fill(report, ...done, h('p', { class: 'muted' }, files.length > 1 ? `Restoring ${i + 1} of ${files.length}: ${file.name}…` : 'Restoring…'));
+        const form = new FormData();
+        form.append('file', file);
+        const res = await fetch(API + '/backup/restore', { method: 'POST', body: form });
+        const r = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(`${file.name}: ${r.error || `HTTP ${res.status}`}`);
+        const added = [
+          r.pieces && `${r.pieces} piece${r.pieces === 1 ? '' : 's'}`,
+          r.playlists && `${r.playlists} play list${r.playlists === 1 ? '' : 's'}`,
+          r.backups && `${r.backups} piano settings backup${r.backups === 1 ? '' : 's'}`,
+          r.programs && `${r.programs} program${r.programs === 1 ? '' : 's'}`,
+          ...(r.restored || []),
+        ].filter(Boolean);
+        done.push(h('div', { class: r.errors && r.errors.length ? 'message message-warn' : 'message message-info' },
           h('p', null, `From the backup of ${fmtDateTime(r.created)}: ` + (added.length ? `added ${added.join(', ')}.` : 'nothing was missing here.') +
             (r.kept ? ` ${r.kept} already here, left as they were.` : '')),
           r.errors && r.errors.length > 0 && h('ul', { class: 'small' }, r.errors.map((e) => h('li', null, e)))));
-      if (r.pieces || r.playlists) app.piecesStale = true;
+        fill(report, ...done);
+      }
     } catch (err) {
-      fill(report, h('p', { class: 'message message-error' }, err.message));
+      fill(report, ...done, h('p', { class: 'message message-error' }, err.message));
     } finally {
       restoreBtn.disabled = false;
     }
@@ -5265,7 +5390,7 @@ function statusScreen(root) {
 
   async function fillPref() {
     let list = [];
-    try { list = uniqSorted((await getAllPieces()).map((p) => p.instrument)); } catch { /* keep empty */ }
+    try { list = await libraryValues('instrument'); } catch { /* keep empty */ }
     if (!alive) return;
     const cur = (app.settings && app.settings.preferred_instrument) || '';
     if (cur && !list.includes(cur)) list.unshift(cur);
