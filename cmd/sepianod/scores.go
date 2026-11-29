@@ -54,7 +54,7 @@ func scoresCmd(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	collectionOf := map[string]string{"ATEPP": "ATEPP", "Aria-MIDI": "Aria-MIDI", "GiantMIDI": "GiantMIDI-Piano"}
+	collectionOf := map[string]string{"ATEPP": "ATEPP", "Aria-MIDI": "Aria-MIDI", "GiantMIDI": "GiantMIDI-Piano", "GiantMIDI-Piano": "GiantMIDI-Piano"}
 	for _, r := range rows {
 		c := collectionOf[r[col["source"]]]
 		s, err := strconv.ParseFloat(r[col["prob_high_quality"]], 64)
