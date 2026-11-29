@@ -65,6 +65,8 @@ func run(args []string) int {
 			return workCmd(args[1:])
 		case "pedals":
 			return pedalsCmd(args[1:])
+		case "audio":
+			return audioCmd(args[1:])
 		case "version", "-version", "--version":
 			fmt.Println("sepianod", version)
 			return 0

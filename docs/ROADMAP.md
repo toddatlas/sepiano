@@ -268,7 +268,8 @@ To do:
   one rounding step, and uses this piano's curve.
 
 To do:
-- [ ] **A PC tool `wav2se`:** run Transkun on a recording, convert with the
+- [x] **A PC tool `wav2se`** (done 2026-11-29, docs/AUDIO.md: `sepianod audio`,
+      and "Piano - convert a CD" with ripping and MusicBrainz): run Transkun on a recording, convert with the
       Disklavier curve, and upload to the app graded "transcribed". It
       needs Python on the PC. The Pi 4 could do it too, but slowly; fine for
       overnight batches.

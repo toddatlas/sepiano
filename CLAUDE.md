@@ -24,6 +24,8 @@ Stahnke SE reproducing piano. The piano is a Steinway with the SE system
 - `docs/ROADMAP.md` is the next stage (2026-11-26): the owner's six ideas,
   researched, with a suggested order and a to-do list. Tick items off
   there as they are done.
+- `docs/AUDIO.md` is the CD and recordings converter (on the PC: rip,
+  Transkun, add to the piano).
 - `docs/LIBRARY-SCALE.md` is the library at 50,000 pieces: what was
   measured, the index and the paged lists. `docs/BACKUPS.md` has the two
   backup parts; `docs/LIBRARIES.md` the loudness map for converted MIDI.
@@ -1075,3 +1077,28 @@ authentic"; ATEPP's damper fit back to 100%) and asked for four things:
   page holds the row in view when a new entry arrives (`keepInView`;
   Safari does not do it itself). Tried in the simulator: a version swap
   reloaded the Albums page at the same row, 7,000 px down.
+
+## Status (2026-11-29, evening: CDs and recordings to the piano)
+
+The owner approved the downloads and asked for the converter from CD
+recordings to the piano, built beside the app, audio kept on the PC, while
+they fetch a USB CD drive (docs/AUDIO.md; ROADMAP idea 5).
+- **Installed on the owner's PC:** Python 3.12 (WinGet, user), fre:ac
+  1.1.7 (CD ripping), Transkun 2.0.1 with PyTorch for the processor in
+  `%USERPROFILE%\sepiano\tools\wav2se\venv` (without `ncls`, which has no
+  Windows build and serves only training: a stand-in), the scripts and
+  `sepianod.exe` in `%USERPROFILE%\sepiano`, and two Desktop shortcuts.
+  `deploy/windows/Install-AudioTools.ps1` does it all again.
+- **`sepianod audio`** (`cmd/sepianod/audio.go`): recordings → Transkun →
+  `.mid` beside each (kept, never redone) → the usual import (Disklavier
+  curve, grade transcribed, album and tracks, collection "My CDs
+  (transcribed)"). **`Convert-CD.ps1`**: the CD's table of contents
+  (FFmpeg), MusicBrainz for its titles, rip (fre:ac, else FFmpeg),
+  `album.json`, then `sepianod audio`. **`Convert-Audio.ps1`**: a folder.
+- **Tried:** a public-domain Chopin Nocturne (Op. 55 No. 1, Musopen, CC0)
+  transcribed in 1:30 for 5:17 of music (1,380 notes, pedals pressed and
+  lifted like a foot's); played in the simulator; on the Pi as
+  "Converter test: Chopin Nocturne (Musopen)" (collection "Audio
+  transcriptions (tests)"), its loudness measured there.
+- **Not yet tried:** ripping a real CD (fre:ac's CD options and FFmpeg's
+  CD reader on Windows); hearing a transcription at the piano.

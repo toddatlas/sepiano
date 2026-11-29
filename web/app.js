@@ -3459,7 +3459,9 @@ function uploadScreen(root) {
       h('li', null, 'A performance is three files with the same name: ',
         h('code', null, '.kb'), ', ', h('code', null, '.lp'), ' and ', h('code', null, '.sp'), '. Choose all three.'),
       h('li', null, 'Or a ', h('code', null, '.zip'), ' holding one or more such sets.'),
-      h('li', null, 'Or a MIDI file (', h('code', null, '.mid'), '). It is converted, and the original is kept.')),
+      h('li', null, 'Or a MIDI file (', h('code', null, '.mid'), '). It is converted, and the original is kept.'),
+      // The audio converter runs on the PC (docs/AUDIO.md): the audio stays there.
+      h('li', null, 'A CD or recordings (WAV, MP3, FLAC …): on the PC, open “Piano - convert a CD” or “Piano - convert recordings” on the Desktop. The PC transcribes the music and adds it here as an album, in “My CDs (transcribed)”; the audio stays on the PC.')),
     input, zone, fileList, warnEl, titleField,
     h('div', { class: 'upload-actions' }, progress, uploadBtn),
     results);
