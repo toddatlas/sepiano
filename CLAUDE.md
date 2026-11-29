@@ -871,8 +871,9 @@ for the content), and approved a loudness map for converted MIDI.
   old backup still restores; the app restores several files, newest
   first. `deploy/windows/piano-backup.ps1` does both (tried against the
   copy: data 2.2 MB, library 305 + 48 MB, a second run "nothing new" in
-  3 s). **Not yet installed on the owner's PC** (the task still runs the
-  old script, full backups).
+  3 s). **Installed on the owner's PC** (2026-11-28, with the owner's OK):
+  the "Piano backup" task runs the new script, same folder, 3 a.m. every
+  3 days, keeping 3 (first run 2026-11-29).
 - **Loudness map** (docs/LIBRARIES.md, "The loudness map";
   `piano/loudness.go`, `api/loudness.go`): converted collections'
   loudest, top 0.1%, top 1%, median and softest 1% onto the native 24,
@@ -881,5 +882,14 @@ for the content), and approved a loudness map for converted MIDI.
   converted note louder than 24) and the strike limits. SUPRA's map
   starts off (by ear). Piano → Fit by collection shows it. Tested with
   the simulator (`sim.Instrument.Played`). Not yet heard at the piano.
+- **Installed on the Pi** (2ea15d0, 2026-11-28 21:08, with the owner's OK,
+  the piano idle): started in 0.9 s, index 1.5 MB; the nine converted
+  collections measured in 5 s, with the figures found on the copy; the
+  first page of the list in 0.21 s (23 KB), the next in 0.03 s.
+- **The import** (`sepianod manifest`, approved): 39,816 pieces, running
+  from the owner's PC since 21:08. The Pi writes each piece safely file
+  by file, so about 2 pieces a second: 4 to 5 hours, paused while the
+  piano plays. The e-Competition rows are left out (1,279 already there,
+  389 MAESTRO's in other cuts).
 - Lesson again: perl `s|…|…|` with `\|` in the pattern wrote text at the
   top of `web/app.js`; caught and undone. Use the Edit tool.
