@@ -293,8 +293,22 @@ func movementNumber(m string) int {
 // already in the library keeps its own.
 func importNew(server string, it dsItem) (string, bool, error) {
 	id, dup, err := uploadItem(server, it)
-	if err != nil || dup {
+	if err != nil {
 		return id, dup, err
+	}
+	if dup {
+		// Already here. It keeps its details, unless it has none yet (an
+		// import stopped between a piece's upload and its details).
+		var p library.Piece
+		resp, err := http.Get(server + "/api/v1/pieces/" + id)
+		if err != nil {
+			return id, dup, err
+		}
+		err = json.NewDecoder(resp.Body).Decode(&p)
+		resp.Body.Close()
+		if err != nil || p.Collection != "" {
+			return id, dup, err
+		}
 	}
 	b, _ := json.Marshal(it.meta)
 	req, _ := http.NewRequest("PATCH", server+"/api/v1/pieces/"+id, strings.NewReader(string(b)))
