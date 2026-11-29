@@ -891,5 +891,24 @@ for the content), and approved a loudness map for converted MIDI.
   by file, so about 2 pieces a second: 4 to 5 hours, paused while the
   piano plays. The e-Competition rows are left out (1,279 already there,
   389 MAESTRO's in other cuts).
+- **The import slowed to a crawl at 21:13** (15 pieces a minute): an app
+  page open in the owner's Chrome, loaded before the install, fetched the
+  whole library after every piece added (a "library" event each), and the
+  Pi ran at 280% CPU and 1.2 GB. The piano link dropped 7 times; a piece
+  started at 21:14:58 failed at connect ("no response"), before any
+  program was sent. Fixed: library events are bundled during a burst
+  (one at once, one at its end, at most every 3 s; `libraryChanged`).
+  Installed 36b607e at 21:28 with the owner's OK; 37% CPU after, the
+  link steady, the import resumed (`-from 1200`). **Lesson: during a
+  bulk change, events that make every client refetch must be bundled; and
+  pages loaded before an install keep the old app until reloaded.**
+- **The owner's ranking and libraries** (relayed 2026-11-28): library
+  buttons with counts, several at once; "Best first" a switch over A–Z or
+  Newest, in the owner's tier order; transcriptions by `Piece.Score`
+  (`sepianod scores`, after the import). Installed with 36b607e.
+- **Terry Smythe's reproducing rolls** (the owner: "Reproducing rolls
+  only"): `sepianod rolls`, 1,439 to import after the transcriptions
+  (very heavy ones included, SUPRA's copies kept for 24 Welte twins);
+  docs/LIBRARIES.md.
 - Lesson again: perl `s|…|…|` with `\|` in the pattern wrote text at the
   top of `web/app.js`; caught and undone. Use the Edit tool.
