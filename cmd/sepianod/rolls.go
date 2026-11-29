@@ -281,6 +281,16 @@ func describeRoll(data []byte, name string) *rollInfo {
 
 // personFirst turns "Stoessel, Albert" into "Albert Stoessel".
 func personFirst(s string) string {
+	// Several pianists ("Bauer, Harold & Gabrilowitsch, Ossip"), or another
+	// name ("Farquar, Robert aka Milne, Frank"): each in turn.
+	for _, sep := range []string{" & ", " aka "} {
+		if parts := strings.Split(s, sep); len(parts) > 1 {
+			for i, p := range parts {
+				parts[i] = personFirst(p)
+			}
+			return strings.Join(parts, sep)
+		}
+	}
 	if sur, first, ok := strings.Cut(s, ","); ok && strings.TrimSpace(first) != "" {
 		return strings.TrimSpace(first) + " " + strings.TrimSpace(sur)
 	}
@@ -313,7 +323,7 @@ func rollMeta(r *rollInfo) map[string]any {
 		"notes": note,
 	}
 	if r.composer != "" && r.composer != "?" {
-		meta["composer"] = r.composer
+		meta["composer"] = rollComposer(r.composer)
 	}
 	if r.performer != "" {
 		meta["performer"] = r.performer
@@ -398,4 +408,13 @@ func midiTexts(data []byte) []string {
 		}
 	}
 	return out
+}
+
+// rollComposer turns "Donaldson, Walter" into "Donaldson", the surname the
+// library uses; "Ager & Dougherty" and "Chopin" stay as they are.
+func rollComposer(s string) string {
+	if sur, _, ok := strings.Cut(s, ","); ok && strings.TrimSpace(sur) != "" {
+		return strings.TrimSpace(sur)
+	}
+	return strings.TrimSpace(s)
 }
