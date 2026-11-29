@@ -891,17 +891,26 @@ for the content), and approved a loudness map for converted MIDI.
   by file, so about 2 pieces a second: 4 to 5 hours, paused while the
   piano plays. The e-Competition rows are left out (1,279 already there,
   389 MAESTRO's in other cuts).
-- **The import slowed to a crawl at 21:13** (15 pieces a minute): an app
-  page open in the owner's Chrome, loaded before the install, fetched the
-  whole library after every piece added (a "library" event each), and the
-  Pi ran at 280% CPU and 1.2 GB. The piano link dropped 7 times; a piece
-  started at 21:14:58 failed at connect ("no response"), before any
-  program was sent. Fixed: library events are bundled during a burst
-  (one at once, one at its end, at most every 3 s; `libraryChanged`).
-  Installed 36b607e at 21:28 with the owner's OK; 37% CPU after, the
-  link steady, the import resumed (`-from 1200`). **Lesson: during a
-  bulk change, events that make every client refetch must be bundled; and
-  pages loaded before an install keep the old app until reloaded.**
+- **The import slowed to a crawl, twice** (21:13 and 21:31; 15 pieces a
+  minute instead of 400). The Pi ran at 280–320% CPU and up to 1.8 GB,
+  and the piano link dropped (a piece started at 21:14:58 failed at
+  connect, "no response", before any program was sent).
+  - First blamed on an app page in the owner's Chrome, loaded before the
+    install, that fetched the whole library after every piece added.
+    Library events are now bundled during a burst (one at once, one at
+    its end, at most every 3 s; `libraryChanged`): installed 36b607e at
+    21:28. It helped little.
+  - **The real cause was the index writer** (`library/index.go`): after
+    three minutes of changes it was due at once, and each attempt,
+    spoilt by a change during the write, rescheduled itself at once, so
+    it wrote indexes back to back for the whole import. Now it writes
+    only after 5 quiet seconds, one write at a time
+    (`TestIndexWaitsForQuiet`). Installed 5dd965c at 23:25 with the
+    owner's OK; the import resumed (`-from 2800`).
+  - **Lessons:** a "retry later" must never be "retry now"; measure the
+    service's own CPU before blaming a client; during a bulk change,
+    events that make every client refetch must be bundled; pages loaded
+    before an install keep the old app until reloaded.
 - **The owner's ranking and libraries** (relayed 2026-11-28): library
   buttons with counts, several at once; "Best first" a switch over A–Z or
   Newest, in the owner's tier order; transcriptions by `Piece.Score`
