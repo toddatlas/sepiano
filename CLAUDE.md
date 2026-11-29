@@ -962,5 +962,7 @@ and make it "seamless, fast and useful".
   and written every 4 ms (`host.SerialGather`, `SerialTick`;
   docs/SE-SERIAL-PROTOCOL.md): 6–7% of a core, 2,000 wake-ups, the link
   clean (no retransmits or NAKs). Installed 062b620 (10:49, with the
-  owner's OK, the piano idle). **To confirm at the piano:** a short piece
-  played (upload and playback over the changed timing).
+  owner's OK, the piano idle). **Confirmed at the piano** (11:49–12:04): the
+  owner played seven times, the Arrau Op. 10 Études album (ATEPP, fitted)
+  among them; loading to playing about 4 s each time, no retransmits or
+  NAKs over 26 MB.
