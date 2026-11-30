@@ -335,6 +335,9 @@ to be used sparingly: YouTube's terms do not allow downloading.
   `sepianod audio` transcribes and adds it in the collection **From YouTube
   (transcribed)**. Each piece's notes carry its link (`album.json`'s
   `source` and `sources`).
+- **Single videos into one album:** type the same album and pianist for
+  each video; each one after the first joins the album as its next track
+  (`Merge-Album`), and a video already in it is not added again.
 - The CD drive's check for unreadable stretches is off for YouTube
   (`sepianod audio -gaps=false`): a video of several pieces may hold real
   digital silence between them. The check for bursts of notes, which

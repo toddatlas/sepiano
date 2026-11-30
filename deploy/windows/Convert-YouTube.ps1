@@ -161,6 +161,30 @@ function Confirm-Details($info, [string]$status) {
     return $true
 }
 
+# Merge-Album adds this link's tracks to an album already in $dir (the same
+# album and pianist typed for a second video): they follow its tracks, so
+# each keeps its own number; a video already there is not added twice.
+function Merge-Album([string]$dir, $info) {
+    $aj = Join-Path $dir 'album.json'
+    if (-not (Test-Path $aj)) { return 0 }
+    $old = Get-Content -Raw -Encoding UTF8 $aj | ConvertFrom-Json
+    $tracks = @(); if ($old.tracks) { $tracks = @($old.tracks) }
+    $srcs = @(); if ($old.sources) { $srcs = @($old.sources) }
+    while ($srcs.Count -lt $tracks.Count) { $srcs += '' }
+    $before = $tracks.Count
+    for ($i = 0; $i -lt @($info.tracks).Count; $i++) {
+        $s = @($info.sources)[$i]
+        if ($s -and ($srcs -contains $s)) { continue }
+        $tracks += @($info.tracks)[$i]
+        $srcs += $s
+    }
+    $info.tracks = $tracks
+    $info.sources = $srcs
+    if (-not $info.composer -and $old.composer) { $info.composer = $old.composer }
+    if (-not $info.year -and $old.year) { $info.year = $old.year }
+    return $before
+}
+
 # --- 1. The link -----------------------------------------------------------
 
 $yt = Find-YtDlp
@@ -221,6 +245,11 @@ $folderName = if ($info.performer) { Safe-Name "$($info.performer) - $($info.alb
 $dir = Join-Path $Store $folderName
 New-Item -ItemType Directory -Force $dir | Out-Null
 Say "Saving to $dir"
+$had = Merge-Album $dir $info
+$n = @($info.tracks).Count
+if ($had -gt 0) {
+    if ($n -gt $had) { Say "This album is here already with $had track(s): adding track(s) $($had + 1) to $n." } else { Say "This album is here already, with this video in it." }
+}
 $info | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 (Join-Path $dir 'album.json')
 
 # --- 2. The audio ----------------------------------------------------------
