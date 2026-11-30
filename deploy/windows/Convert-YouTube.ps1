@@ -200,6 +200,9 @@ if ($isList -and $j.entries) {
     $info.sources = @($(if ($j.webpage_url) { $j.webpage_url } else { $Url }))
     if ($j.release_year) { $info.year = [string]$j.release_year }
 }
+# Titles on YouTube often hold doubled spaces ("Op  56").
+$info.album = ($info.album -replace '\s{2,}', ' ').Trim()
+$info.tracks = @($info.tracks | ForEach-Object { ($_ -replace '\s{2,}', ' ').Trim() })
 if ($Album) { $info.album = $Album }
 if ($Performer) { $info.performer = $Performer }
 if ($Composer) { $info.composer = $Composer }

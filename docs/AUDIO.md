@@ -344,6 +344,13 @@ to be used sparingly: YouTube's terms do not allow downloading.
   audio as yt-dlp, so it stands no differently with YouTube's terms, and it
   would be slower and lose quality through the PC's sound. So the audio is
   taken directly.
+- **Tried** with Musopen's own upload of Chopin's Fantaisie-Impromptu
+  (public domain, 5:30): details read and the box shown (confirmed by a
+  timer, as in the CD box's test), the audio taken as 44.1 kHz WAV,
+  transcribed in 1:31, checked (densest moment 6 notes in 0.1 s), added to
+  "Audio transcriptions (tests)" with its link in the notes. A video
+  without music details gives the channel as pianist ("Musopen"): the box
+  is where to correct it.
 - yt-dlp is installed with WinGet (`yt-dlp.yt-dlp`, by
   `Install-AudioTools.ps1`). YouTube changes often; when it stops working:
   `winget upgrade yt-dlp.yt-dlp`.
