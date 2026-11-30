@@ -43,6 +43,21 @@ type albumInfo struct {
 	Composer  string   `json:"composer"`
 	Year      string   `json:"year"`
 	Tracks    []string `json:"tracks"` // titles, in order (optional)
+	// Where the audio came from (Convert-YouTube.ps1: the link), for the
+	// whole album or, in Sources, one per track in order.
+	Source  string   `json:"source"`
+	Sources []string `json:"sources"`
+	// Note goes into every piece's notes as it is (how a track was put
+	// together, say).
+	Note string `json:"note"`
+}
+
+// sourceOf is where track n's audio came from, if album.json says.
+func (a albumInfo) sourceOf(track int) string {
+	if track >= 1 && track <= len(a.Sources) && a.Sources[track-1] != "" {
+		return a.Sources[track-1]
+	}
+	return a.Source
 }
 
 func audioCmd(args []string) int {
@@ -60,6 +75,8 @@ func audioCmd(args []string) int {
 	check := fl.Bool("check", false, "review only: report unreadable stretches in each ripped track and the densest burst of notes in each transcription; change nothing")
 	noWait := fl.Bool("no-wait", false, "do not wait while the piano plays before adding a piece")
 	force := fl.Bool("force", false, "add a transcription even with bursts of notes no pianist plays (damaged audio)")
+	gapCheck := fl.Bool("gaps", true, "set aside WAV files with stretches a CD drive could not read (exact digital silence or a stuck sound inside the music); "+
+		"-gaps=false for audio that may hold real digital silence, as a video of several pieces can")
 	fl.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: sepianod audio [-server URL] [-album NAME] [-performer NAME] [-composer NAME] [-collection NAME] [-transcribe-only] FOLDER|FILE ...")
 		fl.PrintDefaults()
@@ -193,7 +210,7 @@ func audioCmd(args []string) int {
 		// A rip with stretches the drive could not read (zeros where the
 		// music was) is set aside, not transcribed: a cleaned CD ripped
 		// again gives the whole track.
-		if _, err := os.Stat(mid); err != nil && strings.EqualFold(filepath.Ext(j.file), ".wav") {
+		if _, err := os.Stat(mid); err != nil && *gapCheck && strings.EqualFold(filepath.Ext(j.file), ".wav") {
 			if gaps, err := unreadableGaps(j.file); err == nil && len(gaps) > 0 {
 				var total float64
 				var where []string
@@ -268,6 +285,12 @@ func audioCmd(args []string) int {
 			// reissue of Gould's 1962–65 recordings, say), not when it was
 			// recorded: a note, not the recording date.
 			meta["notes"] = meta["notes"].(string) + " From the CD edition released in " + j.info.Year + "."
+		}
+		if s := j.info.sourceOf(j.track); s != "" {
+			meta["notes"] = meta["notes"].(string) + " Audio from " + s + "."
+		}
+		if j.info.Note != "" {
+			meta["notes"] = meta["notes"].(string) + " " + j.info.Note
 		}
 		id, dup, err := importNew(base, dsItem{label: j.file, files: []namedFile{{filepath.Base(mid), data}}, curve: "disklavier", meta: meta})
 		switch {

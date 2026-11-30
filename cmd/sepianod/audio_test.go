@@ -85,6 +85,18 @@ func TestUnreadableGaps(t *testing.T) {
 	}
 }
 
+func TestAlbumSources(t *testing.T) {
+	a := albumInfo{Source: "https://www.youtube.com/playlist?list=X", Sources: []string{"https://youtu.be/a", "", "https://youtu.be/c"}}
+	for n, want := range map[int]string{1: "https://youtu.be/a", 2: a.Source, 3: "https://youtu.be/c", 4: a.Source, 0: a.Source} {
+		if got := a.sourceOf(n); got != want {
+			t.Errorf("track %d: %q, want %q", n, got, want)
+		}
+	}
+	if got := (albumInfo{}).sourceOf(1); got != "" {
+		t.Errorf("no source: %q", got)
+	}
+}
+
 func TestAudioPerfKey(t *testing.T) {
 	bach := albumInfo{Album: "Bach: The Well-Tempered Clavier, Book I (Glenn Gould)", Performer: "Glenn Gould"}
 	ligeti := albumInfo{Album: "Ligeti: Musica ricercata (Pierre-Laurent Aimard)", Performer: "Pierre-Laurent Aimard"}

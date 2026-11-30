@@ -48,8 +48,9 @@ listening.
 | Transkun (transcription) | `%USERPROFILE%\sepiano\tools\wav2se\venv` (Python 3.12, PyTorch for the processor, Transkun 2.0.1 with its pretrained model) |
 | fre:ac (CD ripping) | WinGet, `enzo1982.freac` 1.1.7 |
 | FFmpeg | already installed (`Gyan.FFmpeg`) |
+| yt-dlp (audio from YouTube) | WinGet, `yt-dlp.yt-dlp` (2026.11.23 when installed) |
 | The audio and the MIDI files | `%USERPROFILE%\sepiano\audio\` (CDs, tests); never on the Pi |
-| Shortcuts | the Desktop: "Piano - convert a CD", "Piano - convert recordings" |
+| Shortcuts | the Desktop: "Piano - convert a CD", "Piano - convert recordings", "Piano - convert from YouTube" |
 
 `Install-AudioTools.ps1` installs all of it again on any Windows PC (it
 needs FFmpeg first). Transkun's PyPI package depends on `ncls`, which has
@@ -284,6 +285,25 @@ bought download of the album; or, as the owner offered, the missing half
 minute from another recording of the same concert, matched in level and
 time and joined at the edges.
 
+**Washed, and done** (the same evening): the owner washed the disc. A
+fre:ac rip of track 1 took 3 minutes. Its once-per-turn errors in the
+early minutes remain, but the old hole now holds the right sound. The
+referee was the official YouTube upload of the same recording ("October
+17, 1988 (Live)", 38:24, on the artist's channel): only 5:00–6:10 of it
+was taken. It is the same master as the CD (correlation 0.997, 7 ms apart,
+no speed difference), so wherever a rip correlates with it at 0.99 or more
+the rip holds the right sound (Opus coding keeps it from 1.0).
+- The washed rip matched it every second from 5:19 to 5:52, but for
+  50 ms at 5:33.05, where the third rip matched instead.
+- It also showed the first rip wrong from 5:49.4 to 5:52.5: misplaced
+  sound after the silence, which no check of the rips alone had caught.
+
+The track now on the piano is the first rip, with 5:18.70–5:52.60 from the
+washed rip (and that 50 ms from the third). No YouTube sound is in it. From
+5:15 to 5:56 every 50 ms correlates with YouTube at 0.98 or more, with no
+silence and nothing held. The splice scripts (`paris-fill.py`,
+`paris-best.py`, `paris-ytcheck.py`) are kept with the reads.
+
 **One row per track** (found the same day): the converter left a piece's
 performance to its file name, so the tracks of CDs that MusicBrainz could
 not name ("02 - Track 2" of the Ligeti CD and of the first Well-Tempered
@@ -299,6 +319,34 @@ transcription, made before the checks, was hidden on the Pi (nothing
 deleted); the silent stretch had simply given no notes. Beyond these
 checks, every piece that plays still goes through the strike limits and
 the pedal speed limits (docs/LIBRARIES.md).
+
+## From YouTube (2026-11-30)
+
+The owner asked to be able to take recordings from YouTube for the piano,
+to be used sparingly: YouTube's terms do not allow downloading.
+
+- **Piano - convert from YouTube** (Desktop; `Convert-YouTube.ps1`): paste
+  a link, either a video or a playlist for a whole album (a link already
+  copied is filled in). The details are read with yt-dlp (title, artist,
+  album; a playlist's videos as tracks) and shown in a box to check and
+  change, like the CD's. Each video's audio (the best YouTube offers,
+  usually Opus at about 140 kbit/s) goes as WAV to
+  `%USERPROFILE%\sepiano\audio\YouTube\<pianist> - <album>\`, then
+  `sepianod audio` transcribes and adds it in the collection **From YouTube
+  (transcribed)**. Each piece's notes carry its link (`album.json`'s
+  `source` and `sources`).
+- The CD drive's check for unreadable stretches is off for YouTube
+  (`sepianod audio -gaps=false`): a video of several pieces may hold real
+  digital silence between them. The check for bursts of notes, which
+  protects the piano's action, stays on.
+- **Recording it as it plays** (the owner's idea, so that it feels like
+  playing rather than downloading) was considered. It would take the same
+  audio as yt-dlp, so it stands no differently with YouTube's terms, and it
+  would be slower and lose quality through the PC's sound. So the audio is
+  taken directly.
+- yt-dlp is installed with WinGet (`yt-dlp.yt-dlp`, by
+  `Install-AudioTools.ps1`). YouTube changes often; when it stops working:
+  `winget upgrade yt-dlp.yt-dlp`.
 
 ## Later, if wanted
 

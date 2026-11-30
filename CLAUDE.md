@@ -1153,8 +1153,20 @@ they fetch a USB CD drive (docs/AUDIO.md; ROADMAP idea 5).
   late. Eight reads, a sector vote and cdparanoia-style stitching could
   not verify the half minute; the third rip is set aside. Reads and
   scripts: the album folder's `_reads of 4-50 to 6-15 (2026-11-30)`.
-  Waiting on the owner: wash the disc and rip again, a bought download,
-  or the half minute from another source.
+  The owner then washed the disc: the old hole read right. Checked
+  against the official YouTube upload of the same master (5:00–6:10 only;
+  correlation per 50 ms), the track is now the first rip with
+  5:18.70–5:52.60 from the washed rip (50 ms from the third); YouTube also
+  showed the first rip wrong at 5:49.4–5:52.5. No YouTube sound in it
+  (docs/AUDIO.md).
+- **From YouTube** (the owner's request, to be used sparingly; YouTube's
+  terms do not allow downloading): `deploy/windows/Convert-YouTube.ps1`,
+  Desktop "Piano - convert from YouTube": a link (video or playlist), the
+  details box, yt-dlp to WAV in `audio\YouTube\`, then `sepianod audio
+  -gaps=false` into "From YouTube (transcribed)", the link in each piece's
+  notes (`album.json` `source`/`sources`/`note`). yt-dlp installed with
+  WinGet. Recording in real time was considered and not done (same
+  standing with YouTube, worse sound).
 - **One row per converted track:** pieces took their performance key from
   the file name, so "02 - Track 2" of the Ligeti CD and of WTC disc 1 were
   one row (two renderings) in the Pieces list; albums were right.

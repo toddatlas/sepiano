@@ -2,8 +2,9 @@
 .SYNOPSIS
   Installs the CD and audio converter on this PC (docs/AUDIO.md):
   Python 3.12, Transkun (piano transcription) in its own folder, fre:ac (CD
-  ripping), and "Piano - convert a CD" / "Piano - convert recordings"
-  shortcuts on the Desktop. FFmpeg must be installed already
+  ripping), yt-dlp (audio from YouTube), and "Piano - convert a CD" /
+  "Piano - convert recordings" / "Piano - convert from YouTube" shortcuts
+  on the Desktop. FFmpeg must be installed already
   (winget install Gyan.FFmpeg). Run it again at any time: what is there is
   kept.
 
@@ -26,6 +27,11 @@ if (-not (Test-Path $py312)) {
 Step 'fre:ac (CD ripping)'
 if (-not (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter 'freaccmd.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1)) {
     winget install --id enzo1982.freac --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+}
+
+Step 'yt-dlp (audio from YouTube, for Convert-YouTube.ps1)'
+if (-not (Get-Command yt-dlp -ErrorAction SilentlyContinue) -and -not (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter 'yt-dlp.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1)) {
+    winget install --id yt-dlp.yt-dlp --exact --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
 }
 
 Step 'Transkun, in its own Python environment'
@@ -58,7 +64,8 @@ $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $shell = New-Object -ComObject WScript.Shell
 foreach ($s in @(
         @{ Name = 'Piano - convert a CD'; Script = 'Convert-CD.ps1' },
-        @{ Name = 'Piano - convert recordings'; Script = 'Convert-Audio.ps1' })) {
+        @{ Name = 'Piano - convert recordings'; Script = 'Convert-Audio.ps1' },
+        @{ Name = 'Piano - convert from YouTube'; Script = 'Convert-YouTube.ps1' })) {
     $lnk = $shell.CreateShortcut((Join-Path $desk ($s.Name + '.lnk')))
     $lnk.TargetPath = $ps
     $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Home2 $s.Script)`""
