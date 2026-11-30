@@ -1,0 +1,515 @@
+package main
+
+// sepianod compare: how close one album's performances are to another's,
+// track by track (docs/AUDIO.md, "Gould 1955: the converter against
+// Zenph"). Made to measure the audio converter against Zenph's
+// re-performance of the same recording: both are read from the piano
+// service (the editor's view of a piece: notes, damper, soft pedal),
+// lined up in time, and matched note by note.
+
+import (
+	"encoding/csv"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"math"
+	"net/http"
+	"net/url"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// perfDoc is GET /pieces/{id}/performance, the parts compared.
+type perfDoc struct {
+	TickHz       int         `json:"tick_hz"`
+	End          uint32      `json:"end"`
+	Notes        [][4]uint32 `json:"notes"` // key, on, off, velocity
+	Damper       []int       `json:"damper"`
+	DamperPeriod int         `json:"damper_period"`
+}
+
+type cmpNote struct {
+	key      int
+	on, off  float64 // seconds
+	vel      int     // SE velocity: smaller is louder
+	matched  int     // index of the matched note in the other list, or -1
+	duration float64
+}
+
+// cmpResult is one track's comparison.
+type cmpResult struct {
+	Track                 int
+	Title                 string
+	Ref, Test, Matched    int
+	Precision, Recall, F1 float64
+	OnsetMedMs, OnsetP90  float64
+	ReleaseMedMs          float64
+	VelCorr               float64 // correlation of log velocities, matched notes
+	VelRatio              float64 // median test/reference SE velocity (above 1: the test softer)
+	Octave                int     // extra notes an octave from a missed one, at its time
+	Shift                 float64 // seconds the test runs after the reference
+	Scale                 float64 // the test's time per reference second
+	PedalRef, PedalTest   float64 // share of the time the damper is down
+	PedalAgree            float64 // share of the time both agree, down or up
+	velPairs              [][2]int
+}
+
+func compareCmd(args []string) int {
+	fl := flag.NewFlagSet("sepianod compare", flag.ExitOnError)
+	server := fl.String("server", "http://raspberrypi.local", "the piano service")
+	tol := fl.Float64("tolerance", 0.05, "onset tolerance for a match, in seconds (50 ms is the usual measure)")
+	csvOut := fl.String("csv", "", "write each track's figures to this CSV file")
+	fl.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: sepianod compare [-server URL] [-tolerance S] [-csv FILE] \"REFERENCE ALBUM\" \"TEST ALBUM\"")
+		fl.PrintDefaults()
+	}
+	fl.Parse(args)
+	if fl.NArg() != 2 {
+		fl.Usage()
+		return 2
+	}
+	base := strings.TrimRight(*server, "/")
+	ref, err := albumTracks(base, fl.Arg(0))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	test, err := albumTracks(base, fl.Arg(1))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	var results []cmpResult
+	for _, n := range sortedKeys(ref) {
+		t, ok := test[n]
+		if !ok {
+			continue
+		}
+		a, err := fetchPerf(base, ref[n].id)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			continue
+		}
+		b, err := fetchPerf(base, t.id)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			continue
+		}
+		r := comparePerfs(a, b, *tol)
+		r.Track, r.Title = n, ref[n].title
+		results = append(results, r)
+	}
+	if len(results) == 0 {
+		fmt.Fprintln(os.Stderr, "no tracks in common (by track number)")
+		return 1
+	}
+	printComparison(results)
+	if *csvOut != "" {
+		if err := writeComparison(*csvOut, results); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+	}
+	return 0
+}
+
+type trackRef struct{ id, title string }
+
+func albumTracks(base, name string) (map[int]trackRef, error) {
+	var a struct {
+		Tracks []struct {
+			Track int `json:"track"`
+			Piece struct {
+				ID    string `json:"id"`
+				Title string `json:"title"`
+			} `json:"piece"`
+		} `json:"tracks"`
+	}
+	if err := getJSON(base+"/api/v1/albums/"+url.PathEscape(name), &a); err != nil {
+		return nil, fmt.Errorf("album %q: %w", name, err)
+	}
+	out := map[int]trackRef{}
+	for i, t := range a.Tracks {
+		n := t.Track
+		if n == 0 {
+			n = i + 1
+		}
+		out[n] = trackRef{t.Piece.ID, t.Piece.Title}
+	}
+	return out, nil
+}
+
+func fetchPerf(base, id string) (perfDoc, error) {
+	var p perfDoc
+	err := getJSON(base+"/api/v1/pieces/"+id+"/performance", &p)
+	return p, err
+}
+
+func getJSON(u string, v any) error {
+	c := http.Client{Timeout: 60 * time.Second}
+	resp, err := c.Get(u)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("%s: %s", u, resp.Status)
+	}
+	return json.NewDecoder(resp.Body).Decode(v)
+}
+
+func sortedKeys(m map[int]trackRef) []int {
+	var k []int
+	for n := range m {
+		k = append(k, n)
+	}
+	sort.Ints(k)
+	return k
+}
+
+func cmpNotesOf(p perfDoc) []cmpNote {
+	hz := float64(p.TickHz)
+	if hz == 0 {
+		hz = 800
+	}
+	out := make([]cmpNote, 0, len(p.Notes))
+	for _, n := range p.Notes {
+		v := int(n[3])
+		if v == 0 || v >= 640 { // silent presses
+			continue
+		}
+		on, off := float64(n[1])/hz, float64(n[2])/hz
+		out = append(out, cmpNote{key: int(n[0]), on: on, off: off, vel: v, matched: -1, duration: off - on})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].on < out[j].on })
+	return out
+}
+
+// comparePerfs lines b up with a (a shift, then a shift and a scale fitted
+// to the notes matched) and matches their notes.
+func comparePerfs(pa, pb perfDoc, tol float64) cmpResult {
+	a, b := cmpNotesOf(pa), cmpNotesOf(pb)
+	r := cmpResult{Ref: len(a), Test: len(b), Scale: 1}
+	if len(a) == 0 || len(b) == 0 {
+		return r
+	}
+	// The shift: the most common onset difference between notes of the
+	// same key, in 10 ms bins.
+	byKey := map[int][]float64{}
+	for _, n := range b {
+		byKey[n.key] = append(byKey[n.key], n.on)
+	}
+	hist := map[int]int{}
+	for _, n := range a {
+		for _, t := range byKey[n.key] {
+			if d := t - n.on; math.Abs(d) < 30 {
+				hist[int(math.Round(d*100))]++
+			}
+		}
+	}
+	// The strongest peaks (three neighbouring bins together, so a peak
+	// and not a lucky bin), at least 0.3 s apart; each is tried, and the
+	// one matching the most notes wins. Music that repeats itself gives
+	// several peaks; of two nearly as good, the smaller shift.
+	type peak struct {
+		k, n int
+	}
+	var peaks []peak
+	for k, c := range hist {
+		peaks = append(peaks, peak{k, c + hist[k-1] + hist[k+1]})
+	}
+	sort.Slice(peaks, func(i, j int) bool {
+		if peaks[i].n != peaks[j].n {
+			return peaks[i].n > peaks[j].n
+		}
+		return abs(peaks[i].k) < abs(peaks[j].k)
+	})
+	var tries []int
+	for _, p := range peaks {
+		far := true
+		for _, k := range tries {
+			if abs(p.k-k) < 30 {
+				far = false
+				break
+			}
+		}
+		if far {
+			tries = append(tries, p.k)
+		}
+		if len(tries) == 5 {
+			break
+		}
+	}
+	shift, scale := 0.0, 1.0
+	bestN := -1
+	for _, k := range tries {
+		s := float64(k) / 100
+		match(a, b, s, 1, 0.15)
+		n := 0
+		for _, x := range a {
+			if x.matched >= 0 {
+				n++
+			}
+		}
+		if n > bestN*102/100 || (n*102/100 >= bestN && math.Abs(s) < math.Abs(shift)) {
+			if n > bestN {
+				bestN = n
+			}
+			shift = s
+		}
+	}
+	// Match loosely, fit the line, then match at the tolerance.
+	for _, w := range []float64{0.15, 0.08, tol} {
+		match(a, b, shift, scale, w)
+		var xs, ys []float64
+		for _, n := range a {
+			if n.matched >= 0 {
+				xs = append(xs, n.on)
+				ys = append(ys, b[n.matched].on)
+			}
+		}
+		if len(xs) > 10 {
+			scale, shift = fitLine(xs, ys)
+		}
+	}
+	match(a, b, shift, scale, tol)
+	r.Shift, r.Scale = shift, scale
+
+	var onsetErr, relErr []float64
+	var la, lb []float64
+	var ratios []float64
+	for _, n := range a {
+		if n.matched < 0 {
+			continue
+		}
+		m := b[n.matched]
+		r.Matched++
+		onsetErr = append(onsetErr, 1000*math.Abs(m.on-(n.on*scale+shift)))
+		relErr = append(relErr, 1000*math.Abs(m.off-(n.off*scale+shift)))
+		la = append(la, math.Log(float64(n.vel)))
+		lb = append(lb, math.Log(float64(m.vel)))
+		ratios = append(ratios, float64(m.vel)/float64(n.vel))
+		r.velPairs = append(r.velPairs, [2]int{n.vel, m.vel})
+	}
+	if r.Matched > 0 {
+		r.Precision = float64(r.Matched) / float64(len(b))
+		r.Recall = float64(r.Matched) / float64(len(a))
+		r.F1 = 2 * r.Precision * r.Recall / (r.Precision + r.Recall)
+		r.OnsetMedMs, r.OnsetP90 = quantile(onsetErr, 0.5), quantile(onsetErr, 0.9)
+		r.ReleaseMedMs = quantile(relErr, 0.5)
+		r.VelCorr = correlation(la, lb)
+		r.VelRatio = quantile(ratios, 0.5)
+	}
+	// Octave slips: an extra note 12 keys from a missed one, at its time.
+	for _, m := range b {
+		if m.matched >= 0 {
+			continue
+		}
+		for _, n := range a {
+			if n.matched < 0 && (n.key == m.key+12 || n.key == m.key-12) && math.Abs(m.on-(n.on*scale+shift)) <= tol {
+				r.Octave++
+				break
+			}
+		}
+	}
+	r.PedalRef, r.PedalTest, r.PedalAgree = pedalAgreement(pa, pb, shift, scale)
+	return r
+}
+
+// match pairs each reference note with the nearest unmatched test note of
+// the same key within w seconds of where the line puts it.
+func match(a, b []cmpNote, shift, scale, w float64) {
+	for i := range a {
+		a[i].matched = -1
+	}
+	for i := range b {
+		b[i].matched = -1
+	}
+	byKey := map[int][]int{}
+	for i, n := range b {
+		byKey[n.key] = append(byKey[n.key], i)
+	}
+	// The closest pairs first, so a near note is not taken by a far one.
+	type cand struct {
+		i, j int
+		d    float64
+	}
+	var cs []cand
+	for i, n := range a {
+		want := n.on*scale + shift
+		for _, j := range byKey[n.key] {
+			if d := math.Abs(b[j].on - want); d <= w {
+				cs = append(cs, cand{i, j, d})
+			}
+		}
+	}
+	sort.Slice(cs, func(x, y int) bool { return cs[x].d < cs[y].d })
+	for _, c := range cs {
+		if a[c.i].matched < 0 && b[c.j].matched < 0 {
+			a[c.i].matched, b[c.j].matched = c.j, c.i
+		}
+	}
+}
+
+func fitLine(xs, ys []float64) (slope, intercept float64) {
+	var mx, my float64
+	for i := range xs {
+		mx += xs[i]
+		my += ys[i]
+	}
+	mx /= float64(len(xs))
+	my /= float64(len(ys))
+	var sxy, sxx float64
+	for i := range xs {
+		sxy += (xs[i] - mx) * (ys[i] - my)
+		sxx += (xs[i] - mx) * (xs[i] - mx)
+	}
+	if sxx == 0 {
+		return 1, my - mx
+	}
+	slope = sxy / sxx
+	return slope, my - slope*mx
+}
+
+func quantile(v []float64, q float64) float64 {
+	if len(v) == 0 {
+		return 0
+	}
+	c := append([]float64(nil), v...)
+	sort.Float64s(c)
+	return c[min(len(c)-1, int(q*float64(len(c))))]
+}
+
+func correlation(a, b []float64) float64 {
+	n := float64(len(a))
+	if n < 3 {
+		return 0
+	}
+	var ma, mb float64
+	for i := range a {
+		ma += a[i]
+		mb += b[i]
+	}
+	ma /= n
+	mb /= n
+	var sab, saa, sbb float64
+	for i := range a {
+		sab += (a[i] - ma) * (b[i] - mb)
+		saa += (a[i] - ma) * (a[i] - ma)
+		sbb += (b[i] - mb) * (b[i] - mb)
+	}
+	if saa == 0 || sbb == 0 {
+		return 0
+	}
+	return sab / math.Sqrt(saa*sbb)
+}
+
+// pedalAgreement compares the dampers over the reference's span, every
+// 10 ms: down is past the light rest (96 or more of 255).
+func pedalAgreement(pa, pb perfDoc, shift, scale float64) (refDown, testDown, agree float64) {
+	at := func(p perfDoc, t float64) bool {
+		per := float64(p.DamperPeriod)
+		if per == 0 {
+			per = 8
+		}
+		hz := float64(p.TickHz)
+		if hz == 0 {
+			hz = 800
+		}
+		i := int(t * hz / per)
+		return i >= 0 && i < len(p.Damper) && p.Damper[i] >= 96
+	}
+	notes := cmpNotesOf(pa)
+	if len(notes) == 0 {
+		return
+	}
+	start, end := notes[0].on, notes[len(notes)-1].off
+	var n, ra, tb, ag float64
+	for t := start; t <= end; t += 0.01 {
+		x, y := at(pa, t), at(pb, t*scale+shift)
+		n++
+		if x {
+			ra++
+		}
+		if y {
+			tb++
+		}
+		if x == y {
+			ag++
+		}
+	}
+	if n == 0 {
+		return
+	}
+	return ra / n, tb / n, ag / n
+}
+
+func printComparison(rs []cmpResult) {
+	fmt.Println("track  ref notes  test notes  found  invented  F1    onset ms (median, 90%)  release ms  loudness r  test/ref  octave slips  pedal down ref/test  agree  shift s  title")
+	var tot cmpResult
+	var on, rel, corr []float64
+	for _, r := range rs {
+		fmt.Printf("%5d  %9d  %10d  %4.0f%%  %7.0f%%  %.2f  %9.0f %9.0f  %10.0f  %10.2f  %8.2f  %12d  %8.0f%% /%4.0f%%  %4.0f%%  %7.2f  %s\n",
+			r.Track, r.Ref, r.Test, 100*r.Recall, 100*(1-r.Precision), r.F1, r.OnsetMedMs, r.OnsetP90, r.ReleaseMedMs,
+			r.VelCorr, r.VelRatio, r.Octave, 100*r.PedalRef, 100*r.PedalTest, 100*r.PedalAgree, r.Shift, r.Title)
+		tot.Ref += r.Ref
+		tot.Test += r.Test
+		tot.Matched += r.Matched
+		tot.Octave += r.Octave
+		on = append(on, r.OnsetMedMs)
+		rel = append(rel, r.ReleaseMedMs)
+		corr = append(corr, r.VelCorr)
+		tot.velPairs = append(tot.velPairs, r.velPairs...)
+	}
+	p := float64(tot.Matched) / float64(tot.Test)
+	rc := float64(tot.Matched) / float64(tot.Ref)
+	fmt.Printf("\nAll %d tracks: %d reference notes, %d in the test; %.1f%% found, %.1f%% of the test's notes invented, F1 %.3f; octave slips %d.\n",
+		len(rs), tot.Ref, tot.Test, 100*rc, 100*(1-p), 2*p*rc/(p+rc), tot.Octave)
+	fmt.Printf("Median per track: onset error %.0f ms, release error %.0f ms, loudness correlation %.2f.\n",
+		quantile(on, 0.5), quantile(rel, 0.5), quantile(corr, 0.5))
+	// The loudness of matched notes, the test's against the reference's, by
+	// the reference's percentiles: what a curve from the one to the other
+	// would be.
+	if len(tot.velPairs) > 20 {
+		sort.Slice(tot.velPairs, func(i, j int) bool { return tot.velPairs[i][0] < tot.velPairs[j][0] })
+		var refV, testV []float64
+		for _, vp := range tot.velPairs {
+			refV = append(refV, float64(vp[0]))
+			testV = append(testV, float64(vp[1]))
+		}
+		fmt.Println("Loudness (SE velocity, smaller is louder), matched notes:")
+		fmt.Println("  percentile   reference   test")
+		for _, q := range []float64{0.01, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99} {
+			fmt.Printf("  %9.0f%%  %10.0f  %5.0f\n", 100*q, quantile(refV, q), quantile(testV, q))
+		}
+	}
+}
+
+func writeComparison(file string, rs []cmpResult) error {
+	f, err := os.Create(file)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	w := csv.NewWriter(f)
+	defer w.Flush()
+	w.Write([]string{"track", "title", "ref_notes", "test_notes", "matched", "precision", "recall", "f1", "onset_med_ms", "onset_p90_ms",
+		"release_med_ms", "velocity_corr", "velocity_ratio", "octave_slips", "pedal_ref", "pedal_test", "pedal_agree", "shift_s", "scale"})
+	f3 := func(x float64) string { return strconv.FormatFloat(x, 'f', 3, 64) }
+	for _, r := range rs {
+		w.Write([]string{strconv.Itoa(r.Track), r.Title, strconv.Itoa(r.Ref), strconv.Itoa(r.Test), strconv.Itoa(r.Matched),
+			f3(r.Precision), f3(r.Recall), f3(r.F1), f3(r.OnsetMedMs), f3(r.OnsetP90), f3(r.ReleaseMedMs), f3(r.VelCorr), f3(r.VelRatio),
+			strconv.Itoa(r.Octave), f3(r.PedalRef), f3(r.PedalTest), f3(r.PedalAgree), f3(r.Shift), strconv.FormatFloat(r.Scale, 'f', 5, 64)})
+	}
+	return nil
+}
+
+func abs(x int) int {
+	if x < 0 {
+		return -x
+	}
+	return x
+}
