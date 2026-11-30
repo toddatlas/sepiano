@@ -93,7 +93,7 @@ func audioCmd(args []string) int {
 				return 1
 			}
 			for _, e := range ents {
-				if !e.IsDir() && audioExts[strings.ToLower(filepath.Ext(e.Name()))] {
+				if !e.IsDir() && audioExts[strings.ToLower(filepath.Ext(e.Name()))] && !strings.HasSuffix(strings.ToLower(e.Name()), ".unreadable.wav") { // set aside: not a recording to convert
 					files = append(files, filepath.Join(a, e.Name()))
 				}
 			}
