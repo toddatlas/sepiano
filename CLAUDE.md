@@ -1109,5 +1109,37 @@ they fetch a USB CD drive (docs/AUDIO.md; ROADMAP idea 5).
 - **Heard at the piano** (Variation 30, both albums): "impressive … very
   usable and very useful"; more dynamic and a little erratic, the pedal
   not a problem; no change wanted (docs/AUDIO.md).
-- **Not yet known:** which of fre:ac and FFmpeg read the CD (fre:ac's
-  options, then FFmpeg's reader).
+- fre:ac reads the CDs (`-cd N -t …` works with the owner's Dell drive;
+  its WAV files hold only `fmt` and `data`, FFmpeg's a `LIST` too).
+
+## Status (2026-11-29, night: sets of CDs, names checked before ripping)
+
+- **Sets of several CDs** become one album: the disc in the drive is found
+  among MusicBrainz's discs by its track lengths, and its tracks carry on
+  the set's numbering. Gould's Well-Tempered Clavier Book I (two discs) is
+  on the Pi as one album; the library has no polished version of that
+  recording to compare with (docs/AUDIO.md).
+- **A box to check the details before ripping** (`Confirm-Details`): album,
+  pianist, composer and titles, all changeable, with **Find** (a
+  MusicBrainz search by name for a release holding a run of tracks with
+  these lengths). Composer and pianist split from "composer; pianist"
+  credits with the library's own composers. Scripts stay plain ASCII
+  (Windows PowerShell 5.1 reads them in the old code page).
+- Converted so far: Goldberg (1955), WTC Book I, Ligeti's Musica
+  ricercata (Aimard), Jarrett's Köln and Paris concerts.
+
+## Status (2026-11-30: a damaged CD; checks before the piano plays a rip)
+
+- The Paris Concert's track 1 came out silent from 5:19 to 5:49: sectors
+  the drive could not read, zero-filled by the ripper (exact zeros ending
+  on sector boundaries, then a stuck value). FFmpeg's cdparanoia "full"
+  could not get past 5:18 either. Tracks 2 and 3 are clean.
+- **`sepianod audio` now checks** (docs/AUDIO.md, "A damaged CD"): a ripped
+  track with a second or more of exact zeros inside the music, or a sound
+  stuck 20 ms or more, is set aside (`.unreadable.wav`) and not
+  transcribed; a transcription with more than 30 notes starting within
+  0.1 s (`noteBurst`; the owner's CDs peak at 11) is not added unless
+  `-force`; `-check` reviews without changing anything. Convert-CD rips
+  only the missing tracks, so a set-aside track alone is read again.
+- The first Paris track 1 piece (`ynvmkh7c`) is hidden on the Pi; its
+  files are kept as `… .unreadable.wav` and `… .with-gap.mid`.

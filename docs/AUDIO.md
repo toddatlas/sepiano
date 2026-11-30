@@ -200,6 +200,52 @@ the same audio.
   read as UTF-8. The scripts stay plain ASCII: Windows PowerShell 5.1
   reads a script without a byte-order mark in the old Windows code page.
 
+## A damaged CD, and the checks before the piano plays a rip (2026-11-30)
+
+The owner's rip of Keith Jarrett's *Paris Concert* was silent in track 1
+("October 17, 1988") from 5:21 to 5:50.
+
+- **What the rip holds there:** three stretches of exact digital zero,
+  5:19.4–5:29.0, 5:29.0–5:31.1 and 5:31.2–5:49.4 (29.9 s). Each ends on a
+  CD sector boundary (a sector is 1/75 s) and is followed by the same
+  sample value held for a moment. That is the mark of sectors the drive
+  could not read, which the ripper filled with zeros. It is not the
+  recording: a live recording's quietest moments still hold the hall's
+  noise, never exact zeros in the middle of the music. Tracks 2 and 3 are
+  clean. A CD is read from the centre outwards, so the damage (or dirt)
+  is about a sixth of the way out from the centre.
+- **Read again** with FFmpeg's strictest error correction (cdparanoia,
+  "full"): it read the first 5:18 and then stayed at the damaged place
+  for six minutes without getting further. The drive cannot read it as
+  the disc is.
+
+**The checks** (`sepianod audio`, `cmd/sepianod/audio.go`), so a damaged rip
+never becomes a piece:
+
+1. **Before transcribing** a ripped WAV (`unreadableGaps`): exact-zero
+   stretches of a second or more once the music has begun, and the same
+   sound held unchanged for 20 ms or more (a stuck read). A track with
+   either is renamed `… .unreadable.wav`, not transcribed, and the window
+   says where and to clean the CD and convert it again. "Piano - convert
+   a CD" then rips only the tracks that are missing (fre:ac's `-t`), so
+   the set-aside track alone is read again.
+2. **Before adding** a transcription to the piano (`noteBurst`): the most
+   notes that start within a tenth of a second. Damaged audio (clicks,
+   bursts of noise) can transcribe as a storm of notes no pianist plays,
+   which would hammer the action. More than 30 and the piece is not added
+   (`-force` adds it anyway). On the owner's CDs the densest real moment
+   is 11.
+3. **`sepianod audio -check FOLDER …`** reviews ripped tracks and their
+   transcriptions and changes nothing: "audio clean" or where it could not
+   be read, and the densest burst of notes.
+
+Run over every CD converted so far (Goldberg, both Well-Tempered Clavier
+discs, Ligeti, Köln, Paris): only the Paris track 1 is flagged. Its first
+transcription, made before the checks, was hidden on the Pi (nothing
+deleted); the silent stretch had simply given no notes. Beyond these
+checks, every piece that plays still goes through the strike limits and
+the pedal speed limits (docs/LIBRARIES.md).
+
 ## Later, if wanted
 
 - Upload audio in the app, transcribed by the PC (the PC would need to

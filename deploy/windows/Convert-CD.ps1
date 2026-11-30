@@ -366,13 +366,21 @@ function Track-Name([int]$n) {
 
 # --- 3. Rip ------------------------------------------------------------------
 
-# This disc's tracks already there (another disc of the set may share the folder).
-$missing = 0
-for ($n = 1; $n -le $tracks.Count; $n++) { if (-not (Test-Path (Join-Path $dir (Track-Name $n)))) { $missing++ } }
-if ($tracks.Count -gt 0 -and $missing -eq 0) {
+# This disc's tracks already there (another disc of the set may share the
+# folder). A track the drive could not read whole was set aside by
+# sepianod audio (".unreadable.wav"), so it counts as missing and only it is
+# ripped again.
+$missing = @()
+for ($n = 1; $n -le $tracks.Count; $n++) { if (-not (Test-Path (Join-Path $dir (Track-Name $n)))) { $missing += $n } }
+if ($tracks.Count -gt 0 -and $missing.Count -eq 0) {
     Say 'The tracks are already ripped.'
 } else {
     $ripped = $false
+    $which = 'all'
+    if ($tracks.Count -gt 0 -and $missing.Count -lt $tracks.Count) {
+        $which = $missing -join ','
+        Say "Ripping again only what is missing: track(s) $which"
+    }
     # fre:ac reads the CD with error checking. Its command-line options for CDs
     # appear only with a drive connected; this tries its usual ones.
     $freac = Find-Freac
@@ -380,9 +388,12 @@ if ($tracks.Count -gt 0 -and $missing -eq 0) {
         $tmp = Join-Path $dir '_freac'
         New-Item -ItemType Directory -Force $tmp | Out-Null
         Say 'Ripping with fre:ac ...'
-        & $freac -cd $driveIndex -t all -e sndfile-wave -d $tmp -p '<track>' 2>&1 | ForEach-Object { Write-Host "  $_" }
+        & $freac -cd $driveIndex -t $which -e sndfile-wave -d $tmp -p '<track>' 2>&1 | ForEach-Object { Write-Host "  $_" }
         $wavs = @(Get-ChildItem $tmp -Filter '*.wav' -Recurse -ErrorAction SilentlyContinue | Sort-Object Name)
-        if ($wavs.Count -gt 0 -and ($tracks.Count -eq 0 -or $wavs.Count -eq $tracks.Count)) {
+        if ($which -ne 'all' -and $wavs.Count -eq $missing.Count) {
+            for ($k = 0; $k -lt $wavs.Count; $k++) { Move-Item -Force $wavs[$k].FullName (Join-Path $dir (Track-Name $missing[$k])) }
+            $ripped = $true
+        } elseif ($which -eq 'all' -and $wavs.Count -gt 0 -and ($tracks.Count -eq 0 -or $wavs.Count -eq $tracks.Count)) {
             $n = 0
             foreach ($w in $wavs) { $n++; Move-Item -Force $w.FullName (Join-Path $dir (Track-Name $n)) }
             $ripped = $true
