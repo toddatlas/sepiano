@@ -54,6 +54,48 @@ function Find-Freac {
     return $null
 }
 
+# Fold "Frédéric" to "frederic", for comparing names.
+function Fold-Name([string]$s) {
+    $d = $s.Normalize([Text.NormalizationForm]::FormD)
+    $b = New-Object Text.StringBuilder
+    foreach ($ch in $d.ToCharArray()) {
+        if ([Globalization.CharUnicodeInfo]::GetUnicodeCategory($ch) -ne [Globalization.UnicodeCategory]::NonSpacingMark) { [void]$b.Append($ch) }
+    }
+    return $b.ToString().ToLowerInvariant().Trim()
+}
+
+# Split-Credits tells the composer from the performers among a CD's
+# credited names: a well-known composer; else, with two names or more, the
+# first whose surname the library knows as a composer (Horowitz and
+# Rubinstein are there too, so one name alone is a performer unless it is
+# a well-known composer).
+$FamousComposers = @('Albeniz', 'Bach', 'Bartok', 'Beethoven', 'Brahms', 'Busoni', 'Chopin', 'Clementi', 'Couperin', 'Czerny', 'Debussy',
+    'Dvorak', 'Faure', 'Field', 'Franck', 'Gershwin', 'Godowsky', 'Granados', 'Grieg', 'Handel', 'Haydn', 'Janacek', 'Joplin', 'Liszt',
+    'Mendelssohn', 'Messiaen', 'Mozart', 'Mussorgsky', 'Prokofiev', 'Rachmaninoff', 'Rachmaninov', 'Rameau', 'Ravel', 'Saint-Saens',
+    'Satie', 'Scarlatti', 'Schoenberg', 'Schubert', 'Schumann', 'Scriabin', 'Shostakovich', 'Tchaikovsky', 'Telemann', 'Vivaldi')
+$script:LibraryComposers = $null
+function Split-Credits([string[]]$names) {
+    if ($null -eq $script:LibraryComposers) {
+        $script:LibraryComposers = @{}
+        try {
+            $v = Invoke-RestMethod -TimeoutSec 20 "$Server/api/v1/library/values?field=composer" -ErrorAction Stop
+            foreach ($c in @(if ($v.values) { $v.values } else { $v })) { $script:LibraryComposers[(Fold-Name $c)] = $c }
+        } catch { }
+    }
+    $famous = @{}; foreach ($c in $FamousComposers) { $famous[(Fold-Name $c)] = $c }
+    $surname = { param($n) (Fold-Name (($n -split '\s+') | Select-Object -Last 1)) }
+    $pick = -1
+    for ($i = 0; $i -lt $names.Count; $i++) { if ($famous.ContainsKey((& $surname $names[$i]))) { $pick = $i; break } }
+    if ($pick -lt 0 -and $names.Count -ge 2) {
+        for ($i = 0; $i -lt $names.Count; $i++) { if ($script:LibraryComposers.ContainsKey((& $surname $names[$i]))) { $pick = $i; break } }
+    }
+    if ($pick -lt 0) { return @{ Composer = ''; Performer = ($names -join ' & ') } }
+    $key = & $surname $names[$pick]
+    $composer = if ($script:LibraryComposers.ContainsKey($key)) { $script:LibraryComposers[$key] } elseif ($famous.ContainsKey($key)) { $famous[$key] } else { ($names[$pick] -split '\s+')[-1] }
+    $others = @(for ($i = 0; $i -lt $names.Count; $i++) { if ($i -ne $pick) { $names[$i] } })
+    return @{ Composer = $composer; Performer = ($others -join ' & ') }
+}
+
 function Safe-Name([string]$s) {
     $bad = [IO.Path]::GetInvalidFileNameChars() -join ''
     $clean = ($s -replace "[$([regex]::Escape($bad))]", '_').Trim().TrimEnd('.')
@@ -109,7 +151,10 @@ if ($tracks.Count -gt 0) {
             try { $mb = Invoke-RestMethod -Uri $url -UserAgent 'sepiano-cd/1.0' -TimeoutSec 30 -ErrorAction Stop; break }
             catch { if ($wait -eq 20) { throw } }
         }
-        $rel = $mb.releases | Where-Object { $_.media | Where-Object { $_.'track-count' -eq $tracks.Count } } | Select-Object -First 1
+        # Of the editions holding this disc, the smallest set (a two-CD Book I
+        # rather than a four-CD box of Books I and II), then the earliest.
+        $rel = $mb.releases | Where-Object { $_.media | Where-Object { $_.'track-count' -eq $tracks.Count } } |
+            Sort-Object @{ e = { @($_.media).Count } }, @{ e = { if ($_.date) { $_.date } else { '9999' } } } | Select-Object -First 1
         if ($rel) {
             # A set of several CDs: which one is in the drive? The disc of the
             # right track count whose track lengths are closest to this one's.
@@ -136,7 +181,15 @@ if ($tracks.Count -gt 0) {
             $info.disc = [int]$medium.position
             $info.discs = $media.Count
             if (-not $info.album) { $info.album = $rel.title }
-            if (-not $info.performer) { $info.performer = (($rel.'artist-credit' | ForEach-Object { $_.name + $_.joinphrase }) -join '').Trim() }
+            # A classical CD is often credited "composer; pianist"
+            # ("Johann Sebastian Bach; Glenn Gould"): the composer goes in its
+            # own field, written as the library writes it ("Bach").
+            $credits = @($rel.'artist-credit' | ForEach-Object { $_.name })
+            $split = Split-Credits $credits
+            if (-not $info.composer -and $split.Composer) { $info.composer = $split.Composer }
+            if (-not $info.performer) {
+                $info.performer = if ($split.Composer) { $split.Performer } else { (($rel.'artist-credit' | ForEach-Object { $_.name + $_.joinphrase }) -join '').Trim() }
+            }
             if ($rel.date) { $info.year = ($rel.date -split '-')[0] }
             $discText = if ($info.discs -gt 1) { " - CD $($info.disc) of $($info.discs), tracks $($info.offset + 1) to $($info.offset + $tracks.Count)" } else { '' }
             Say "MusicBrainz: $($info.performer) - $($info.album) ($($info.year))$discText"
