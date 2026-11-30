@@ -1106,5 +1106,8 @@ they fetch a USB CD drive (docs/AUDIO.md; ROADMAP idea 5).
   recording with the new `sepianod compare`: 99.7% of the notes found,
   0.6% invented, onsets within 4 ms (median), loudness correlation 0.67,
   more pedal than Gould used in some variations (docs/AUDIO.md).
+- **Heard at the piano** (Variation 30, both albums): "impressive … very
+  usable and very useful"; more dynamic and a little erratic, the pedal
+  not a problem; no change wanted (docs/AUDIO.md).
 - **Not yet known:** which of fre:ac and FFmpeg read the CD (fre:ac's
-  options, then FFmpeg's reader); hearing a transcription at the piano.
+  options, then FFmpeg's reader).

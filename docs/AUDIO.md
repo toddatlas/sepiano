@@ -147,6 +147,21 @@ Goldberg Variations (Glenn Gould, 1955)" (Zenph) and "Johann Sebastian
 Bach: Goldberg Variationen" (the CD, transcribed): the Aria, Variation 25
 (slow, sustained) and Variation 30 (where the pedal differs most).
 
+**The owner's verdict at the piano** (Variation 30 from both albums,
+2026-11-29): the converter's pedal is not a real problem. Its loudness is
+more dynamic, a little more volatile or erratic, but with an excitement
+that may be truer to the recording than Zenph's polished, expert-cleaned
+version; overall "impressive … very usable and very useful", better than
+expected, though not as clean, polished and musical as the recording or
+Zenph's files. Two things make it more dynamic: the converter estimates
+each note's loudness from the sound alone (correlation 0.67 with Zenph's,
+note by note), and the loudness map brings a collection to the range of
+the owner's 305 Zenph files, wider than this gentle Goldberg (the
+converter's softest 1%, 232, maps to 288; Zenph's Gould has 220). No
+change for now: a pedal calibration from one recording would not carry
+over to others (the owner), and Zenph's pedal was itself inferred from
+the same audio.
+
 ## Later, if wanted
 
 - Upload audio in the app, transcribed by the PC (the PC would need to
