@@ -50,6 +50,13 @@ if ($Album) { $a += @('-album', $Album) }
 if ($Performer) { $a += @('-performer', $Performer) }
 if ($Composer) { $a += @('-composer', $Composer) }
 $a += $Path
+# Another window may still be transcribing: wait for it, so the two never
+# work on the same recordings.
+$waited = $false
+while (@(Get-CimInstance Win32_Process -Filter "Name = 'sepianod.exe'" | Where-Object { $_.CommandLine -match '\saudio\s' }).Count -gt 0) {
+    if (-not $waited) { Write-Host 'Another window is still transcribing. This one waits for it to finish, then carries on (leave both open).'; $waited = $true }
+    Start-Sleep -Seconds 15
+}
 Write-Host 'Transcribing for the piano: about a quarter as long as the music (a 70-minute CD in some 20 minutes). You can leave this window open and do other things.'
 & $Sepianod @a 2>&1 | ForEach-Object { Write-Host "$_" }
 if ($LASTEXITCODE -ne 0) {

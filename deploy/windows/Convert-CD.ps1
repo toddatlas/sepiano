@@ -101,7 +101,14 @@ if ($tracks.Count -gt 0) {
         $leadout = [int][math]::Round($tracks[-1].End * 75) + 150
         $tocText = (@(1, $tracks.Count, $leadout) + $offs) -join '+'
         $url = "https://musicbrainz.org/ws/2/discid/-?toc=$tocText&inc=artist-credits+recordings&fmt=json"
-        $mb = Invoke-RestMethod -Uri $url -UserAgent 'sepiano-cd/1.0' -TimeoutSec 30 -ErrorAction Stop
+        # MusicBrainz turns busy callers away for a moment ("unavailable"):
+        # ask again, a little later each time.
+        $mb = $null
+        foreach ($wait in 0, 3, 8, 20) {
+            Start-Sleep -Seconds $wait
+            try { $mb = Invoke-RestMethod -Uri $url -UserAgent 'sepiano-cd/1.0' -TimeoutSec 30 -ErrorAction Stop; break }
+            catch { if ($wait -eq 20) { throw } }
+        }
         $rel = $mb.releases | Where-Object { $_.media | Where-Object { $_.'track-count' -eq $tracks.Count } } | Select-Object -First 1
         if ($rel) {
             # A set of several CDs: which one is in the drive? The disc of the
@@ -206,6 +213,15 @@ Say "This CD's $($tracks.Count) tracks are ripped ($(@(Get-ChildItem $dir -Filte
 if ($RipOnly) { Done 0 }
 
 # --- 4. Transcribe and add to the piano --------------------------------------
+
+# Another window may still be transcribing (the previous CD of a set, say):
+# wait for it, so the two never work on the same tracks. The next CD can be
+# ripped meanwhile.
+$waited = $false
+while (@(Get-CimInstance Win32_Process -Filter "Name = 'sepianod.exe'" | Where-Object { $_.CommandLine -match '\saudio\s' }).Count -gt 0) {
+    if (-not $waited) { Say 'Another window is still transcribing. This one waits for it to finish, then carries on (leave both open).'; $waited = $true }
+    Start-Sleep -Seconds 15
+}
 
 Say 'Transcribing for the piano: about a quarter as long as the music (a 70-minute CD in some 20 minutes). You can leave this window open and do other things.'
 $args2 = @('audio', '-server', $Server)
