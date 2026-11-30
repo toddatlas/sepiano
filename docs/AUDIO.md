@@ -257,6 +257,33 @@ CD drive; or use the album from another source (a download, through
 hole, is hidden on the Pi and can be shown again meanwhile: the hole plays
 as silence, nothing worse.
 
+**After the owner cleaned the disc** (the same afternoon): a fre:ac rip of
+track 1 took 3.5 minutes and had sound in the old hole, ending exactly into
+track 2. But it was not right:
+- every read since the cleaning has a new error once per turn of the disc
+  (every 0.133 s at 5 minutes), from the start out to about minute 16,
+  which the two rips before the cleaning did not have: most likely a
+  streak or fine line from the cleaning, running out from the centre.
+  Each read gets 15–25% of the sectors near 5:00 wrong, and slowing the
+  drive (`-speed 1`, `-speed 4`) did not help;
+- in the old hole the drive loses its place: reads land one turn of the
+  disc (133 ms) or several turns (up to about 4 s) early or late, and some
+  stay a turn off to the end of the read.
+
+Tried on eight reads of 4:50–6:15 (kept beside the album in `_reads of
+4-50 to 6-15 (2026-11-30)` with the analysis scripts): a sector-by-sector
+vote (where 4 of 6 reads agreed they were right in all 599 known sectors,
+but only 17% of the hole's sectors reach that) and following the music
+from read to read as cdparanoia does (it stalled at 5:18.4: past there the
+reads hold no common continuation). So the hole cannot be verified from
+the disc as it is. The new rip is set aside too (`… .read3.unreadable.wav`).
+Next: wash the disc (lukewarm water and a drop of washing-up liquid,
+rubbed gently with fingertips from the centre outwards, rinsed, blotted
+dry with a lint-free cloth, never wiped in circles) and rip again; or a
+bought download of the album; or, as the owner offered, the missing half
+minute from another recording of the same concert, matched in level and
+time and joined at the edges.
+
 **One row per track** (found the same day): the converter left a piece's
 performance to its file name, so the tracks of CDs that MusicBrainz could
 not name ("02 - Track 2" of the Ligeti CD and of the first Well-Tempered

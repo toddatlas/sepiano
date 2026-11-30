@@ -1147,6 +1147,14 @@ they fetch a USB CD drive (docs/AUDIO.md; ROADMAP idea 5).
   past the damage; kept as `… .read2.unreadable.wav` (`setAside` never
   overwrites an earlier read). The drive cannot read 5:05–5:50 of the
   disc; the owner's options are in docs/AUDIO.md.
+- After the owner cleaned it (afternoon): the hole gave sound, but every
+  read since has a new once-per-turn error out to minute 16 (likely a
+  cleaning streak), and in the hole the drive lands whole turns early or
+  late. Eight reads, a sector vote and cdparanoia-style stitching could
+  not verify the half minute; the third rip is set aside. Reads and
+  scripts: the album folder's `_reads of 4-50 to 6-15 (2026-11-30)`.
+  Waiting on the owner: wash the disc and rip again, a bought download,
+  or the half minute from another source.
 - **One row per converted track:** pieces took their performance key from
   the file name, so "02 - Track 2" of the Ligeti CD and of WTC disc 1 were
   one row (two renderings) in the Pieces list; albums were right.
