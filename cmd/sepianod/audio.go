@@ -10,11 +10,14 @@ package main
 // map and the speed limits like the other transcriptions.
 
 import (
+	"bufio"
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,6 +28,7 @@ import (
 	"time"
 
 	"sepiano/library"
+	"sepiano/se"
 )
 
 // audioExts are the recordings sepianod audio takes.
@@ -53,7 +57,9 @@ func audioCmd(args []string) int {
 	again := fl.Bool("again", false, "transcribe again even where a MIDI file exists")
 	only := fl.Bool("transcribe-only", false, "transcribe, but add nothing to the piano")
 	dry := fl.Bool("n", false, "list what would be done, and do nothing")
+	check := fl.Bool("check", false, "review only: report unreadable stretches in each ripped track and the densest burst of notes in each transcription; change nothing")
 	noWait := fl.Bool("no-wait", false, "do not wait while the piano plays before adding a piece")
+	force := fl.Bool("force", false, "add a transcription even with bursts of notes no pianist plays (damaged audio)")
 	fl.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: sepianod audio [-server URL] [-album NAME] [-performer NAME] [-composer NAME] [-collection NAME] [-transcribe-only] FOLDER|FILE ...")
 		fl.PrintDefaults()
@@ -135,6 +141,45 @@ func audioCmd(args []string) int {
 		}
 		return 0
 	}
+	if *check {
+		// Review only: what the checks before transcribing and before
+		// adding would find, for every recording; nothing is changed.
+		bad := 0
+		for _, j := range jobs {
+			line := fmt.Sprintf("  %2d  %-40.40s", j.track, j.title)
+			if strings.EqualFold(filepath.Ext(j.file), ".wav") {
+				gaps, err := unreadableGaps(j.file)
+				switch {
+				case err != nil:
+					line += "  audio: " + err.Error()
+				case len(gaps) > 0:
+					var where []string
+					for _, g := range gaps {
+						where = append(where, fmt.Sprintf("%s to %s", clock(g[0]), clock(g[1])))
+					}
+					line += "  UNREADABLE at " + strings.Join(where, ", ")
+					bad++
+				default:
+					line += "  audio clean"
+				}
+			}
+			mid := strings.TrimSuffix(j.file, filepath.Ext(j.file)) + ".mid"
+			if data, err := os.ReadFile(mid); err == nil {
+				if n, at, err := noteBurst(data); err == nil {
+					line += fmt.Sprintf("; densest: %d notes in 0.1 s at %s", n, clock(at))
+					if n > maxBurst {
+						line += " TOO DENSE"
+						bad++
+					}
+				}
+			}
+			fmt.Println(line)
+		}
+		if bad > 0 {
+			return 1
+		}
+		return 0
+	}
 	if _, err := os.Stat(*transkun); err != nil {
 		fmt.Fprintf(os.Stderr, "Transkun not found at %s (docs/AUDIO.md: install it, or give -transkun)\n", *transkun)
 		return 1
@@ -145,6 +190,27 @@ func audioCmd(args []string) int {
 	started := time.Now()
 	for i, j := range jobs {
 		mid := strings.TrimSuffix(j.file, filepath.Ext(j.file)) + ".mid"
+		// A rip with stretches the drive could not read (zeros where the
+		// music was) is set aside, not transcribed: a cleaned CD ripped
+		// again gives the whole track.
+		if _, err := os.Stat(mid); err != nil && strings.EqualFold(filepath.Ext(j.file), ".wav") {
+			if gaps, err := unreadableGaps(j.file); err == nil && len(gaps) > 0 {
+				var total float64
+				var where []string
+				for _, g := range gaps {
+					total += g[1] - g[0]
+					where = append(where, fmt.Sprintf("%s to %s", clock(g[0]), clock(g[1])))
+				}
+				aside := strings.TrimSuffix(j.file, filepath.Ext(j.file)) + ".unreadable.wav"
+				os.Remove(aside)
+				os.Rename(j.file, aside)
+				fmt.Fprintf(os.Stderr, "  %s: the CD could not be read at %s (%.0f s of silence or a stuck sound where the music was). "+
+					"Set aside, not transcribed. Clean the CD (from the centre outwards) and convert it again: only this track is ripped again.\n",
+					filepath.Base(j.file), strings.Join(where, ", "), total)
+				failed++
+				continue
+			}
+		}
 		if _, err := os.Stat(mid); err != nil || *again {
 			t := time.Now()
 			fmt.Printf("%s transcribing %d of %d: %s\n", time.Now().Format("15:04:05"), i+1, len(jobs), filepath.Base(j.file))
@@ -163,6 +229,15 @@ func audioCmd(args []string) int {
 		data, err := os.ReadFile(mid)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
+			failed++
+			continue
+		}
+		// Damaged audio transcribes as storms of notes no pianist plays,
+		// which would hammer the piano's action: such a piece stays off the
+		// piano (-force adds it anyway).
+		if n, at, err := noteBurst(data); err == nil && n > maxBurst && !*force {
+			fmt.Fprintf(os.Stderr, "  %s: %d notes start within a tenth of a second at %s (a pianist plays at most about %d): "+
+				"the audio is probably damaged there. Not added to the piano.\n", j.title, n, clock(at), maxBurst)
 			failed++
 			continue
 		}
@@ -284,4 +359,148 @@ func readAlbumInfo(dir string) albumInfo {
 	b = bytes.TrimPrefix(b, []byte(bom)) // PowerShell writes one
 	json.Unmarshal(b, &a)
 	return a
+}
+
+// unreadableGaps finds where a ripped CD track holds digital silence in
+// the middle of music: a second or more of samples exactly 0 on both
+// channels, with sound on each side. Recorded music, even a silent hall,
+// never holds exact zeros; a ripper fills blocks the drive cannot read
+// with them (2026-11-30: 29.9 s of Keith Jarrett's Paris Concert, ending
+// on CD block boundaries). Gaps are [start, end] in seconds. Only 16-bit
+// PCM WAV files are checked.
+func unreadableGaps(path string) ([][2]float64, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	r := bufio.NewReaderSize(f, 1<<20)
+	var hdr [12]byte
+	if _, err := io.ReadFull(r, hdr[:]); err != nil || string(hdr[0:4]) != "RIFF" || string(hdr[8:12]) != "WAVE" {
+		return nil, errors.New("not a WAV file")
+	}
+	channels, bits, rate := 0, 0, 0
+	for {
+		var ch [8]byte
+		if _, err := io.ReadFull(r, ch[:]); err != nil {
+			return nil, err
+		}
+		size := int(binary.LittleEndian.Uint32(ch[4:]))
+		if string(ch[0:4]) == "fmt " {
+			b := make([]byte, size+size&1)
+			if _, err := io.ReadFull(r, b); err != nil {
+				return nil, err
+			}
+			channels, rate, bits = int(binary.LittleEndian.Uint16(b[2:])), int(binary.LittleEndian.Uint32(b[4:])), int(binary.LittleEndian.Uint16(b[14:]))
+			continue
+		}
+		if string(ch[0:4]) != "data" {
+			if _, err := r.Discard(size + size&1); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if channels == 0 || bits != 16 || rate == 0 {
+			return nil, errors.New("not 16-bit PCM")
+		}
+		frame := 2 * channels
+		frames := size / frame
+		chunk := make([]byte, frame*65536)
+		var gaps [][2]float64
+		run, runStart, loud := 0, 0, false // loud: sound before the current run
+		minRun := rate                     // a second
+		// A "stuck" stretch: one sample value, not silence, held 20 ms or
+		// more, as a drive repeats its last good value over blocks it cannot
+		// read (right after the Paris gap). Music never holds still so long.
+		prev := make([]byte, frame)
+		held, heldStart := 0, 0
+		minHeld := rate / 50
+		for i := 0; i < frames; {
+			n := min(frames-i, 65536)
+			if _, err := io.ReadFull(r, chunk[:n*frame]); err != nil {
+				break
+			}
+			for f := 0; f < n; f, i = f+1, i+1 {
+				b := chunk[f*frame : (f+1)*frame]
+				zero := true
+				for k := range b {
+					if b[k] != 0 {
+						zero = false
+						break
+					}
+				}
+				if !zero && bytes.Equal(b, prev) {
+					if held == 0 {
+						heldStart = i - 1
+					}
+					held++
+				} else {
+					if held+1 >= minHeld && i > 2*rate {
+						gaps = append(gaps, [2]float64{float64(heldStart) / float64(rate), float64(i) / float64(rate)})
+					}
+					held = 0
+				}
+				copy(prev, b)
+				if zero {
+					if run == 0 {
+						runStart = i
+					}
+					run++
+					continue
+				}
+				// Sound again: a run of zeros long enough, with sound before
+				// it and not at the track's start, is a gap.
+				if run >= minRun && loud && runStart > 2*rate {
+					gaps = append(gaps, [2]float64{float64(runStart) / float64(rate), float64(i) / float64(rate)})
+				}
+				run, loud = 0, true
+			}
+		}
+		sort.Slice(gaps, func(a, b int) bool { return gaps[a][0] < gaps[b][0] })
+		// Shorter zero runs between gaps (a block or two read) join them.
+		var joined [][2]float64
+		for _, g := range gaps {
+			if n := len(joined); n > 0 && g[0]-joined[n-1][1] < 3 {
+				joined[n-1][1] = g[1]
+				continue
+			}
+			joined = append(joined, g)
+		}
+		return joined, nil
+	}
+}
+
+// clock writes seconds as m:ss.
+func clock(s float64) string {
+	return fmt.Sprintf("%d:%02d", int(s)/60, int(s)%60)
+}
+
+// maxBurst is the most notes that may start within a tenth of a second.
+// Two hands' chord with a run in it is some 15; a glissando 10 to 15.
+const maxBurst = 30
+
+// noteBurst finds the most note onsets within any tenth of a second of a
+// transcription, and where.
+func noteBurst(midi []byte) (n int, at float64, err error) {
+	perf, err := se.FromMIDI(midi, se.Curves["disklavier"], 0, "")
+	if err != nil {
+		return 0, 0, err
+	}
+	var on []uint32
+	for _, e := range perf.KB.Events {
+		if e.On && e.Key >= 21 && e.Key <= 108 {
+			on = append(on, e.Tick)
+		}
+	}
+	window := uint32(se.TicksPerSecond / 10)
+	j := 0
+	for i := range on {
+		for on[i]-on[j] >= window {
+			j++
+		}
+		if c := i - j + 1; c > n {
+			n, at = c, float64(on[j])/se.TicksPerSecond
+		}
+	}
+	return n, at, nil
 }
