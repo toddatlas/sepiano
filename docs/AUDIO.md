@@ -162,6 +162,29 @@ change for now: a pedal calibration from one recording would not carry
 over to others (the owner), and Zenph's pedal was itself inferred from
 the same audio.
 
+## Sets of several CDs, and Gould's Well-Tempered Clavier (2026-11-29)
+
+- **Several CDs:** MusicBrainz lists every disc of a set. The CD in the
+  drive is the disc of the right track count whose track lengths are
+  closest to it; its tracks carry on the numbering of the discs before it
+  ("25 - …" for the first track of a second disc of 24), in the same
+  album and folder, so a set becomes one album. Tried offline with two
+  made-up 24-track discs (out of order): disc 2 chosen, tracks 25 to 48,
+  the right titles. Each disc is converted on its own: insert the next
+  one and open the shortcut again.
+- **`sepianod compare -pieces REFERENCE TEST …`** compares single pieces
+  (several versions against one reference).
+- **Gould's Well-Tempered Clavier, Book I (1962–65):** the library has no
+  polished version of that recording. Its one Zenph Gould prelude
+  (No. 1 in C, dated 6 July 1962, rendered for a Steinway) is another
+  performance: 160 s of music and 629 notes, against 140.6 s and about
+  550 in the CD's recording, which ATEPP's and PERiScoPe's transcriptions
+  of it agree on with each other (F1 0.98). Zenph's "Fugue in E-flat"
+  (1963) was made from a YouTube video of a broadcast. So the Goldberg
+  test cannot be repeated for it; converting the CD still gives all 48
+  preludes and fugues (the library holds about 29 from ATEPP and 17 from
+  PERiScoPe).
+
 ## Later, if wanted
 
 - Upload audio in the app, transcribed by the PC (the PC would need to

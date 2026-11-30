@@ -62,16 +62,52 @@ func compareCmd(args []string) int {
 	server := fl.String("server", "http://raspberrypi.local", "the piano service")
 	tol := fl.Float64("tolerance", 0.05, "onset tolerance for a match, in seconds (50 ms is the usual measure)")
 	csvOut := fl.String("csv", "", "write each track's figures to this CSV file")
+	pieces := fl.Bool("pieces", false, "compare pieces, by id: REFERENCE TEST [TEST …]")
 	fl.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: sepianod compare [-server URL] [-tolerance S] [-csv FILE] \"REFERENCE ALBUM\" \"TEST ALBUM\"")
+		fmt.Fprintln(os.Stderr, "usage: sepianod compare [-server URL] [-tolerance S] [-csv FILE] \"REFERENCE ALBUM\" \"TEST ALBUM\"\n       sepianod compare -pieces REFERENCE_ID TEST_ID [TEST_ID …]")
 		fl.PrintDefaults()
 	}
 	fl.Parse(args)
+	base := strings.TrimRight(*server, "/")
+	if *pieces {
+		// One reference against one or more versions of it (each its own
+		// row: several transcriptions of the same recording, say).
+		if fl.NArg() < 2 {
+			fl.Usage()
+			return 2
+		}
+		a, err := fetchPerf(base, fl.Arg(0))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		var results []cmpResult
+		for i, id := range fl.Args()[1:] {
+			b, err := fetchPerf(base, id)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				continue
+			}
+			r := comparePerfs(a, b, *tol)
+			r.Track, r.Title = i+1, id
+			results = append(results, r)
+		}
+		if len(results) == 0 {
+			return 1
+		}
+		printComparison(results)
+		if *csvOut != "" {
+			if err := writeComparison(*csvOut, results); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+		}
+		return 0
+	}
 	if fl.NArg() != 2 {
 		fl.Usage()
 		return 2
 	}
-	base := strings.TrimRight(*server, "/")
 	ref, err := albumTracks(base, fl.Arg(0))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

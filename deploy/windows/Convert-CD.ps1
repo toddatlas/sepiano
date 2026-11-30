@@ -93,7 +93,7 @@ if ($toc -and $toc.chapters) {
 
 # --- 2. What the CD is (MusicBrainz) ----------------------------------------
 
-$info = [ordered]@{ album = $Album; performer = $Performer; composer = $Composer; year = ''; tracks = @() }
+$info = [ordered]@{ album = $Album; performer = $Performer; composer = $Composer; year = ''; offset = 0; disc = 1; discs = 1; tracks = @() }
 if ($tracks.Count -gt 0) {
     try {
         # The disc's TOC in CD sectors (75 a second, 150 before the first track).
@@ -104,12 +104,35 @@ if ($tracks.Count -gt 0) {
         $mb = Invoke-RestMethod -Uri $url -UserAgent 'sepiano-cd/1.0' -TimeoutSec 30 -ErrorAction Stop
         $rel = $mb.releases | Where-Object { $_.media | Where-Object { $_.'track-count' -eq $tracks.Count } } | Select-Object -First 1
         if ($rel) {
-            $medium = $rel.media | Where-Object { $_.'track-count' -eq $tracks.Count } | Select-Object -First 1
+            # A set of several CDs: which one is in the drive? The disc of the
+            # right track count whose track lengths are closest to this one's.
+            # Its tracks carry on the numbering of the discs before it, so the
+            # whole set is one album (2026-11-29: Gould's Well-Tempered
+            # Clavier, Book I, on two CDs).
+            $media = @($rel.media | Sort-Object { [int]$_.position })
+            $lens = @($tracks | ForEach-Object { ($_.End - $_.Start) * 1000 })
+            $medium = $null; $bestDiff = [double]::MaxValue
+            foreach ($m in ($media | Where-Object { $_.'track-count' -eq $tracks.Count })) {
+                $diff = 0.0; $i = 0
+                foreach ($t in ($m.tracks | Sort-Object { [int]$_.position })) {
+                    if ($t.length) { $diff += [math]::Abs([double]$t.length - $lens[$i]) } else { $diff += 1000 }
+                    $i++
+                }
+                if ($diff -lt $bestDiff) { $bestDiff = $diff; $medium = $m }
+            }
+            $info.offset = 0
+            $info.tracks = @()
+            foreach ($m in $media) {
+                if ([int]$m.position -lt [int]$medium.position) { $info.offset += [int]$m.'track-count' }
+                $info.tracks += @($m.tracks | Sort-Object { [int]$_.position } | ForEach-Object { $_.title })
+            }
+            $info.disc = [int]$medium.position
+            $info.discs = $media.Count
             if (-not $info.album) { $info.album = $rel.title }
             if (-not $info.performer) { $info.performer = (($rel.'artist-credit' | ForEach-Object { $_.name + $_.joinphrase }) -join '').Trim() }
             if ($rel.date) { $info.year = ($rel.date -split '-')[0] }
-            $info.tracks = @($medium.tracks | Sort-Object { [int]$_.position } | ForEach-Object { $_.title })
-            Say "MusicBrainz: $($info.performer) - $($info.album) ($($info.year))"
+            $discText = if ($info.discs -gt 1) { " - CD $($info.disc) of $($info.discs), tracks $($info.offset + 1) to $($info.offset + $tracks.Count)" } else { '' }
+            Say "MusicBrainz: $($info.performer) - $($info.album) ($($info.year))$discText"
         } else {
             Say 'MusicBrainz does not know this CD; tracks will be named Track 1, Track 2 ...'
         }
@@ -124,17 +147,22 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 Say "Saving to $dir"
 $info | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 (Join-Path $dir 'album.json')
 
+# The file for this disc's track n: numbered in the whole set.
 function Track-Name([int]$n) {
+    $num = $n
+    if ($info.offset) { $num = $n + $info.offset }
     $t = ''
-    if ($n -le $info.tracks.Count) { $t = $info.tracks[$n - 1] }
-    if (-not $t) { $t = "Track $n" }
-    return ('{0:D2} - {1}.wav' -f $n, (Safe-Name $t))
+    if ($num -le $info.tracks.Count) { $t = $info.tracks[$num - 1] }
+    if (-not $t) { $t = "Track $num" }
+    return ('{0:D2} - {1}.wav' -f $num, (Safe-Name $t))
 }
 
 # --- 3. Rip ------------------------------------------------------------------
 
-$have = @(Get-ChildItem $dir -Filter '*.wav' -ErrorAction SilentlyContinue)
-if ($tracks.Count -gt 0 -and $have.Count -ge $tracks.Count) {
+# This disc's tracks already there (another disc of the set may share the folder).
+$missing = 0
+for ($n = 1; $n -le $tracks.Count; $n++) { if (-not (Test-Path (Join-Path $dir (Track-Name $n)))) { $missing++ } }
+if ($tracks.Count -gt 0 -and $missing -eq 0) {
     Say 'The tracks are already ripped.'
 } else {
     $ripped = $false
@@ -174,7 +202,7 @@ if ($tracks.Count -gt 0 -and $have.Count -ge $tracks.Count) {
         Done 1
     }
 }
-Say "$(@(Get-ChildItem $dir -Filter '*.wav').Count) tracks ripped."
+Say "This CD's $($tracks.Count) tracks are ripped ($(@(Get-ChildItem $dir -Filter '*.wav').Count) in the album's folder)."
 if ($RipOnly) { Done 0 }
 
 # --- 4. Transcribe and add to the piano --------------------------------------
