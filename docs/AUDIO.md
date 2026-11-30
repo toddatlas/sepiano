@@ -216,8 +216,15 @@ The owner's rip of Keith Jarrett's *Paris Concert* was silent in track 1
   is about a sixth of the way out from the centre.
 - **Read again** with FFmpeg's strictest error correction (cdparanoia,
   "full"): it read the first 5:18 and then stayed at the damaged place
-  for six minutes without getting further. The drive cannot read it as
-  the disc is.
+  for six minutes without getting further. **A second fre:ac rip** of the
+  track (19 minutes, against 5 the first time: the drive retrying) was
+  worse: silent in other places between 5:05 and 5:48, and past the
+  damage it lost its place on the disc. From about 6:05 to the end it
+  runs 6.56 s ahead, and its last 6.56 s are the opening of track 2. The
+  first rip is in the right place: it agrees sample for sample with the
+  second up to 5:05 and, allowing for the slip, from 6:05 to the end; its
+  end runs straight into track 2; only its 29.9 s are missing. The drive cannot read 5:05–5:50 of this disc as
+  it is. Both reads are kept, set aside.
 
 **The checks** (`sepianod audio`, `cmd/sepianod/audio.go`), so a damaged rip
 never becomes a piece:
@@ -228,7 +235,9 @@ never becomes a piece:
    either is renamed `… .unreadable.wav`, not transcribed, and the window
    says where and to clean the CD and convert it again. "Piano - convert
    a CD" then rips only the tracks that are missing (fre:ac's `-t`), so
-   the set-aside track alone is read again.
+   the set-aside track alone is read again. A later read that fails too
+   is kept beside the first (`… .read2.unreadable.wav`), never over it:
+   two reads of a damaged disc fail differently.
 2. **Before adding** a transcription to the piano (`noteBurst`): the most
    notes that start within a tenth of a second. Damaged audio (clicks,
    bursts of noise) can transcribe as a storm of notes no pianist plays,
@@ -238,6 +247,24 @@ never becomes a piece:
 3. **`sepianod audio -check FOLDER …`** reviews ripped tracks and their
    transcriptions and changes nothing: "audio clean" or where it could not
    be read, and the densest burst of notes.
+
+**What the owner can do** for the Paris track 1: clean the disc (a soft
+cloth, straight strokes from the centre outwards, a little water or
+isopropyl alcohol) and look at it under a light about a sixth of the way
+out from the centre, then run "Piano - convert a CD" again; or try another
+CD drive; or use the album from another source (a download, through
+"Piano - convert recordings"). The first transcription, with its 30-second
+hole, is hidden on the Pi and can be shown again meanwhile: the hole plays
+as silence, nothing worse.
+
+**One row per track** (found the same day): the converter left a piece's
+performance to its file name, so the tracks of CDs that MusicBrainz could
+not name ("02 - Track 2" of the Ligeti CD and of the first Well-Tempered
+Clavier disc) were taken for two renderings of one performance and folded
+into one row of the Pieces list (the albums were right). Each converted
+track is now its own performance (`perf_key` "audio|pianist|album|track",
+set through `PATCH /pieces/{id}`, a field added for this); running the
+converter again on a folder corrects pieces added before.
 
 Run over every CD converted so far (Goldberg, both Well-Tempered Clavier
 discs, Ligeti, Köln, Paris): only the Paris track 1 is flagged. Its first

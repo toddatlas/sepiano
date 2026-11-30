@@ -201,12 +201,15 @@ func audioCmd(args []string) int {
 					total += g[1] - g[0]
 					where = append(where, fmt.Sprintf("%s to %s", clock(g[0]), clock(g[1])))
 				}
-				aside := strings.TrimSuffix(j.file, filepath.Ext(j.file)) + ".unreadable.wav"
-				os.Remove(aside)
-				os.Rename(j.file, aside)
+				aside, err := setAside(j.file)
+				if err != nil {
+					fmt.Fprintf(os.Stderr, "  %s: %v\n", filepath.Base(j.file), err)
+					failed++
+					continue
+				}
 				fmt.Fprintf(os.Stderr, "  %s: the CD could not be read at %s (%.0f s of silence or a stuck sound where the music was). "+
-					"Set aside, not transcribed. Clean the CD (from the centre outwards) and convert it again: only this track is ripped again.\n",
-					filepath.Base(j.file), strings.Join(where, ", "), total)
+					"Set aside as %s, not transcribed. Clean the CD (from the centre outwards) and convert it again: only this track is ripped again.\n",
+					filepath.Base(j.file), strings.Join(where, ", "), total, filepath.Base(aside))
 				failed++
 				continue
 			}
@@ -245,7 +248,7 @@ func audioCmd(args []string) int {
 			waitIdle(base)
 		}
 		meta := map[string]any{
-			"title": j.title, "album": j.info.Album, "track": j.track,
+			"title": j.title, "album": j.info.Album, "track": j.track, "perf_key": audioPerfKey(j.info, j.track, j.title),
 			"collection": *collection, "captured_on": "Transcribed from audio", "instrument": "Audio transcription",
 			"grade": library.GradeTranscribed,
 			"grade_why": "notes found by software (Transkun) in your own recording's audio: the pianist's timing, loudness estimated " +
@@ -273,6 +276,11 @@ func audioCmd(args []string) int {
 			failed++
 		case dup:
 			fmt.Printf("  already on the piano: %s (%s)\n", j.title, id)
+			// Pieces added before 2026-11-30 took their performance from the
+			// file name alone, so "02 - Track 2" of two CDs were one row.
+			if err := patchPiece(base+"/api/v1", id, map[string]any{"perf_key": meta["perf_key"]}); err != nil {
+				fmt.Fprintf(os.Stderr, "  %s: %v\n", j.title, err)
+			}
 		default:
 			fmt.Printf("  added to the piano: %d. %s (%s)\n", j.track, j.title, id)
 		}
@@ -359,6 +367,35 @@ func readAlbumInfo(dir string) albumInfo {
 	b = bytes.TrimPrefix(b, []byte(bom)) // PowerShell writes one
 	json.Unmarshal(b, &a)
 	return a
+}
+
+// audioPerfKey names the performance a converted track is: one track of one
+// pianist's album. Left to the file name, "02 - Track 2" of a Ligeti CD and
+// of a Bach CD were taken for two renderings of one performance and shown as
+// one row (2026-11-30).
+func audioPerfKey(info albumInfo, track int, title string) string {
+	part := title
+	if track > 0 {
+		part = strconv.Itoa(track)
+	}
+	return strings.ToLower(strings.Join([]string{"audio", info.Performer, info.Album, part}, "|"))
+}
+
+// setAside renames a damaged rip "NAME.unreadable.wav" (which the folder
+// listing skips), never over an earlier read of it: "NAME.read2.unreadable.wav"
+// and so on. Two reads of a damaged CD fail differently (2026-11-30: the
+// second read of the Paris Concert also slipped 6.56 s past the damage), so
+// each one is kept.
+func setAside(file string) (string, error) {
+	base := strings.TrimSuffix(file, filepath.Ext(file))
+	aside := base + ".unreadable.wav"
+	for k := 2; ; k++ {
+		if _, err := os.Stat(aside); os.IsNotExist(err) {
+			break
+		}
+		aside = fmt.Sprintf("%s.read%d.unreadable.wav", base, k)
+	}
+	return aside, os.Rename(file, aside)
 }
 
 // unreadableGaps finds where a ripped CD track holds digital silence in

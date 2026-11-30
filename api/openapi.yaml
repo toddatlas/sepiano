@@ -596,6 +596,7 @@ paths:
                 notes: { type: string }
                 album: { type: string }
                 track: { type: integer, minimum: 0 }
+                perf_key: { type: string, description: "Which performance this is: pieces sharing it are renderings of one performance, one row in the lists. Set by an importer whose file names cannot tell performances apart (CD tracks all named \"Track N\")." }
                 hidden: { type: boolean, description: "Hide the piece from the library's list and search (true) or show it again (false). Its files stay. Not a metadata field: never locked." }
                 favorite: { type: boolean, description: "Star (true) or un-star the piece. Never locked." }
                 score: { type: number, minimum: 0, maximum: 1 }

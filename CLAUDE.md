@@ -1142,4 +1142,14 @@ they fetch a USB CD drive (docs/AUDIO.md; ROADMAP idea 5).
   `-force`; `-check` reviews without changing anything. Convert-CD rips
   only the missing tracks, so a set-aside track alone is read again.
 - The first Paris track 1 piece (`ynvmkh7c`) is hidden on the Pi; its
-  files are kept as `… .unreadable.wav` and `… .with-gap.mid`.
+  files are kept as `… .unreadable.wav` and `… .with-gap.mid`. A second
+  fre:ac read (only that track) was worse: more silence and a 6.56 s slip
+  past the damage; kept as `… .read2.unreadable.wav` (`setAside` never
+  overwrites an earlier read). The drive cannot read 5:05–5:50 of the
+  disc; the owner's options are in docs/AUDIO.md.
+- **One row per converted track:** pieces took their performance key from
+  the file name, so "02 - Track 2" of the Ligeti CD and of WTC disc 1 were
+  one row (two renderings) in the Pieces list; albums were right.
+  `library.Patch` now takes `perf_key` (locked); `sepianod audio` sets
+  "audio|pianist|album|track" and corrects older pieces when a folder is
+  run again. Needs the Pi updated.

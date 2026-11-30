@@ -188,6 +188,11 @@ type Patch struct {
 	Notes      *string `json:"notes"`
 	Album      *string `json:"album"`
 	Track      *int    `json:"track"`
+	// PerfKey says which performance the piece is: pieces that share it are
+	// renderings of one performance, one row in the lists. Set by an importer
+	// whose file names cannot tell performances apart (CD tracks named
+	// "02 - Track 2" on two different CDs, 2026-11-30).
+	PerfKey *string `json:"perf_key"`
 	// Hidden hides the piece from the library's list and search, or shows
 	// it again.
 	Hidden *bool `json:"hidden"`
@@ -616,7 +621,7 @@ func (l *Library) Update(id string, patch Patch) (Piece, error) {
 	}{{"title", patch.Title, &q.Title}, {"composer", patch.Composer, &q.Composer},
 		{"performer", patch.Performer, &q.Performer}, {"recorded_on", patch.RecordedOn, &q.RecordedOn},
 		{"instrument", patch.Instrument, &q.Instrument}, {"notes", patch.Notes, &q.Notes},
-		{"album", patch.Album, &q.Album}} {
+		{"album", patch.Album, &q.Album}, {"perf_key", patch.PerfKey, &q.PerfKey}} {
 		if f.src != nil {
 			*f.dst = strings.TrimSpace(*f.src)
 			lock(f.name)

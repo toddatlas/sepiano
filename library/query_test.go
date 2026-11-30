@@ -69,6 +69,52 @@ func rowIDs(p Page) []string {
 	return out
 }
 
+// Two CDs' tracks both named "02 - Track 2" share a performance key from the
+// file name and fold into one row, until an importer names the performance.
+func TestPerfKeyPatch(t *testing.T) {
+	dir := t.TempDir()
+	l, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for i, album := range []string{"Bach: The Well-Tempered Clavier", "Ligeti: Musica ricercata"} {
+		kb, lp, sp := set(t, 3+i)
+		p, dup, err := l.AddSet("02 - Track 2", kb, lp, sp, OriginMIDI, "")
+		if err != nil || dup {
+			t.Fatal(err, dup)
+		}
+		a := album
+		if _, err := l.Update(p.ID, Patch{Album: &a}); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, p.ID)
+	}
+	if got := l.Query(Query{Sort: "az"}); got.Total != 1 || got.Rows[0].Count != 2 {
+		t.Fatalf("before: %d rows %+v", got.Total, got.Rows)
+	}
+	for i, id := range ids {
+		k := []string{"audio||bach|2", "audio||ligeti|2"}[i]
+		p, err := l.Update(id, Patch{PerfKey: &k})
+		if err != nil || p.PerfKey != k || !p.locked("perf_key") {
+			t.Fatalf("patch: %+v %v", p, err)
+		}
+	}
+	if got := l.Query(Query{Sort: "az"}); got.Total != 2 || got.Rows[0].Count != 1 || got.Rows[1].Count != 1 {
+		t.Fatalf("after: %d rows %+v", got.Total, got.Rows)
+	}
+	// Kept when the library is read again.
+	l.Close()
+	l2, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l2.Close()
+	if p, err := l2.Get(ids[1]); err != nil || p.PerfKey != "audio||ligeti|2" {
+		t.Fatalf("reopened: %+v %v", p, err)
+	}
+}
+
 func TestQuery(t *testing.T) {
 	l, ids := queryLibrary(t)
 

@@ -420,7 +420,7 @@ if ($tracks.Count -gt 0 -and $missing.Count -eq 0) {
         Done 1
     }
 }
-Say "This CD's $($tracks.Count) tracks are ripped ($(@(Get-ChildItem $dir -Filter '*.wav').Count) in the album's folder)."
+Say "This CD's $($tracks.Count) tracks are ripped ($(@(Get-ChildItem $dir -Filter '*.wav' | Where-Object { $_.Name -notlike '*.unreadable.wav' }).Count) in the album's folder)."
 if ($RipOnly) { Done 0 }
 
 # --- 4. Transcribe and add to the piano --------------------------------------

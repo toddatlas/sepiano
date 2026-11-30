@@ -85,6 +85,52 @@ func TestUnreadableGaps(t *testing.T) {
 	}
 }
 
+func TestAudioPerfKey(t *testing.T) {
+	bach := albumInfo{Album: "Bach: The Well-Tempered Clavier, Book I (Glenn Gould)", Performer: "Glenn Gould"}
+	ligeti := albumInfo{Album: "Ligeti: Musica ricercata (Pierre-Laurent Aimard)", Performer: "Pierre-Laurent Aimard"}
+	a, b := audioPerfKey(bach, 2, "Track 2"), audioPerfKey(ligeti, 2, "Track 2")
+	if a == b || a != "audio|glenn gould|bach: the well-tempered clavier, book i (glenn gould)|2" {
+		t.Errorf("keys %q and %q", a, b)
+	}
+	if audioPerfKey(bach, 2, "Fuga") != a {
+		t.Error("a track's key changed with its title")
+	}
+	if audioPerfKey(bach, 0, "Moonlight Sonata") == audioPerfKey(bach, 0, "Nocturne") {
+		t.Error("unnumbered pieces of one album share a key")
+	}
+}
+
+func TestSetAsideKeepsEveryRead(t *testing.T) {
+	dir := t.TempDir()
+	track := filepath.Join(dir, "01 - October 17, 1988.wav")
+	var got []string
+	for read := range 3 {
+		if err := os.WriteFile(track, []byte{byte(read)}, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		aside, err := setAside(track)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, filepath.Base(aside))
+		if b, err := os.ReadFile(aside); err != nil || len(b) != 1 || b[0] != byte(read) {
+			t.Errorf("read %d: %v %v", read, b, err)
+		}
+	}
+	want := []string{"01 - October 17, 1988.unreadable.wav", "01 - October 17, 1988.read2.unreadable.wav", "01 - October 17, 1988.read3.unreadable.wav"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("read %d set aside as %q, want %q", i+1, got[i], want[i])
+		}
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, want[0])); err != nil || b[0] != 0 {
+		t.Errorf("the first read was overwritten: %v %v", b, err)
+	}
+	if _, err := os.Stat(track); !os.IsNotExist(err) {
+		t.Errorf("the track is still there: %v", err)
+	}
+}
+
 func TestNoteBurst(t *testing.T) {
 	// 40 notes starting within 40 ms: a storm no pianist plays.
 	var msgs []smf.Message
