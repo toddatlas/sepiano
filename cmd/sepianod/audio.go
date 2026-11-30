@@ -186,7 +186,10 @@ func audioCmd(args []string) int {
 			meta["composer"] = j.info.Composer
 		}
 		if j.info.Year != "" {
-			meta["recorded_on"] = j.info.Year
+			// MusicBrainz's year is when the edition was released (a 2012
+			// reissue of Gould's 1962–65 recordings, say), not when it was
+			// recorded: a note, not the recording date.
+			meta["notes"] = meta["notes"].(string) + " From the CD edition released in " + j.info.Year + "."
 		}
 		id, dup, err := importNew(base, dsItem{label: j.file, files: []namedFile{{filepath.Base(mid), data}}, curve: "disklavier", meta: meta})
 		switch {
