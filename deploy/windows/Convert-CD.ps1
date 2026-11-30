@@ -29,7 +29,9 @@ param(
     [string]$Performer,
     [string]$Composer,
     [switch]$RipOnly,
-    [switch]$NoPause
+    [switch]$NoPause,
+    # Rip without the box that shows the CD's details first.
+    [switch]$NoConfirm
 )
 
 # Programs' warnings on their error output must not end the script
@@ -54,7 +56,7 @@ function Find-Freac {
     return $null
 }
 
-# Fold "Frédéric" to "frederic", for comparing names.
+# Fold accented names ("Frederic" with its accents) to plain lower case, for comparing names.
 function Fold-Name([string]$s) {
     $d = $s.Normalize([Text.NormalizationForm]::FormD)
     $b = New-Object Text.StringBuilder
@@ -75,6 +77,8 @@ $FamousComposers = @('Albeniz', 'Bach', 'Bartok', 'Beethoven', 'Brahms', 'Busoni
     'Satie', 'Scarlatti', 'Schoenberg', 'Schubert', 'Schumann', 'Scriabin', 'Shostakovich', 'Tchaikovsky', 'Telemann', 'Vivaldi')
 $script:LibraryComposers = $null
 function Split-Credits([string[]]$names) {
+    # MusicBrainz writes "Pierre-Laurent" with a typographic hyphen (U+2010).
+    $names = @($names | ForEach-Object { $_ -replace ('[' + [char]0x2010 + [char]0x2011 + ']'), '-' })
     if ($null -eq $script:LibraryComposers) {
         $script:LibraryComposers = @{}
         try {
@@ -94,6 +98,145 @@ function Split-Credits([string[]]$names) {
     $composer = if ($script:LibraryComposers.ContainsKey($key)) { $script:LibraryComposers[$key] } elseif ($famous.ContainsKey($key)) { $famous[$key] } else { ($names[$pick] -split '\s+')[-1] }
     $others = @(for ($i = 0; $i -lt $names.Count; $i++) { if ($i -ne $pick) { $names[$i] } })
     return @{ Composer = $composer; Performer = ($others -join ' & ') }
+}
+
+# Get-MB asks MusicBrainz (JSON, read as UTF-8 whatever the reply says,
+# so accents survive), again a little later when it is busy.
+function Get-MB([string]$url) {
+    foreach ($wait in 1, 3, 8, 20) {
+        Start-Sleep -Seconds $wait
+        try {
+            $r = Invoke-WebRequest -Uri $url -UserAgent 'sepiano-cd/1.0' -TimeoutSec 30 -UseBasicParsing -ErrorAction Stop
+            $text = [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray())
+            return ($text | ConvertFrom-Json)
+        } catch { if ($wait -eq 20) { throw } }
+    }
+}
+
+# Find-ByName searches MusicBrainz by words (album, pianist, composer) for
+# a release holding this CD's tracks: a run of tracks whose lengths match
+# the CD's (a disc of 11 movements inside a 26-track release, say: Aimard's
+# Musica ricercata in Ligeti Edition 3). The best match within 3 s a track
+# fills in the details.
+function Find-ByName([string]$query, [double[]]$lens) {
+    $n = $lens.Count
+    if ($n -eq 0 -or -not $query.Trim()) { return $null }
+    $s = Get-MB ('https://musicbrainz.org/ws/2/release/?query=' + [uri]::EscapeDataString($query) + '&fmt=json&limit=10')
+    $best = $null; $bestDiff = [double]::MaxValue
+    $looked = 0
+    foreach ($c in @($s.releases | Where-Object { [int]$_.'track-count' -ge $n })) {
+        if ($looked -ge 5) { break }
+        $looked++
+        $r = Get-MB "https://musicbrainz.org/ws/2/release/$($c.id)?inc=recordings+artist-credits&fmt=json"
+        $all = @($r.media | Sort-Object { [int]$_.position } | ForEach-Object { $_.tracks | Sort-Object { [int]$_.position } })
+        for ($start = 0; $start + $n -le $all.Count; $start++) {
+            $diff = 0.0
+            for ($i = 0; $i -lt $n; $i++) {
+                $len = $all[$start + $i].length
+                if ($len) { $diff += [math]::Abs([double]$len - $lens[$i]) } else { $diff += 5000 }
+            }
+            if ($diff -lt $bestDiff) { $bestDiff = $diff; $best = @{ release = $r; start = $start; tracks = $all[$start..($start + $n - 1)] } }
+        }
+    }
+    if (-not $best -or $bestDiff / $n -gt 3000) { return $null }
+    $titles = @($best.tracks | ForEach-Object { $_.title })
+    $split = Split-Credits @($best.release.'artist-credit' | ForEach-Object { $_.name })
+    # Album: the release's title, or for a part of it whose titles share a
+    # work ("Musica ricercata: I. ..."), "Composer: Work (Pianist)".
+    $album = $best.release.title
+    $works = @($titles | ForEach-Object { ($_ -split ':')[0].Trim() } | Select-Object -Unique)
+    if ($titles.Count -lt @($best.release.media | ForEach-Object { $_.tracks }).Count -and $works.Count -eq 1 -and $titles[0] -match ':') {
+        $album = $works[0]
+        if ($split.Composer) { $album = "$($split.Composer): $album" }
+        if ($split.Performer) { $album = "$album ($($split.Performer))" }
+    }
+    return @{ album = $album; performer = $split.Performer; composer = $split.Composer; titles = $titles
+        note = "Found in `"$($best.release.title)`", tracks $($best.start + 1) to $($best.start + $n): lengths within $([math]::Round($bestDiff / $n / 1000, 1)) s a track." }
+}
+
+# Confirm-Details shows the CD's details in a box before ripping: album,
+# pianist, composer, one title per track, all changeable, and a search by
+# name for a CD MusicBrainz does not recognise by itself. False: cancelled.
+function Confirm-Details($info, [double[]]$lens, [string]$status) {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    $f = New-Object Windows.Forms.Form
+    $f.Text = 'Piano - check the CD before ripping'
+    $f.Size = New-Object Drawing.Size(760, 640)
+    $f.StartPosition = 'CenterScreen'
+    $f.TopMost = $true
+    $f.Font = New-Object Drawing.Font('Segoe UI', 10)
+    # For tests only: a hook given the box and its buttons.
+    $hook = Get-Variable -Name SepianoConfirmHook -Scope Global -ValueOnly -ErrorAction SilentlyContinue
+    $y = 12
+    $msg = New-Object Windows.Forms.Label
+    $msg.Text = $status; $msg.Location = New-Object Drawing.Point(12, $y); $msg.Size = New-Object Drawing.Size(720, 44)
+    $f.Controls.Add($msg); $y += 50
+    $add = {
+        param($label, $value)
+        $l = New-Object Windows.Forms.Label
+        $l.Text = $label; $l.Location = New-Object Drawing.Point(12, ($script:cy + 3)); $l.Size = New-Object Drawing.Size(100, 24)
+        $t = New-Object Windows.Forms.TextBox
+        $t.Text = $value; $t.Location = New-Object Drawing.Point(115, $script:cy); $t.Size = New-Object Drawing.Size(615, 26)
+        $f.Controls.Add($l); $f.Controls.Add($t)
+        $script:cy += 34
+        return $t
+    }
+    $script:cy = $y
+    $words = (@($info.album, $info.performer, $info.composer) | Where-Object { $_ -and $_ -notmatch '^CD \d' }) -join ' '
+    $search = & $add 'Search for' $words
+    $find = New-Object Windows.Forms.Button
+    $find.Text = 'Find'; $find.Location = New-Object Drawing.Point(640, ($script:cy - 34)); $find.Size = New-Object Drawing.Size(90, 27)
+    $search.Width = 520
+    $f.Controls.Add($find)
+    $tAlbum = & $add 'Album' $info.album
+    $tPerf = & $add 'Pianist' $info.performer
+    $tComp = & $add 'Composer' $info.composer
+    $lt = New-Object Windows.Forms.Label
+    $lt.Text = "Track titles, one a line ($($lens.Count) tracks):"; $lt.Location = New-Object Drawing.Point(12, ($script:cy + 2)); $lt.Size = New-Object Drawing.Size(500, 24)
+    $f.Controls.Add($lt); $script:cy += 28
+    $tTracks = New-Object Windows.Forms.TextBox
+    $tTracks.Multiline = $true; $tTracks.ScrollBars = 'Both'; $tTracks.WordWrap = $false
+    $tTracks.Location = New-Object Drawing.Point(12, $script:cy); $tTracks.Size = New-Object Drawing.Size(718, (560 - $script:cy))
+    $names = @(for ($i = 1; $i -le $lens.Count; $i++) {
+            $num = $i + [int]$info.offset
+            if ($num -le @($info.tracks).Count -and $info.tracks[$num - 1]) { $info.tracks[$num - 1] } else { "Track $num" } })
+    $tTracks.Text = $names -join "`r`n"
+    $f.Controls.Add($tTracks)
+    $ok = New-Object Windows.Forms.Button
+    $ok.Text = 'Rip and convert'; $ok.Location = New-Object Drawing.Point(480, 568); $ok.Size = New-Object Drawing.Size(140, 30)
+    $ok.DialogResult = [Windows.Forms.DialogResult]::OK
+    $cancel = New-Object Windows.Forms.Button
+    $cancel.Text = 'Cancel'; $cancel.Location = New-Object Drawing.Point(630, 568); $cancel.Size = New-Object Drawing.Size(100, 30)
+    $cancel.DialogResult = [Windows.Forms.DialogResult]::Cancel
+    $f.Controls.Add($ok); $f.Controls.Add($cancel)
+    $f.AcceptButton = $ok; $f.CancelButton = $cancel
+    $find.Add_Click({
+        $msg.Text = 'Searching MusicBrainz ...'; $f.Refresh()
+        try {
+            $hit = Find-ByName $search.Text $lens
+            if ($hit) {
+                $tAlbum.Text = $hit.album; $tPerf.Text = $hit.performer; $tComp.Text = $hit.composer
+                $tTracks.Text = $hit.titles -join "`r`n"
+                $msg.Text = $hit.note + ' Check, then rip.'
+            } else {
+                $msg.Text = 'Nothing on MusicBrainz matched these tracks. Try other words (album, pianist, composer), or type the details.'
+            }
+        } catch { $msg.Text = "MusicBrainz could not be asked: $($_.Exception.Message)" }
+    })
+    if ($hook) { & $hook $f $find $ok }
+    if ($f.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { return $false }
+    $info.album = $tAlbum.Text.Trim()
+    $info.performer = $tPerf.Text.Trim()
+    $info.composer = $tComp.Text.Trim()
+    $lines = @($tTracks.Text -split "`r?`n" | ForEach-Object { $_.Trim() })
+    # The set's titles, with this disc's lines in its place.
+    $all = @($info.tracks)
+    while ($all.Count -lt ([int]$info.offset + $lens.Count)) { $all += '' }
+    for ($i = 0; $i -lt $lens.Count; $i++) { if ($i -lt $lines.Count -and $lines[$i]) { $all[[int]$info.offset + $i] = $lines[$i] } }
+    $info.tracks = $all
+    if (-not $info.album) { $info.album = 'CD ' + (Get-Date -Format 'yyyy-MM-dd HH.mm') }
+    return $true
 }
 
 function Safe-Name([string]$s) {
@@ -145,12 +288,7 @@ if ($tracks.Count -gt 0) {
         $url = "https://musicbrainz.org/ws/2/discid/-?toc=$tocText&inc=artist-credits+recordings&fmt=json"
         # MusicBrainz turns busy callers away for a moment ("unavailable"):
         # ask again, a little later each time.
-        $mb = $null
-        foreach ($wait in 0, 3, 8, 20) {
-            Start-Sleep -Seconds $wait
-            try { $mb = Invoke-RestMethod -Uri $url -UserAgent 'sepiano-cd/1.0' -TimeoutSec 30 -ErrorAction Stop; break }
-            catch { if ($wait -eq 20) { throw } }
-        }
+        $mb = Get-MB $url
         # Of the editions holding this disc, the smallest set (a two-CD Book I
         # rather than a four-CD box of Books I and II), then the earliest.
         $rel = $mb.releases | Where-Object { $_.media | Where-Object { $_.'track-count' -eq $tracks.Count } } |
@@ -200,8 +338,17 @@ if ($tracks.Count -gt 0) {
         Say "MusicBrainz could not be asked ($($_.Exception.Message)); tracks will be named Track 1, Track 2 ..."
     }
 }
+$found = [bool]$info.album
 if (-not $info.album) { $info.album = 'CD ' + (Get-Date -Format 'yyyy-MM-dd HH.mm') }
-$folderName = if ($info.performer) { Safe-Name "$($info.performer) - $($info.album)" } else { Safe-Name $info.album }
+
+# --- 2b. Confirm the details before ripping ----------------------------------
+if (-not $NoConfirm) {
+    $lens = @($tracks | ForEach-Object { ($_.End - $_.Start) * 1000 })
+    $status = if ($found) { "MusicBrainz knows this CD. Check the details, change anything, then rip." }
+              else { "MusicBrainz does not know this CD ($($tracks.Count) tracks). Type the album and pianist in the search box and press Find, or type the details yourself." }
+    if (-not (Confirm-Details $info $lens $status)) { Say 'Cancelled: nothing was ripped.'; Done 1 }
+}
+$folderName =if ($info.performer) { Safe-Name "$($info.performer) - $($info.album)" } else { Safe-Name $info.album }
 $dir = Join-Path $Store $folderName
 New-Item -ItemType Directory -Force $dir | Out-Null
 Say "Saving to $dir"

@@ -184,6 +184,21 @@ the same audio.
   test cannot be repeated for it; converting the CD still gives all 48
   preludes and fugues (the library holds about 29 from ATEPP and 17 from
   PERiScoPe).
+- **Check the details before ripping** (the owner, 2026-11-29: a Ligeti
+  CD came out unnamed). A box shows album, pianist, composer and one
+  title a line, as MusicBrainz found them or "Track 1 …", all
+  changeable; **Find** searches MusicBrainz by the words typed (album,
+  pianist, composer) for a release holding a run of tracks with these
+  lengths, so a disc that is part of a bigger release is named too
+  (Aimard's Musica ricercata, tracks 15 to 25 of Ligeti Edition 3,
+  within 0.3 s a track). "Rip and convert" goes on; Cancel rips nothing.
+  `-NoConfirm` skips the box. Tried invisibly (the box at no opacity,
+  Find and the button pressed by a timer).
+- **Composer and pianist** are split from "composer; pianist" credits
+  (a well-known composer, else the first name the library knows as a
+  composer); of the editions holding a disc, the smallest set; replies
+  read as UTF-8. The scripts stay plain ASCII: Windows PowerShell 5.1
+  reads a script without a byte-order mark in the old Windows code page.
 
 ## Later, if wanted
 
