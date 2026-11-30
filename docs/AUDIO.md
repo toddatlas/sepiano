@@ -80,8 +80,8 @@ transcription uses, and a small stand-in for `ncls`.
   FFmpeg's CD reader (`-f libcdio`) rips each track from the table of
   contents. If neither can read the CD, the window says to rip it with
   Windows Media Player (format WAV) into the CD's folder and use "convert
-  recordings". **Not yet tried with a real CD** (the drive arrives
-  2026-11-29 afternoon).
+  recordings". **Tried with a real CD** on 2026-11-29 (a Dell USB
+  DVD drive): all 32 tracks of Gould's 1955 Goldberg Variations ripped.
 - **MusicBrainz:** a lookup by the table of contents
   (`/ws/2/discid/-?toc=…`), with a plain User-Agent and nothing about the
   owner. Tried with MusicBrainz's own example CD.
@@ -98,6 +98,54 @@ transcription uses, and a small stand-in for `ncls`.
   own 24/35/43/91/288 already.
 - `Install-AudioTools.ps1` run through on the PC; the shortcuts made.
 - `Convert-CD.ps1` without a drive: says so and stops.
+
+## Gould 1955: the converter against Zenph (2026-11-29)
+
+The owner's CD of Glenn Gould's 1955 Goldberg Variations is the very
+recording Zenph re-performed for the owner's SE files ("Bach: The
+Goldberg Variations (Glenn Gould, 1955)", rendered for a Steinway), so it
+gives the converter an answer key. The CD is the true mono original (its
+left and right channels differ by 62 dB less than the music: the same
+signal), not Sony's 2006 stereo recording of Zenph's files.
+
+- Ripped and transcribed through "Piano - convert a CD" with the owner's
+  new USB drive (a Dell DVD+/-RW): fre:ac or FFmpeg read all 32 tracks,
+  MusicBrainz named them ("Johann Sebastian Bach: Goldberg Variationen",
+  credited to "Johann Sebastian Bach; Glenn Gould", set by hand afterwards
+  to Glenn Gould, Bach, 1955). 38 minutes of music transcribed in about
+  18. The collection's loudness measured on the Pi: 28/37/43/86/232
+  against this piano's 24/35/43/91/288.
+- **`sepianod compare REFERENCE TEST`** (`cmd/sepianod/compare.go`)
+  reads both albums from the service, lines each pair of tracks up (the
+  best of the strongest onset-shift peaks, tried by how many notes they
+  match, then a fitted shift and scale) and matches notes of the same key
+  within 50 ms. Checked against itself (every note, exactly) and against
+  Zenph's other rendering of the same performance, IP-5005 (the same
+  17,850 notes; loudness correlation 0.91, for a different piano).
+
+| All 32 tracks | |
+|---|---|
+| Zenph's notes found | 99.7% (17,850) |
+| Notes the converter invented | 0.6% |
+| F1 (the usual single score) | 0.995 |
+| Octave slips | 1 |
+| Onset error, median per track | 4 ms (90% of notes within 9–24 ms) |
+| Release error, median per track | 25 ms (Variation 25: 149 ms) |
+| Loudness correlation, median per track | 0.67 (0.36 to 0.88) |
+| Loudness spread (SE, matched notes, 1/50/99%) | Zenph 56/91/220, converter 43/86/232 |
+| Damper down, Zenph / converter | mostly alike; more pedal from the converter in Variations 4, 15, 16, 21, 22, 28–30 and the Aria (Variation 30: 1% / 42%) |
+
+So, for a clean solo piano recording, even a 1955 mono tape, the notes
+and their timing come out nearly as Zenph's experts made them. Loudness
+follows the overall shape (its spread matches Zenph's once the loudness
+map has worked) but less so note by note. The pedal is the weak part:
+the converter hears the recording's resonance as pedal where Gould used
+little.
+
+To hear at the piano: the same variation from both albums, "Bach: The
+Goldberg Variations (Glenn Gould, 1955)" (Zenph) and "Johann Sebastian
+Bach: Goldberg Variationen" (the CD, transcribed): the Aria, Variation 25
+(slow, sustained) and Variation 30 (where the pedal differs most).
 
 ## Later, if wanted
 

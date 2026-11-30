@@ -1100,5 +1100,11 @@ they fetch a USB CD drive (docs/AUDIO.md; ROADMAP idea 5).
   lifted like a foot's); played in the simulator; on the Pi as
   "Converter test: Chopin Nocturne (Musopen)" (collection "Audio
   transcriptions (tests)"), its loudness measured there.
-- **Not yet tried:** ripping a real CD (fre:ac's CD options and FFmpeg's
-  CD reader on Windows); hearing a transcription at the piano.
+- **A real CD, compared with Zenph** (21:42–22:00): the owner's Gould 1955
+  Goldberg CD ripped (all 32 tracks, MusicBrainz names), transcribed in
+  18 minutes, and measured against Zenph's re-performance of the same
+  recording with the new `sepianod compare`: 99.7% of the notes found,
+  0.6% invented, onsets within 4 ms (median), loudness correlation 0.67,
+  more pedal than Gould used in some variations (docs/AUDIO.md).
+- **Not yet known:** which of fre:ac and FFmpeg read the CD (fre:ac's
+  options, then FFmpeg's reader); hearing a transcription at the piano.
