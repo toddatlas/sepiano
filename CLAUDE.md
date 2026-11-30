@@ -1152,4 +1152,7 @@ they fetch a USB CD drive (docs/AUDIO.md; ROADMAP idea 5).
   one row (two renderings) in the Pieces list; albums were right.
   `library.Patch` now takes `perf_key` (locked); `sepianod audio` sets
   "audio|pianist|album|track" and corrects older pieces when a folder is
-  run again. Needs the Pi updated.
+  run again. **Installed on the Pi** (b18b430, 12:29, with the owner's OK,
+  the piano idle); the converter run over the finished CD folders (93
+  tracks, none failed): Goldberg 32, WTC Book I 48, Ligeti 11, Paris 3,
+  each its own row, none folded.
