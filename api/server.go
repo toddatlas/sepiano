@@ -173,6 +173,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/v1/pieces/{id}/preview", s.preview)
 	m.HandleFunc("GET /api/v1/export", s.export)
 	m.HandleFunc("GET /api/v1/library/values", s.libraryValues)
+	m.HandleFunc("GET /api/v1/composers", s.getComposers)
+	m.HandleFunc("GET /api/v1/works", s.listWorks)
+	m.HandleFunc("GET /api/v1/works/{id}", s.getWork)
 	m.HandleFunc("POST /api/v1/library/rescan", s.rescan)
 	m.HandleFunc("GET /api/v1/instrument", s.instrument)
 	m.HandleFunc("PUT /api/v1/programs/{name}", s.installProgram)
@@ -395,7 +398,8 @@ func (s *Server) listPieces(w http.ResponseWriter, r *http.Request) {
 		lq := library.Query{Q: q.Get("q"), Composer: q.Get("composer"), Performer: q.Get("performer"), Instrument: q.Get("instrument"),
 			Origin: q.Get("origin"), Grade: q.Get("grade"), Collections: q["collection"],
 			Favorite: flag(q, "favorite"), Recorded: flag(q, "recorded"), Hidden: hidden, Sort: q.Get("sort"), BestFirst: flag(q, "best"),
-			FavoritesFirst: flag(q, "favfirst"), Each: flag(q, "each"), Facets: flag(q, "facets"), Limit: 100}
+			FavoritesFirst: flag(q, "favfirst"), Each: flag(q, "each"), Facets: flag(q, "facets"), Limit: 100,
+			Work: q.Get("work"), ComposerKey: q.Get("composer_key"), NoWork: flag(q, "nowork")}
 		if lq.Sort != "" && lq.Sort != "best" && lq.Sort != "az" && lq.Sort != "new" {
 			fail(w, 400, "sort must be best, az or new")
 			return

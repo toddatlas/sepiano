@@ -396,6 +396,37 @@ the pieces.
 - `TestWorksOnLibraryTSV` and `TestWorksSampleTSV` run over a dump of the
   library's names (`SE_LIBRARY_TSV`; never committed).
 
+### Browsing by composer and work (2026-12-06)
+
+The owner: in 50,000 pieces, finding things had become difficult, with
+scrolling in several directions (on a phone, rows of library buttons and
+filters that scroll sideways above a list of 48,000 that scrolls down).
+With the works known, the Library has a way in by composer and work:
+- **Composers** (a Library section, `GET /composers`): every composer,
+  spellings brought together ("Albeniz", "Albéniz", "Albéniz / Godowsky"),
+  the most pieces first or A to Z, with a box to find one.
+- **A composer's page** (`#/composer/KEY`, `GET /works?composer=KEY`): their
+  works grouped by kind (Sonatas, Études, Preludes …), each in the order of
+  its numbers, with its nickname and how many pieces; shortcuts to each
+  kind at the top; then the pieces whose work is not known.
+- **A work's page** (`#/work/ID`, `GET /works/{id}`, `GET
+  /pieces?view=rows&work=ID`): name, nickname, catalogue numbers, the sets
+  it belongs to and, for a set, its works; then every performance, best
+  first, playing one by one with Next and Previous through the list.
+- **Search** lists the works a search names (the 8 most recorded) above the
+  pieces.
+- **The piece inside a set** (the owner: whole-set recordings such as "24
+  Preludes, Op. 28" should be found by a piece in them, and the piece
+  highlighted): a search or a work's list finds the recordings of a whole
+  set that hold the piece, marked "Holds Prelude in D-flat major, Op. 28
+  No. 15 · “Raindrop”" (`Row.inside`). Only a title that names a set counts
+  ("24 Preludes", "Études", "Two Preludes from Op. 28"; not "Sonata in
+  E-flat major, Op. 27", which is pinned to Op. 27 No. 1 by its key), and a
+  part of a set holds only the numbers its title gives ("Nos. 15 and 24",
+  "Nos. 13-24"). Where in the recording the piece starts is not known yet.
+- Work ids are the composer and main number ("beethoven|op27.2"), the same
+  from one change of the library to the next.
+
 ## Who is playing: the Piano-e-Competition's pianists (2026-11-26)
 
 MAESTRO names no pianists, and ASAP only short codes. The owner asked for

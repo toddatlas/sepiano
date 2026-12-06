@@ -512,8 +512,13 @@ The owner listed several and asked to take them one at a time.
       reference) against the transcription of the CD, recorded at the
       piano with an iPhone, to learn what the converter gets wrong in
       sound (docs/AUDIO.md has the note-level comparison).
-- [ ] **Finding things in a library of 50,000**: browsing strains at this
-      size (scrolling in several directions).
+- [x] **Finding things in a library of 50,000**: browsing by composer and
+      work, works in search, and whole-set recordings found by a piece in
+      them (docs/LIBRARIES.md, "Browsing by composer and work"). Built and
+      tried in the simulator; not yet installed.
+- [ ] **Where a piece starts inside a whole-set recording**, so "Holds No.
+      15" can play from there (align its notes with a recording of the
+      piece alone).
 - [x] **Search by common names**, with the catalogues cross-referenced
       and each piece's common name shown (docs/LIBRARIES.md, "Finding a
       work by any of its names"). Asking Claude from the app was not

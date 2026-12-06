@@ -285,3 +285,90 @@ func TestWorksSampleTSV(t *testing.T) {
 	}
 	t.Logf("%d with a composer, %d with a work", n, with)
 }
+
+// Browsing: a whole set's recording is found by a piece in it, and says
+// which (Row.Inside); a work's list holds the set's recordings too;
+// composers bring spellings together; a composer's works come in order.
+func TestWorksInLibrary(t *testing.T) {
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]string{}
+	for i, x := range [][3]string{
+		{"set", "Chopin", "24 Preludes, Op. 28"},
+		{"p15", "Chopin", "Prelude in D-flat major, Op. 28 No. 15"},
+		{"p15q", "Chopin", `24 Préludes, Op.28: No.15 in D flat major "Raindrop"`},
+		{"p4", "Chopin", "Prelude Op. 28 No. 4"},
+		{"alb1", "Albeniz", "Asturias, Op. 47 No. 5"},
+		{"alb2", "Albéniz", "Tango, Op. 165 No. 2"},
+		{"alb3", "Albéniz", "Tango, Op. 165 No. 2 (again)"},
+		{"jazz", "Albéniz", "Improvisation"},
+		{"two", "Chopin", "Preludes, Op. 28, Nos. 6 & 11"},
+	} {
+		kb, lp, sp := set(t, 3+i)
+		p, _, err := l.AddSet(x[0], kb, lp, sp, OriginUpload, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, ti := x[1], x[2]
+		if _, err := l.Update(p.ID, Patch{Composer: &c, Title: &ti}); err != nil {
+			t.Fatal(err)
+		}
+		ids[x[0]] = p.ID
+	}
+	inside := func(pg Page) map[string]string {
+		m := map[string]string{}
+		for _, r := range pg.Rows {
+			m[r.Piece.ID] = ""
+			if r.Inside != nil {
+				m[r.Piece.ID] = r.Inside.ID
+			}
+		}
+		return m
+	}
+	got := inside(l.Query(Query{Q: "raindrop", Sort: "az"}))
+	want := map[string]string{ids["set"]: "chopin|op28.15", ids["p15"]: "", ids["p15q"]: ""}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("raindrop: %v, want %v", got, want)
+	}
+	if got := inside(l.Query(Query{Work: "chopin|op28.15", Sort: "az"})); !reflect.DeepEqual(got, want) {
+		t.Errorf("the work's list: %v, want %v", got, want)
+	}
+	cs := l.Composers()
+	var alb Composer
+	for _, c := range cs {
+		if c.Key == "albeniz" {
+			alb = c
+		}
+	}
+	if h := holdsOf("13-24"); len(h) != 12 || h[0] != "13" {
+		t.Errorf("holds 13-24: %v", h)
+	}
+	if h := holdsOf("15 and 24"); strings.Join(h, " ") != "15 24" {
+		t.Errorf("holds 15 and 24: %v", h)
+	}
+	if alb.Pieces != 4 || alb.Name != "Albéniz" || alb.Works != 2 {
+		t.Errorf("Albéniz: %+v (all %+v)", alb, cs)
+	}
+	if got := l.Query(Query{ComposerKey: "albeniz", NoWork: true}); got.Total != 1 || got.Rows[0].Piece.ID != ids["jazz"] {
+		t.Errorf("Albéniz, no work: %+v", got.Rows)
+	}
+	var names []string
+	for _, w := range l.Works("chopin", "", 0) {
+		names = append(names, w.Catalogue[0])
+	}
+	if strings.Join(names, ", ") != "Op. 28, Op. 28 No. 4, Op. 28 No. 15" {
+		t.Errorf("Chopin's works: %v", names)
+	}
+	if ws := l.Works("", "tango", 0); len(ws) != 1 || ws[0].Pieces != 2 || ws[0].Composer != "Albéniz" {
+		t.Errorf("tango: %+v", ws)
+	}
+	page, err := l.GetWork("chopin|op28")
+	if err != nil || len(page.Items) != 2 || page.Items[1].ID != "chopin|op28.15" {
+		t.Errorf("the set: %+v %v", page, err)
+	}
+	if page, _ := l.GetWork("chopin|op28.15"); len(page.PartOf) != 1 || page.PartOf[0].ID != "chopin|op28" || page.Nickname != "Raindrop" {
+		t.Errorf("No. 15: %+v", page)
+	}
+}

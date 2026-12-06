@@ -35,13 +35,20 @@ var worksTable string
 
 // Work is what the library knows of a piece's work.
 type Work struct {
-	Name      string   `json:"name"`                // "Piano Sonata No. 14 in C-sharp minor, Op. 27 No. 2"
-	Nickname  string   `json:"nickname,omitempty"`  // "Moonlight"
-	Nicknames []string `json:"nicknames,omitempty"` // every other name it goes by
-	Catalogue []string `json:"catalogue,omitempty"` // "Op. 27 No. 2", "K. 300i"
-	text      string   // its names and numbers, folded, for search
-	refs      []string // its catalogue keys ("op27.2"), for a number searched
-	kinds     []string // its numbers among its kind ("sonata 14"), for "Sonata No. 14" searched
+	ID          string   `json:"id"`                  // "beethoven|op27.2": its composer and main number
+	Composer    string   `json:"composer"`            // as most of its pieces spell it
+	ComposerKey string   `json:"composer_key"`        // "beethoven" (Composer.Key)
+	Kind        string   `json:"kind,omitempty"`      // "sonata", for grouping a composer's works
+	Pieces      int      `json:"pieces"`              // pieces of it in the library (not hidden)
+	Name        string   `json:"name"`                // "Piano Sonata No. 14 in C-sharp minor, Op. 27 No. 2"
+	Nickname    string   `json:"nickname,omitempty"`  // "Moonlight"
+	Nicknames   []string `json:"nicknames,omitempty"` // every other name it goes by
+	Catalogue   []string `json:"catalogue,omitempty"` // "Op. 27 No. 2", "K. 300i"
+	text        string   // its names and numbers, folded, for search
+	refs        []string // its catalogue keys ("op27.2"), for a number searched
+	kinds       []string // its numbers among its kind ("sonata 14"), for "Sonata No. 14" searched
+	fulls       []string // its keys with their composers
+	set         bool     // a set whose pieces are works of their own (worksIndex.items)
 }
 
 // curatedWork is one line of works.txt.
@@ -142,6 +149,37 @@ type catKeys struct {
 	genre  string   // the first kind of piece its title names
 	keysig string   // "db major"
 	quotes []string
+	holds  []string // part of a set: the numbers it holds ("Op. 28, Nos. 15 and 24")
+	set    bool     // its title names a set ("24 Preludes", "Études"), not one work
+}
+
+// reHolds is the numbers of a set a recording holds, after its number:
+// ", Nos. 15 and 24", " nos. 6 & 11", " (Nos. 13-24)".
+var reHolds = regexp.MustCompile(`(?i)^\s*[,:(]?\s*(?:nos|nrs|numbers)\.?\s*(\d{1,3}(?:\s*(?:,|&|and|-|–|to)\s*\d{1,3})*)`)
+
+var reHoldsSep = regexp.MustCompile(`\s*(?:,|&|and)\s*`)
+
+// holdsOf lists the numbers in "15 and 24", "6 & 11", "13-24".
+func holdsOf(s string) []string {
+	var out []string
+	parts := reHoldsSep.Split(s, -1)
+	for _, p := range parts {
+		lo, hi, isRange := strings.Cut(strings.NewReplacer("–", "-", " to ", "-").Replace(p), "-")
+		a, err1 := strconv.Atoi(strings.TrimSpace(lo))
+		if err1 != nil {
+			continue
+		}
+		b := a
+		if isRange {
+			if n, err := strconv.Atoi(strings.TrimSpace(hi)); err == nil && n >= a && n-a < 60 {
+				b = n
+			}
+		}
+		for n := a; n <= b; n++ {
+			out = append(out, strconv.Itoa(n))
+		}
+	}
+	return out
 }
 
 func readCatalogue(p *Piece) *catKeys {
@@ -155,7 +193,31 @@ func readCatalogue(p *Piece) *catKeys {
 	c.genre = firstGenre(f)
 	c.keysig = keySignature(f)
 	c.quotes = quotedNames(p.Title)
+	if r, ok := c.main(); ok && r.sub == "" {
+		c.set = isSet(p.Title[:r.start])
+		if m := reHolds.FindStringSubmatch(p.Title[r.end:]); m != nil {
+			c.holds = holdsOf(m[1])
+			c.set = true
+		}
+	}
 	return c
+}
+
+// holdsItem says whether a recording of a set holds one of its works:
+// all of them, unless its title names some ("Nos. 15 and 24").
+func (c *catKeys) holdsItem(item *Work) bool {
+	if !c.set {
+		return false // "Sonata in E-flat major, Op. 27": one of them
+	}
+	if len(c.holds) == 0 {
+		return true
+	}
+	for _, full := range item.fulls {
+		if d := strings.LastIndexByte(full, '.'); d > strings.IndexByte(full, '|') && slices.Contains(c.holds, full[d+1:]) {
+			return true
+		}
+	}
+	return false
 }
 
 // main is the ref a piece is filed under: one with a number in its set
@@ -208,8 +270,23 @@ func sysLabel(full string) string {
 // worksIndex is the library grouped into works: work[i] is the work of the
 // list index's piece i (-1: none known).
 type worksIndex struct {
-	work  []int32
-	works []Work
+	work      []int32
+	works     []Work
+	byID      map[string]int32
+	composers []Composer
+	// items: a set's works ("24 Preludes, Op. 28" → Op. 28 No. 1 … No. 24),
+	// so that a search for one finds the recordings of the whole set too
+	// (the owner, 2026-12-06: the piece "inside" should be found and shown).
+	items map[int32][]int32
+}
+
+// Composer is one composer of the library, spellings brought together
+// ("Albeniz", "Albéniz" and "Albéniz / Godowsky" are albeniz).
+type Composer struct {
+	Key    string `json:"key"`    // folded surname (composerParts)
+	Name   string `json:"name"`   // the spelling most of the pieces use
+	Pieces int    `json:"pieces"` // pieces (not hidden)
+	Works  int    `json:"works"`  // works known
 }
 
 // buildWorks groups ps (the list index's pieces) into works.
@@ -371,6 +448,24 @@ func buildWorks(ps []*Piece) worksIndex {
 	}
 
 	// Each piece's work.
+	// A set's works by their key, from the famous works' names ("Piano
+	// Sonata No. 13 in E-flat major", Op. 27 No. 1), when one alone has it.
+	itemByKey := map[string]string{} // "beethoven|op27|eb major" → its key
+	for i := range cur {
+		full := cur[i].keys[0]
+		d := strings.LastIndexByte(full, '.')
+		if d <= strings.IndexByte(full, '|') {
+			continue
+		}
+		if ks := keySignature(fold(cur[i].name)); ks != "" {
+			k := full[:d] + "|" + ks
+			if prev, ok := itemByKey[k]; ok && prev != full {
+				itemByKey[k] = "" // two in that key
+			} else if !ok {
+				itemByKey[k] = full
+			}
+		}
+	}
 	pieceNode := make([]int, len(ps))
 	refined := make([]bool, len(ps)) // a set's number made precise by its kind and number
 	for i, c := range cks {
@@ -382,6 +477,14 @@ func buildWorks(ps []*Piece) worksIndex {
 					if a := aliases[r.composer+"|"+g]; strings.HasPrefix(a, full+".") {
 						full, refined[i] = a, true
 						break
+					}
+				}
+				// "Sonata in E-flat major, Op. 27": the one in that key.
+				if !refined[i] && !c.set && c.keysig != "" {
+					if a := keyAliases[r.composer+"|"+c.genre+"|"+c.keysig]; strings.HasPrefix(a, full+".") {
+						full, refined[i] = a, true
+					} else if a := itemByKey[full+"|"+c.keysig]; a != "" {
+						full, refined[i] = a, true
 					}
 				}
 			}
@@ -440,7 +543,7 @@ func buildWorks(ps []*Piece) worksIndex {
 		r := find(pieceNode[i])
 		used[r] = true
 		g := gs[r]
-		if m, ok := c.main(); ok && !refined[i] {
+		if m, ok := c.main(); ok && !refined[i] && len(c.holds) == 0 {
 			if name := tidyName(ps[i].Title[:m.end]); name != "" {
 				g.names[name]++
 			}
@@ -460,10 +563,55 @@ func buildWorks(ps []*Piece) worksIndex {
 			aliasOf[find(n)] = append(aliasOf[find(n)], g)
 		}
 	}
+	// Sets whose pieces are works of their own ("24 Preludes, Op. 28" and
+	// Op. 28 No. 15): a name in quotes in the set's titles is one piece's
+	// ("Raindrop"), not the set's.
+	hasItems := map[string]bool{}
+	for full := range nodes {
+		if i := strings.LastIndexByte(full, '.'); i > strings.IndexByte(full, '|') {
+			hasItems[full[:i]] = true
+		}
+	}
 
-	wi := worksIndex{work: make([]int32, len(ps))}
-	workOf := map[int]int32{}
+	// Each work's id: its famous entry's main number, else its first
+	// number (opus numbers first), so that it stays the same from one
+	// change of the library to the next.
+	idOf := map[int]string{}
+	var roots []int
 	for r := range used {
+		g := gs[r]
+		id := ""
+		for _, n := range g.nodes {
+			if cw := curOf[n]; cw != nil {
+				if id == "" || !strings.HasPrefix(id, "*") || cw.keys[0] < id[1:] {
+					id = "*" + cw.keys[0]
+				}
+			}
+		}
+		if id != "" {
+			id = id[1:]
+		} else {
+			for _, n := range g.nodes {
+				k := keyOf[n]
+				comp, key, _ := strings.Cut(k, "|")
+				if id == "" {
+					id = k
+					continue
+				}
+				ic, ik, _ := strings.Cut(id, "|")
+				if keyOrder(key) < keyOrder(ik) || keyOrder(key) == keyOrder(ik) && comp < ic {
+					id = k
+				}
+			}
+		}
+		idOf[r] = id
+		roots = append(roots, r)
+	}
+	sort.Slice(roots, func(i, j int) bool { return idOf[roots[i]] < idOf[roots[j]] })
+
+	wi := worksIndex{work: make([]int32, len(ps)), byID: map[string]int32{}}
+	workOf := map[int]int32{}
+	for _, r := range roots {
 		g := gs[r]
 		var c *curatedWork
 		mainKey := ""
@@ -472,7 +620,19 @@ func buildWorks(ps []*Piece) worksIndex {
 				c = cw
 			}
 		}
-		w := Work{}
+		w := Work{ID: idOf[r]}
+		w.ComposerKey, _, _ = strings.Cut(w.ID, "|")
+		setOnly := true
+		for _, n := range g.nodes {
+			if !hasItems[keyOf[n]] {
+				setOnly = false
+			}
+			w.fulls = append(w.fulls, keyOf[n])
+		}
+		if setOnly {
+			g.quotes = nil
+			w.set = true
+		}
 		var keys []string
 		for _, n := range g.nodes {
 			_, key, _ := strings.Cut(keyOf[n], "|")
@@ -561,7 +721,9 @@ func buildWorks(ps []*Piece) worksIndex {
 		if w.Name == "" && w.Nickname == "" {
 			continue
 		}
+		w.Kind = firstGenre(fold(w.Name))
 		workOf[r] = int32(len(wi.works))
+		wi.byID[w.ID] = int32(len(wi.works))
 		wi.works = append(wi.works, w)
 	}
 	for i := range ps {
@@ -572,6 +734,98 @@ func buildWorks(ps []*Piece) worksIndex {
 			}
 		}
 	}
+	// A set's pieces, in their order.
+	itemsOf := map[string][]int32{} // "chopin|op28" → the works Op. 28 No. 1 …
+	for i := range wi.works {
+		for _, full := range wi.works[i].fulls {
+			if d := strings.LastIndexByte(full, '.'); d > strings.IndexByte(full, '|') {
+				itemsOf[full[:d]] = append(itemsOf[full[:d]], int32(i))
+			}
+		}
+	}
+	wi.items = map[int32][]int32{}
+	for i := range wi.works {
+		w := &wi.works[i]
+		if !w.set {
+			continue
+		}
+		var items []int32
+		for _, full := range w.fulls {
+			items = append(items, itemsOf[full]...)
+		}
+		slices.Sort(items)
+		items = slices.Compact(items)
+		sort.SliceStable(items, func(a, b int) bool {
+			return natCompare(fold(firstOr(wi.works[items[a]].Catalogue, wi.works[items[a]].Name)),
+				fold(firstOr(wi.works[items[b]].Catalogue, wi.works[items[b]].Name))) < 0
+		})
+		wi.items[int32(i)] = items
+	}
+
+	// Composers, with their spellings brought together, and each work's
+	// composer as most of its pieces spell it.
+	type spell struct {
+		names         map[string]int
+		pieces, works int
+	}
+	comps := map[string]*spell{}
+	workSpell := make([]map[string]int, len(wi.works))
+	for i, p := range ps {
+		c := cks[i]
+		if len(c.parts) == 0 || p.Hidden {
+			continue
+		}
+		s := comps[c.parts[0]]
+		if s == nil {
+			s = &spell{names: map[string]int{}}
+			comps[c.parts[0]] = s
+		}
+		s.pieces++
+		if !strings.ContainsAny(p.Composer, "/&,") {
+			s.names[p.Composer]++
+		}
+		if w := wi.work[i]; w >= 0 {
+			wi.works[w].Pieces++
+			if c.parts[0] == wi.works[w].ComposerKey {
+				if workSpell[w] == nil {
+					workSpell[w] = map[string]int{}
+				}
+				workSpell[w][p.Composer]++
+			}
+		}
+	}
+	best := func(m map[string]int) string {
+		b, n := "", 0
+		for k, c := range m {
+			if c > n || c == n && k < b {
+				b, n = k, c
+			}
+		}
+		return b
+	}
+	for i := range wi.works {
+		w := &wi.works[i]
+		if w.Composer = best(workSpell[i]); w.Composer == "" {
+			w.Composer = titleCase(w.ComposerKey)
+		}
+		if s := comps[w.ComposerKey]; s != nil {
+			s.works++
+		}
+	}
+	for k, s := range comps {
+		name := best(s.names)
+		if name == "" {
+			name = titleCase(k)
+		}
+		wi.composers = append(wi.composers, Composer{Key: k, Name: name, Pieces: s.pieces, Works: s.works})
+	}
+	sort.Slice(wi.composers, func(i, j int) bool {
+		a, b := wi.composers[i], wi.composers[j]
+		if a.Pieces != b.Pieces {
+			return a.Pieces > b.Pieces
+		}
+		return a.Key < b.Key
+	})
 	return wi
 }
 
@@ -679,6 +933,129 @@ func dedupe(ss []string) []string {
 		}
 	}
 	return out
+}
+
+// inSet is the work id when work wn is a set holding it, else nil.
+func (wi *worksIndex) inSet(id string, wn int32) *Work {
+	if wn < 0 {
+		return nil
+	}
+	for _, it := range wi.items[wn] {
+		if wi.works[it].ID == id {
+			return &wi.works[it]
+		}
+	}
+	return nil
+}
+
+func (pq *parsedQuery) empty() bool {
+	return len(pq.refs) == 0 && len(pq.kinds) == 0 && len(pq.words) == 0
+}
+
+// WorkPage is a work with the sets it belongs to and, for a set, its works.
+type WorkPage struct {
+	Work
+	PartOf []Work `json:"part_of"` // sets recorded whole that hold it ("24 Preludes, Op. 28")
+	Items  []Work `json:"items"`   // for a set, its works, in order
+}
+
+// GetWork returns the work with this id.
+func (l *Library) GetWork(id string) (WorkPage, error) {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	wi := &l.listIndex().works
+	n, ok := wi.byID[id]
+	if !ok {
+		return WorkPage{}, ErrNotFound
+	}
+	page := WorkPage{Work: wi.works[n], PartOf: []Work{}, Items: []Work{}}
+	for _, it := range wi.items[n] {
+		page.Items = append(page.Items, wi.works[it])
+	}
+	for s, items := range wi.items {
+		if slices.Contains(items, n) {
+			page.PartOf = append(page.PartOf, wi.works[s])
+		}
+	}
+	sort.Slice(page.PartOf, func(i, j int) bool { return page.PartOf[i].ID < page.PartOf[j].ID })
+	return page, nil
+}
+
+// Composers lists the library's composers, the most pieces first.
+func (l *Library) Composers() []Composer {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	return slices.Clone(l.listIndex().works.composers)
+}
+
+// Works lists works: a composer's (by Composer.Key), in the order of
+// their kinds and numbers; or those a search names (q), the most
+// recorded first; at most limit (0: all).
+func (l *Library) Works(composerKey, q string, limit int) []Work {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	wi := &l.listIndex().works
+	pq := parseQuery(q)
+	var out []Work
+	for i := range wi.works {
+		w := &wi.works[i]
+		if w.Pieces == 0 || composerKey != "" && w.ComposerKey != composerKey {
+			continue
+		}
+		if !pq.empty() && !pq.matchesWork(w) {
+			continue
+		}
+		out = append(out, *w)
+	}
+	if composerKey != "" && pq.empty() {
+		sort.SliceStable(out, func(i, j int) bool {
+			if c := natCompare(fold(firstOr(out[i].Catalogue, "~"+out[i].Name)), fold(firstOr(out[j].Catalogue, "~"+out[j].Name))); c != 0 {
+				return c < 0
+			}
+			return out[i].Name < out[j].Name
+		})
+	} else {
+		sort.SliceStable(out, func(i, j int) bool {
+			if out[i].Pieces != out[j].Pieces {
+				return out[i].Pieces > out[j].Pieces
+			}
+			return out[i].ID < out[j].ID
+		})
+	}
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	if out == nil {
+		out = []Work{}
+	}
+	return out
+}
+
+// matchesWork says whether a work answers a search by itself: its
+// numbers, and every word among its names or its composer's.
+func (pq *parsedQuery) matchesWork(w *Work) bool {
+	if len(pq.refs) > 0 && !w.hasRefs(pq.refs) {
+		return false
+	}
+	for _, kind := range pq.kinds {
+		if !slices.Contains(w.kinds, kind) {
+			return false
+		}
+	}
+	comp := fold(w.Composer)
+	for _, x := range pq.words {
+		if !strings.Contains(w.text, x) && !strings.Contains(comp, x) {
+			return false
+		}
+	}
+	return true
+}
+
+func firstOr(ss []string, or string) string {
+	if len(ss) > 0 {
+		return ss[0]
+	}
+	return or
 }
 
 func titleCase(s string) string {

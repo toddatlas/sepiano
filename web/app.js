@@ -1282,6 +1282,9 @@ const ROUTES = [
   { name: 'albums', re: /^\/albums$/, tab: 'library', title: 'Albums', screen: albumsScreen },
   { name: 'playlists', re: /^\/playlists$/, tab: 'library', title: 'Play lists', screen: playlistsScreen },
   { name: 'recordings', re: /^\/recordings$/, tab: 'library', title: 'Recordings', screen: recordingsScreen },
+  { name: 'composers', re: /^\/composers$/, tab: 'library', title: 'Composers', screen: composersScreen },
+  { name: 'composer', re: /^\/composer\/([^/]+)$/, tab: 'library', title: 'Composer', back: { href: '#/composers', label: 'Composers' }, screen: composerScreen },
+  { name: 'work', re: /^\/work\/([^/]+)$/, tab: 'library', title: 'Work', back: true, screen: workScreen },
   { name: 'album', re: /^\/album\/([^/]+)$/, tab: 'library', title: 'Album', back: { href: '#/albums', label: 'Albums' }, screen: albumScreen },
   { name: 'playlist', re: /^\/playlist\/([^/]+)$/, tab: 'library', title: 'Play list', back: { href: '#/playlists', label: 'Play lists' }, screen: playlistScreen },
   { name: 'piece', re: /^\/piece\/([^/]+)$/, tab: 'library', title: 'Piece', back: true, screen: pieceScreen },
@@ -1303,6 +1306,7 @@ const ROUTES = [
 // The segmented control at the top of the library: [route name, hash, label].
 const LIB_SECTIONS = [
   ['library', '#/library', 'Pieces'],
+  ['composers', '#/composers', 'Composers'],
   ['favorites', '#/favorites', 'Favorites'],
   ['albums', '#/albums', 'Albums'],
   ['playlists', '#/playlists', 'Play lists'],
@@ -2259,10 +2263,11 @@ function libraryScreen(root, _params, ctx, opts = {}) {
       const albumQuery = new URLSearchParams();
       if (q) albumQuery.set('q', q);
       if (favs) albumQuery.set('favorite', '1');
-      const [page, al, pl] = await Promise.all([
+      const [page, al, pl, wk] = await Promise.all([
         api('GET', query('rows', 0, Math.max(LIB_PAGE, keep || 0))),
         withColls ? api('GET', '/albums?' + albumQuery.toString()).catch(() => null) : null,
         withColls ? api('GET', '/playlists').catch(() => null) : null,
+        q && !favs ? api('GET', '/works?limit=8&q=' + encodeURIComponent(q)).catch(() => null) : null,
       ]);
       if (!alive || my !== seq) return;
       if (st.hidden && !page.hidden) { // nothing hidden any more: back to the list
@@ -2272,7 +2277,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
       }
       let lists = (pl && pl.playlists) || [];
       if (favs) lists = lists.filter((p) => p.favorite);
-      colls = withColls ? { albums: (al && al.albums) || [], playlists: matchPlaylists(q, lists) } : null;
+      colls = withColls ? { albums: (al && al.albums) || [], playlists: matchPlaylists(q, lists), works: (wk && wk.works) || [] } : null;
       rows = page.rows || [];
       total = page.total || 0;
       facets = page.facets || {};
@@ -2371,13 +2376,16 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     const collFirst = withFavFirst(() => 0);
     const albums = ((colls && colls.albums) || []).slice().sort(collFirst);
     const lists = ((colls && colls.playlists) || []).slice().sort(collFirst);
-    const found = albums.length || lists.length
+    const works = (colls && colls.works) || [];
+    const found = albums.length || lists.length || works.length > 0
       ? [
-        albums.length && h('h2', { class: 'list-head' }, albums.length === 1 ? '1 album' : `${albums.length} albums`),
-        albums.length && h('ul', { class: 'list', role: 'list' }, albums.map(albumRow)),
-        lists.length && h('h2', { class: 'list-head' }, lists.length === 1 ? '1 folder or play list' : `${lists.length} folders and play lists`),
-        lists.length && h('ul', { class: 'list', role: 'list' }, lists.map(playlistRow)),
-        rows.length && h('h2', { class: 'list-head' }, 'Pieces'),
+        works.length > 0 && h('h2', { class: 'list-head' }, works.length === 1 ? '1 work' : `Works (${works.length >= 8 ? 'the 8 most recorded' : works.length})`),
+        works.length > 0 && h('ul', { class: 'list', role: 'list' }, works.map((w) => workRow(w))),
+        albums.length > 0 && h('h2', { class: 'list-head' }, albums.length === 1 ? '1 album' : `${albums.length} albums`),
+        albums.length > 0 && h('ul', { class: 'list', role: 'list' }, albums.map(albumRow)),
+        lists.length > 0 && h('h2', { class: 'list-head' }, lists.length === 1 ? '1 folder or play list' : `${lists.length} folders and play lists`),
+        lists.length > 0 && h('ul', { class: 'list', role: 'list' }, lists.map(playlistRow)),
+        rows.length > 0 && h('h2', { class: 'list-head' }, 'Pieces'),
       ]
       : [];
     if (!rows.length && !found.length) {
@@ -2447,7 +2455,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
       }, icon('play')));
   }
 
-  function row({ piece: p, count, work }) {
+  function row({ piece: p, count, work, inside }) {
     const sub = byline(p);
     const wl = workLine(p.title, work);
     const box = selecting && h('input', { type: 'checkbox', 'aria-label': `Select ${p.title || 'Untitled'}`, checked: picked.has(p.id),
@@ -2456,7 +2464,8 @@ function libraryScreen(root, _params, ctx, opts = {}) {
       box && h('label', { class: 'rec-check' }, box),
       h('a', { class: 'row-main', href: pieceHref(p.id) },
         h('span', { class: 'row-title' }, p.title || 'Untitled'),
-        wl && h('span', { class: 'row-work' }, wl),
+        inside && h('span', { class: 'row-inside' }, 'Holds ', workLabel(inside)),
+        !inside && wl && h('span', { class: 'row-work' }, wl),
         sub && h('span', { class: 'row-sub' }, sub),
         p.source_name && h('span', { class: 'row-file' }, p.source_name),
         h('span', { class: 'row-meta' },
@@ -2863,6 +2872,191 @@ function collectionListScreen(root, ctx, cfg) {
   };
 }
 
+// ====================================================== Composers and works
+// Browsing by composer and by work (library/works.go; the owner,
+// 2026-12-06: in 50,000 pieces, finding things had become difficult). A
+// composer's page groups their works by kind; a work's page lists every
+// performance of it, best first, and the recordings of a whole set that
+// hold it.
+
+function workHref(id) { return '#/work/' + encodeURIComponent(id); }
+function composerHref(key) { return '#/composer/' + encodeURIComponent(key); }
+function workLabel(w) { return [w.name, w.nickname && `“${w.nickname}”`].filter(Boolean).join(' · '); }
+function piecesText(n) { return n === 1 ? '1 piece' : `${(n || 0).toLocaleString()} pieces`; }
+
+const KIND_HEADS = {
+  sonata: 'Sonatas', sonatina: 'Sonatinas', etude: 'Études', prelude: 'Preludes', 'prelude and fugue': 'Preludes and fugues',
+  nocturne: 'Nocturnes', waltz: 'Waltzes', mazurka: 'Mazurkas', polonaise: 'Polonaises', ballade: 'Ballades', scherzo: 'Scherzos',
+  impromptu: 'Impromptus', rhapsody: 'Rhapsodies', 'hungarian rhapsody': 'Hungarian Rhapsodies', 'hungarian dance': 'Hungarian Dances',
+  fantasy: 'Fantasies', suite: 'Suites', 'english suite': 'English Suites', 'french suite': 'French Suites', partita: 'Partitas',
+  invention: 'Inventions', sinfonia: 'Sinfonias', intermezzo: 'Intermezzi', concerto: 'Concertos', 'transcendental etude': 'Transcendental Études',
+  'concert etude': 'Concert Études', 'etude-tableau': 'Études-tableaux', 'moment musical': 'Moments musicaux', 'song without words': 'Songs without words',
+  'lyric piece': 'Lyric Pieces', caprice: 'Caprices', romance: 'Romances', fugue: 'Fugues', bagatelle: 'Bagatelles', rondo: 'Rondos',
+};
+function kindHead(k) { return KIND_HEADS[k] || (k ? k.charAt(0).toUpperCase() + k.slice(1) + 's' : 'Other works'); }
+
+// A work in a list: its name, nickname, composer and how many pieces.
+function workRow(w, withComposer = true) {
+  return h('li', { class: 'row' },
+    h('a', { class: 'row-main', href: workHref(w.id) },
+      h('span', { class: 'row-title' }, w.name || w.nickname || 'Untitled'),
+      w.nickname && w.name && h('span', { class: 'row-work' }, `“${w.nickname}”`),
+      h('span', { class: 'row-sub' }, [withComposer && w.composer, piecesText(w.pieces)].filter(Boolean).join(' · '))));
+}
+
+// A piece in a composer's or a work's list. `context` gives Next and
+// Previous the list it was chosen from.
+function pieceListRow({ piece: p, count, work, inside }, context) {
+  const wl = workLine(p.title, work);
+  return h('li', { class: 'row', 'data-id': p.id },
+    h('a', { class: 'row-main', href: pieceHref(p.id) },
+      h('span', { class: 'row-title' }, p.title || 'Untitled'),
+      inside && h('span', { class: 'row-inside' }, 'Holds ', workLabel(inside)),
+      !inside && wl && h('span', { class: 'row-work' }, wl),
+      byline(p) && h('span', { class: 'row-sub' }, byline(p)),
+      p.source_name && h('span', { class: 'row-file' }, p.source_name),
+      h('span', { class: 'row-meta' },
+        fmtTime(p.duration_ms),
+        p.award && h('span', { class: 'hint-pill award-pill', title: p.award }, shortAward(p.award)),
+        p.grade && p.grade !== 'native' && h('span', { class: 'hint-pill grade-pill', title: p.grade_why || '' }, GRADES[p.grade] || p.grade),
+        count > 1 && h('span', { class: 'hint-pill' }, `${count} renderings`))),
+    starButton('piece', p.id, p, `“${p.title || 'Untitled'}”`),
+    h('button', { class: 'row-play', type: 'button', 'aria-label': `Play ${p.title || 'this piece'}`,
+      onclick: (e) => playPiece(p.id, e.currentTarget, context()) }, icon('play')));
+}
+
+// A list of pieces fetched a page at a time from /pieces?view=rows&… (the
+// params), with "Show more".
+function pagedPieces(params, title) {
+  const list = h('ul', { class: 'list', role: 'list' });
+  const more = h('button', { class: 'btn', type: 'button', hidden: true }, 'Show more');
+  let rows = [];
+  let total = 0;
+  const context = () => listContext(title, rows.map((r) => r.piece.id));
+  async function page() {
+    more.disabled = true;
+    const p = new URLSearchParams(params);
+    p.set('view', 'rows');
+    p.set('offset', String(rows.length));
+    p.set('limit', String(LIB_PAGE));
+    const pg = await api('GET', '/pieces?' + p.toString());
+    rows = rows.concat(pg.rows || []);
+    total = pg.total || 0;
+    list.append(...(pg.rows || []).map((r) => pieceListRow(r, context)));
+    more.hidden = rows.length >= total;
+    more.disabled = false;
+    return pg;
+  }
+  more.addEventListener('click', () => page().catch((err) => toast(err.message, 'error')));
+  return { list, more, page, total: () => total };
+}
+
+function composersScreen(root) {
+  let alive = true;
+  let all = null;
+  const st = composersScreen.state || (composersScreen.state = { q: '', sort: 'pieces' });
+  const search = h('input', { class: 'search', type: 'search', placeholder: 'Find a composer…', 'aria-label': 'Find a composer',
+    autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', value: st.q });
+  const sortSel = h('select', { class: 'chip-select', 'aria-label': 'Order' },
+    h('option', { value: 'pieces' }, 'Most pieces first'), h('option', { value: 'az' }, 'A to Z'));
+  sortSel.value = st.sort;
+  const countEl = h('p', { class: 'muted small list-count' });
+  const list = h('ul', { class: 'list', role: 'list' });
+  const note = h('p', { class: 'muted small center', hidden: true });
+  root.append(...libraryHead('composers'),
+    h('div', { class: 'search-wrap' }, icon('search', 'icon search-icon'), search),
+    h('div', { class: 'filters' }, h('label', { class: 'chip' }, sortSel)),
+    countEl, list, note);
+  search.addEventListener('input', debounce(() => { st.q = search.value; render(); }, 150));
+  sortSel.addEventListener('change', () => { st.sort = sortSel.value; render(); });
+  api('GET', '/composers').then((r) => { if (alive) { all = r.composers || []; render(); } },
+    (err) => fill(list, h('li', { class: 'empty small' }, h('p', { class: 'empty-text' }, `Could not load the composers. ${err.message}`))));
+
+  function render() {
+    if (!all) return;
+    const words = fold(st.q).split(/\s+/).filter(Boolean);
+    let cs = all.filter((c) => words.every((w) => fold(c.name).includes(w) || c.key.includes(w)));
+    if (st.sort === 'az') cs = cs.slice().sort((a, b) => fold(a.name).localeCompare(fold(b.name)));
+    setText(countEl, cs.length === 1 ? '1 composer' : `${cs.length.toLocaleString()} composers`);
+    const shown = cs.slice(0, 400);
+    fill(list, ...shown.map((c) => h('li', { class: 'row' },
+      h('a', { class: 'row-main', href: composerHref(c.key) },
+        h('span', { class: 'row-title' }, c.name),
+        h('span', { class: 'row-sub' }, [piecesText(c.pieces), c.works ? (c.works === 1 ? '1 work' : `${c.works.toLocaleString()} works`) : ''].filter(Boolean).join(' · '))))));
+    note.hidden = cs.length <= shown.length;
+    setText(note, `The first ${shown.length} are shown; type a name to find the others.`);
+  }
+  return { unmount() { alive = false; } };
+}
+
+function composerScreen(root, [rawKey]) {
+  let alive = true;
+  const key = decodeURIComponent(rawKey);
+  const others = pagedPieces({ composer_key: key, nowork: '1', sort: 'az', best: '1', favfirst: '1' }, 'Other pieces');
+  root.append(h('p', { class: 'muted center' }, 'Loading…'));
+  Promise.all([api('GET', '/composers'), api('GET', '/works?composer=' + encodeURIComponent(key)), others.page()]).then(([cs, ws]) => {
+    if (!alive) return;
+    const c = (cs.composers || []).find((x) => x.key === key) || { key, name: key, pieces: 0, works: 0 };
+    document.title = `${c.name} · Piano`;
+    const works = ws.works || [];
+    // Kinds with the most works first; "Other works" last.
+    const groups = new Map();
+    for (const w of works) {
+      const k = w.kind || '';
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(w);
+    }
+    const kinds = [...groups.keys()].sort((a, b) => (a === '') - (b === '') || groups.get(b).length - groups.get(a).length || a.localeCompare(b));
+    fill(root,
+      h('header', { class: 'piece-head' },
+        h('h1', { class: 'piece-title' }, c.name),
+        h('p', { class: 'piece-performer' }, [piecesText(c.pieces), works.length ? (works.length === 1 ? '1 work known' : `${works.length.toLocaleString()} works known`) : ''].filter(Boolean).join(' · '))),
+      kinds.length > 1 && h('nav', { class: 'kind-jump', 'aria-label': 'Kinds of work' },
+        kinds.map((k) => h('a', { class: 'chip chip-toggle', href: '#', onclick: (e) => { e.preventDefault(); root.querySelector(`[data-kind="${CSS.escape(k)}"]`)?.scrollIntoView({ behavior: 'smooth' }); } },
+          kindHead(k), h('span', { class: 'lib-count-n' }, String(groups.get(k).length))))),
+      ...kinds.flatMap((k) => [
+        h('h2', { class: 'list-head', 'data-kind': k }, kindHead(k)),
+        h('ul', { class: 'list', role: 'list' }, groups.get(k).map((w) => workRow(w, false))),
+      ]),
+      others.total() > 0 && h('h2', { class: 'list-head' }, `Other pieces (${others.total().toLocaleString()})`),
+      others.total() > 0 && h('p', { class: 'muted small' }, 'Pieces whose work the library does not know.'),
+      others.total() > 0 && others.list,
+      others.more);
+  }, (err) => { if (alive) fill(root, notFound('Composer not found', err.message, '#/composers', 'Composers')); });
+  return { unmount() { alive = false; } };
+}
+
+function workScreen(root, [rawId]) {
+  let alive = true;
+  const id = decodeURIComponent(rawId);
+  root.append(h('p', { class: 'muted center' }, 'Loading…'));
+  let pieces = null;
+  api('GET', '/works/' + encodeURIComponent(id)).then(async (w) => {
+    if (!alive) return;
+    document.title = `${w.nickname || w.name} · Piano`;
+    pieces = pagedPieces({ work: id, sort: 'az', best: '1', favfirst: '1' }, w.nickname ? `“${w.nickname}”` : w.name);
+    await pieces.page();
+    if (!alive) return;
+    const total = pieces.total();
+    fill(root,
+      h('header', { class: 'piece-head' },
+        h('h1', { class: 'piece-title' }, w.name || w.nickname),
+        w.nickname && w.name && h('p', { class: 'piece-work' }, `“${w.nickname}”`),
+        h('p', { class: 'piece-composer' }, h('a', { href: composerHref(w.composer_key) }, w.composer))),
+      metaList([
+        ['Catalogue', (w.catalogue || []).join(' · ')],
+        ['Also called', (w.nicknames || []).map((n) => `“${n}”`).join(' · ')],
+        ['Part of', (w.part_of || []).length ? h('span', {}, ...w.part_of.flatMap((s, i) => [i ? ' · ' : '', h('a', { href: workHref(s.id) }, workLabel(s))])) : ''],
+      ]),
+      (w.items || []).length > 0 && h('h2', { class: 'list-head' }, `In this set (${w.items.length})`),
+      (w.items || []).length > 0 && h('ul', { class: 'list', role: 'list' }, w.items.map((x) => workRow(x, false))),
+      h('h2', { class: 'list-head' }, total === 1 ? '1 performance' : `${total.toLocaleString()} performances`),
+      (w.part_of || []).length > 0 && h('p', { class: 'muted small' }, 'Best first. Recordings of the whole set that hold it are marked.'),
+      pieces.list, pieces.more);
+  }, (err) => { if (alive) fill(root, notFound('Work not found', err.message, '#/composers', 'Composers')); });
+  return { unmount() { alive = false; } };
+}
+
 // One track of an album or play list. Tapping it opens the piece; its play
 // button plays the album or play list from this track (`body`).
 function trackRow({ index, num, piece: p, sub, pill, body }) {
@@ -3216,8 +3410,8 @@ function pieceScreen(root, [id]) {
     fill(root,
       h('header', { class: 'piece-head' },
         h('h1', { class: 'piece-title' }, p.title || 'Untitled'),
-        wl && h('p', { class: 'piece-work' }, wl),
-        p.composer && h('p', { class: 'piece-composer' }, p.composer),
+        wl && h('p', { class: 'piece-work' }, h('a', { href: workHref(w.id) }, wl)),
+        p.composer && h('p', { class: 'piece-composer' }, w ? h('a', { href: composerHref(w.composer_key) }, p.composer) : p.composer),
         p.performer && h('p', { class: 'piece-performer' }, p.performer)),
       p.hidden && h('p', { class: 'message message-info hidden-note' }, 'Hidden from the library and search. ',
         h('button', { class: 'btn btn-small', type: 'button', onclick: () => setHidden(false) }, 'Show it again')),
@@ -3227,7 +3421,7 @@ function pieceScreen(root, [id]) {
         h('button', { class: 'btn btn-large', type: 'button', onclick: startEdit }, icon('edit'), 'Edit'),
         h('button', { class: 'btn btn-large', type: 'button', onclick: () => addToPlaylist([id], `“${p.title || 'Untitled'}”`) }, icon('plus'), 'Add to play list')),
       metaList([
-        ['Work', w ? [w.name, w.nickname && `“${w.nickname}”`].filter(Boolean).join(' · ') : ''],
+        ['Work', w ? h('a', { href: workHref(w.id) }, workLabel(w)) : ''],
         ['Catalogue', w && w.catalogue ? w.catalogue.join(' · ') : ''],
         ['Also called', w && w.nicknames ? w.nicknames.map((n) => `“${n}”`).join(' · ') : ''],
         ['Album', p.album ? h('a', { href: albumHref(p.album) }, p.track ? `${p.album}, track ${p.track}` : p.album) : ''],

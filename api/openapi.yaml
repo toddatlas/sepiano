@@ -522,6 +522,9 @@ paths:
         - { name: favfirst, in: query, schema: { type: string, enum: ["1"] }, description: "With `view`: starred rows first" }
         - { name: each, in: query, schema: { type: string, enum: ["1"] }, description: "With `view`: every piece its own row" }
         - { name: facets, in: query, schema: { type: string, enum: ["1"] }, description: "With `view=rows`: the filter menus' values with counts, each among the pieces the other filters leave" }
+        - { name: work, in: query, schema: { type: string }, description: "With `view`: pieces of this work (`Work.id`), and recordings of a whole set that hold it (their rows' `inside`)" }
+        - { name: composer_key, in: query, schema: { type: string }, description: "With `view`: pieces by this composer, whatever the spelling (`Composer.key`)" }
+        - { name: nowork, in: query, schema: { type: string, enum: ["1"] }, description: "With `view`: pieces of no known work" }
         - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 0 } }
       responses:
@@ -573,6 +576,40 @@ paths:
                   errors: { type: array, items: { type: object, properties: { name: { type: string }, error: { type: string } } } }
         "400": { $ref: "#/components/responses/Error" }
 
+  /composers:
+    get:
+      summary: The composers, the most pieces first
+      description: "For browsing by composer (library/works.go). Spellings are brought together: Albeniz, Albéniz and Albéniz / Godowsky are one."
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { composers: { type: array, items: { $ref: "#/components/schemas/Composer" } } } } } } }
+  /works:
+    get:
+      summary: A composer's works, or the works a search names
+      parameters:
+        - { name: composer, in: query, schema: { type: string }, description: "Composer.key: their works, in the order of their numbers" }
+        - { name: q, in: query, schema: { type: string }, description: "Works answering a search (as GET /pieces q), the most recorded first" }
+        - { name: limit, in: query, schema: { type: integer, minimum: 0 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { works: { type: array, items: { $ref: "#/components/schemas/Work" } } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /works/{id}:
+    get:
+      summary: One work, the sets it belongs to, and a set's works
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Work"
+                  - type: object
+                    properties:
+                      part_of: { type: array, items: { $ref: "#/components/schemas/Work" }, description: "Sets recorded whole that hold it (24 Preludes, Op. 28)" }
+                      items: { type: array, items: { $ref: "#/components/schemas/Work" }, description: "For a set, its works in order" }
+        "404": { $ref: "#/components/responses/Error" }
   /pieces/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -1691,6 +1728,7 @@ components:
               piece: { $ref: "#/components/schemas/Piece" }
               count: { type: integer, description: The performance's renderings (1 for most) }
               work: { $ref: "#/components/schemas/Work" }
+              inside: { $ref: "#/components/schemas/Work", description: "A recording of a whole set found by one of its pieces (\"24 Preludes, Op. 28\" for \"raindrop\", or a work's list): that piece" }
         total: { type: integer, description: Rows in the whole list }
         offset: { type: integer }
         hidden: { type: integer, description: Hidden pieces the search matches, whatever `hidden` asks for }
@@ -1710,10 +1748,23 @@ components:
         them ("Op.142, D.935"), numbers among a kind ("Sonata No. 14"),
         nicknames in quotes, and a table of famous works (library/works.txt).
       properties:
+        id: { type: string, description: "Its composer and main number: beethoven|op27.2" }
+        composer: { type: string, description: As most of its pieces spell it }
+        composer_key: { type: string, description: "Composer.key" }
+        kind: { type: string, description: "sonata, etude, prelude …, for grouping a composer's works" }
+        pieces: { type: integer, description: Pieces of it in the library (not hidden) }
         name: { type: string, description: "Piano Sonata No. 14 in C-sharp minor, Op. 27 No. 2" }
         nickname: { type: string, description: "Moonlight" }
         nicknames: { type: array, items: { type: string }, description: Other names it goes by }
         catalogue: { type: array, items: { type: string }, description: "Its numbers: Op. 142 No. 1, D. 935 No. 1" }
+
+    Composer:
+      type: object
+      properties:
+        key: { type: string, description: "Folded surname, spellings brought together (albeniz)" }
+        name: { type: string, description: The spelling most pieces use }
+        pieces: { type: integer }
+        works: { type: integer, description: Works known }
 
     AlbumSummary:
       type: object

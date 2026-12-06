@@ -1229,3 +1229,22 @@ docs/ROADMAP.md, to be taken one at a time.
 - Tested: `TestCatRefs`, `TestWorksLearn`, Best first with favorites in
   `TestQuery` and `TestBestFirstTiersAndLibraries`; in the simulator with
   2,500 real pieces.
+- **Installed on the Pi** (81b2f3e, 2026-12-06 11:23, with the owner's OK,
+  the piano idle): started in 3.6 s; searches answer in 0.02–0.08 s.
+
+## Status (2026-12-06, later: browsing by composer and work)
+
+The owner asked for this next while away for an hour ("continue with the
+next efforts"), and added that whole-set recordings ("24 Preludes, Op. 28")
+should be found by a piece in them, highlighted.
+- Library → **Composers**, a composer's page (works by kind), a work's page
+  (every performance best first, sets it belongs to), works listed in
+  search, and "Holds …" on whole-set recordings found by a piece
+  (`Row.inside`; docs/LIBRARIES.md, "Browsing by composer and work").
+  `GET /composers`, `GET /works`, `GET /works/{id}`; `/pieces` takes
+  `work`, `composer_key`, `nowork`.
+- Fixed with it: a set's titles no longer give the set a nickname that is
+  one of its pieces' ("24 Preludes, Op. 28" «Raindrop»).
+- Tested: `TestWorksInLibrary`; in the simulator with 2,500 real pieces, on
+  a computer and a phone layout. **Not installed**: waits for the owner.
+

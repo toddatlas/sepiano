@@ -278,11 +278,16 @@ type Query struct {
 	// BestFirst keeps the best on top (rank: the tiers, then the bands),
 	// the chosen order within; FavoritesFirst puts starred rows first
 	// within each tier (with BestFirst), or above all (without).
-	BestFirst           bool
-	FavoritesFirst      bool
-	Each                bool // every piece its own row; otherwise one row per performance
-	Offset, Limit       int  // Limit 0: all
-	Facets              bool // the filter menus' values and counts
+	BestFirst      bool
+	FavoritesFirst bool
+	Each           bool // every piece its own row; otherwise one row per performance
+	Offset, Limit  int  // Limit 0: all
+	Facets         bool // the filter menus' values and counts
+	// Work: pieces of this work only (Work.ID), and recordings of a whole
+	// set that holds it (Row.Inside). ComposerKey: pieces by this composer,
+	// whatever the spelling (Composer.Key). NoWork: pieces of no known work.
+	Work, ComposerKey   string
+	NoWork              bool
 	preferredInstrument string
 	collections         map[string]bool
 }
@@ -294,6 +299,9 @@ type Row struct {
 	Piece Piece `json:"piece"`
 	Count int   `json:"count"`
 	Work  *Work `json:"work,omitempty"` // the work it plays, when known (works.go)
+	// Inside: for a recording of a whole set found by one of its pieces
+	// ("24 Preludes, Op. 28" for "raindrop"), the piece searched for.
+	Inside *Work `json:"inside,omitempty"`
 }
 
 // Facet is one value of a filter menu and how many pieces have it, given
@@ -393,6 +401,7 @@ type cachedList struct {
 	rows   []*Piece
 	counts []int
 	works  []*Work // each row's work, or nil
+	inside []*Work // each row's piece found inside it (Row.Inside), or nil
 	hidden int
 	facets map[string][]Facet
 	used   time.Time
@@ -404,6 +413,7 @@ func (q Query) cacheKey() string {
 	return strings.Join([]string{q.Q, q.Composer, q.Performer, q.Instrument, q.Origin, q.Grade, strings.Join(q.Collections, "\x01"),
 		strconv.FormatBool(q.Favorite), strconv.FormatBool(q.Recorded), q.Hidden, q.Sort, strconv.FormatBool(q.BestFirst),
 		strconv.FormatBool(q.FavoritesFirst), strconv.FormatBool(q.Each),
+		q.Work, q.ComposerKey, strconv.FormatBool(q.NoWork),
 		q.preferredInstrument}, "\x00")
 }
 
@@ -452,7 +462,7 @@ func (l *Library) Query(q Query) Page {
 	page.Offset = from
 	l.mu.RLock()
 	for i := from; i < to; i++ {
-		page.Rows = append(page.Rows, Row{Piece: *hit.rows[i], Count: hit.counts[i], Work: hit.works[i]})
+		page.Rows = append(page.Rows, Row{Piece: *hit.rows[i], Count: hit.counts[i], Work: hit.works[i], Inside: hit.inside[i]})
 	}
 	l.mu.RUnlock()
 	return page
@@ -472,6 +482,7 @@ func (l *Library) makeList(q Query) cachedList {
 	defer l.mu.RUnlock()
 	idx := l.listIndex()
 	wi := &idx.works
+	var insideOf map[int32]*Work // a set's recording: the piece searched for in it
 	n := len(idx.ps)
 	const coll, inst = facetCollection, facetInstrument
 	// The filters as value numbers: -1 not set; -2 a value no piece has.
@@ -526,11 +537,41 @@ func (l *Library) makeList(q Query) cachedList {
 			continue
 		}
 		var work *Work
-		if w := wi.work[i]; w >= 0 {
-			work = &wi.works[w]
+		wn := wi.work[i]
+		if wn >= 0 {
+			work = &wi.works[wn]
+		}
+		if q.NoWork && work != nil || q.ComposerKey != "" && (len(k.cat.parts) == 0 || k.cat.parts[0] != q.ComposerKey) {
+			continue
+		}
+		if q.Work != "" && (work == nil || work.ID != q.Work) {
+			it := wi.inSet(q.Work, wn)
+			if it == nil || !k.cat.holdsItem(it) {
+				continue
+			}
+			if insideOf == nil {
+				insideOf = map[int32]*Work{}
+			}
+			insideOf[int32(i)] = it
 		}
 		if !pq.matches(k, work) {
-			continue
+			// A whole set's recording, found by a piece in it.
+			found := false
+			if wn >= 0 && !pq.empty() {
+				for _, it := range wi.items[wn] {
+					if k.cat.holdsItem(&wi.works[it]) && pq.matches(k, &wi.works[it]) {
+						if insideOf == nil {
+							insideOf = map[int32]*Work{}
+						}
+						insideOf[int32(i)] = &wi.works[it]
+						found = true
+						break
+					}
+				}
+			}
+			if !found {
+				continue
+			}
 		}
 		if p.Hidden {
 			out.hidden++
@@ -632,11 +673,13 @@ func (l *Library) makeList(q Query) cachedList {
 	out.rows = make([]*Piece, len(rows))
 	out.counts = make([]int, len(rows))
 	out.works = make([]*Work, len(rows))
+	out.inside = make([]*Work, len(rows))
 	for i, r := range rows {
 		out.rows[i], out.counts[i] = idx.ps[r.az], int(r.n)
 		if w := wi.work[r.az]; w >= 0 {
 			out.works[i] = &wi.works[w]
 		}
+		out.inside[i] = insideOf[r.az]
 	}
 	// The facets, their values already in order.
 	out.facets = map[string][]Facet{}

@@ -832,6 +832,23 @@ dialog.confirm[open] {
   color: var(--ink-2);
   overflow-wrap: anywhere;
 }
+/* A whole set's recording found by a piece in it: which piece. */
+.row-inside {
+  align-self: flex-start;
+  margin: 2px 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.35;
+  background: var(--accent-soft, rgba(196, 160, 90, 0.18));
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.piece-work a, .piece-composer a { color: inherit; }
+/* A composer's kinds of work, to jump to. */
+.kind-jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.kind-jump .chip { align-items: center; min-height: 36px; text-decoration: none; font-size: 14px; }
+.kind-jump .lib-count-n { margin-left: 6px; opacity: 0.7; }
 .row-sub {
   font-size: 14px;
   color: var(--ink-2);
