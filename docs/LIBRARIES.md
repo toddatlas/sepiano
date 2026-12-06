@@ -423,7 +423,11 @@ With the works known, the Library has a way in by composer and work:
   ("24 Preludes", "Études", "Two Preludes from Op. 28"; not "Sonata in
   E-flat major, Op. 27", which is pinned to Op. 27 No. 1 by its key), and a
   part of a set holds only the numbers its title gives ("Nos. 15 and 24",
-  "Nos. 13-24"). Where in the recording the piece starts is not known yet.
+  "Nos. 13-24", "Nos. 1, 2, 3, and 4", and the Duo-Art rolls' "Nos. 14 eb;
+  15 Db"); one whose numbers can't be read ("Nos. l C; 2 a") holds none.
+  A set's recording whose own title answers the search ("… 15 Db
+  "Raindrop"") is marked with the piece that answers it too. Where in the
+  recording the piece starts is not known yet.
 - Work ids are the composer and main number ("beethoven|op27.2"), the same
   from one change of the library to the next.
 

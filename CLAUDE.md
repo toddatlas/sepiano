@@ -1246,5 +1246,16 @@ should be found by a piece in them, highlighted.
 - Fixed with it: a set's titles no longer give the set a nickname that is
   one of its pieces' ("24 Preludes, Op. 28" «Raindrop»).
 - Tested: `TestWorksInLibrary`; in the simulator with 2,500 real pieces, on
-  a computer and a phone layout. **Not installed**: waits for the owner.
+  a computer and a phone layout.
+- **Installed on the Pi** (dfc6b30, 2026-12-06 16:44, with the owner's OK,
+  the piano idle): started in 3.6 s; 850 composers (Beethoven 11,020
+  pieces, Chopin 8,115); every browsing request in 0.002–0.09 s. The
+  Raindrop page lists 126 pieces, 6 of them whole-set recordings marked
+  "Holds".
+- Seen there and fixed after: the Duo-Art rolls' titles give each number
+  with its key ("Nos. 14 eb; 15 Db "Raindrop""), and only the first number
+  was read, so Busoni's roll holding the Raindrop was missed, while "Nos. l
+  C; 2 a" (unreadable) counted as the whole set. `holdsOf` now reads them
+  all (and "Nos. 1, 2, 3, and 4"); a set's recording whose own title
+  answers a search is marked with the piece that answers it.
 

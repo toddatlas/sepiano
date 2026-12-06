@@ -305,6 +305,8 @@ func TestWorksInLibrary(t *testing.T) {
 		{"alb3", "Albéniz", "Tango, Op. 165 No. 2 (again)"},
 		{"jazz", "Albéniz", "Improvisation"},
 		{"two", "Chopin", "Preludes, Op. 28, Nos. 6 & 11"},
+		{"roll", "Chopin", `Preludes Op. 28 Nos. 14 eb; 15 Db "Raindrop"`},
+		{"roll2", "Chopin", "Preludes Op. 28 Nos. l C; 2 a"},
 	} {
 		kb, lp, sp := set(t, 3+i)
 		p, _, err := l.AddSet(x[0], kb, lp, sp, OriginUpload, "")
@@ -328,7 +330,7 @@ func TestWorksInLibrary(t *testing.T) {
 		return m
 	}
 	got := inside(l.Query(Query{Q: "raindrop", Sort: "az"}))
-	want := map[string]string{ids["set"]: "chopin|op28.15", ids["p15"]: "", ids["p15q"]: ""}
+	want := map[string]string{ids["set"]: "chopin|op28.15", ids["p15"]: "", ids["p15q"]: "", ids["roll"]: "chopin|op28.15"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("raindrop: %v, want %v", got, want)
 	}
@@ -342,11 +344,24 @@ func TestWorksInLibrary(t *testing.T) {
 			alb = c
 		}
 	}
-	if h := holdsOf("13-24"); len(h) != 12 || h[0] != "13" {
-		t.Errorf("holds 13-24: %v", h)
+	for _, c := range []struct{ in, want string }{
+		{", Nos. 13-24", "13 14 15 16 17 18 19 20 21 22 23 24"},
+		{", Nos. 15 and 24", "15 24"},
+		{", Nos. 2, 6 and 9", "2 6 9"},
+		{" Nos. 1, 2, 3, and 4", "1 2 3 4"},
+		{" nos. 6 &amp; 11", "6 11"},
+		{` Nos. 14 eb; 15 Db "Raindrop"`, "14 15"}, // Duo-Art rolls
+		{" Nos. 12 g#; 13 F#", "12 13"},
+		{" Nos. 2 & 4 (No.2 Aso's Death; No.4 Hall Of The Mountain King)", "2 4"},
+		{" Nos. l C; 2 a", ""}, // named, unreadable: holds none
+	} {
+		h, named := holdsOf(c.in)
+		if got := strings.Join(h, " "); got != c.want || !named {
+			t.Errorf("holds %q: %q %v, want %q", c.in, got, named, c.want)
+		}
 	}
-	if h := holdsOf("15 and 24"); strings.Join(h, " ") != "15 24" {
-		t.Errorf("holds 15 and 24: %v", h)
+	if _, named := holdsOf(" (Op. 28)"); named {
+		t.Error("holds: named with no Nos.")
 	}
 	if alb.Pieces != 4 || alb.Name != "Albéniz" || alb.Works != 2 {
 		t.Errorf("Albéniz: %+v (all %+v)", alb, cs)

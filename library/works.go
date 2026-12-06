@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 )
 
 // Works: the pieces of the library grouped by the work they play, so that
@@ -150,36 +151,56 @@ type catKeys struct {
 	keysig string   // "db major"
 	quotes []string
 	holds  []string // part of a set: the numbers it holds ("Op. 28, Nos. 15 and 24")
+	some   bool     // its title names some of the set: it holds only holds
 	set    bool     // its title names a set ("24 Preludes", "Études"), not one work
 }
 
-// reHolds is the numbers of a set a recording holds, after its number:
-// ", Nos. 15 and 24", " nos. 6 & 11", " (Nos. 13-24)".
-var reHolds = regexp.MustCompile(`(?i)^\s*[,:(]?\s*(?:nos|nrs|numbers)\.?\s*(\d{1,3}(?:\s*(?:,|&|and|-|–|to)\s*\d{1,3})*)`)
+// The numbers of a set a recording holds, after the set's number:
+// ", Nos. 15 and 24", " nos. 6 & 11", " (Nos. 13-24)", and the Duo-Art
+// rolls' " Nos. 14 eb; 15 Db" (each number with its key).
+var (
+	reHoldsStart = regexp.MustCompile(`(?i)^\s*[,:(]?\s*(?:nos|nrs|numbers)\b\.?\s*`)
+	reHoldsNum   = regexp.MustCompile(`(?i)^(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?`)
+	reHoldsKey   = regexp.MustCompile(`^\s+[A-Ga-g](?:#|b|♯|♭|-flat|-sharp)?(?:\s+(?:major|minor))?`)
+	reHoldsSep   = regexp.MustCompile(`(?i)^\s*(?:,|;|&amp;|&|\+)?\s*(?:and\b\s*)?(?:(?:nos?|nrs?)\b\.?\s*)?`)
+)
 
-var reHoldsSep = regexp.MustCompile(`\s*(?:,|&|and)\s*`)
-
-// holdsOf lists the numbers in "15 and 24", "6 & 11", "13-24".
-func holdsOf(s string) []string {
-	var out []string
-	parts := reHoldsSep.Split(s, -1)
-	for _, p := range parts {
-		lo, hi, isRange := strings.Cut(strings.NewReplacer("–", "-", " to ", "-").Replace(p), "-")
-		a, err1 := strconv.Atoi(strings.TrimSpace(lo))
-		if err1 != nil {
-			continue
+// holdsOf reads the numbers a title names after a set's number ("Nos. 15
+// and 24", "Nos. 13-24"). named says the title names some of the set,
+// even when none of its numbers can be read ("Nos. l C; 2 a").
+func holdsOf(s string) (nums []string, named bool) {
+	m := reHoldsStart.FindStringIndex(s)
+	if m == nil {
+		return nil, false
+	}
+	s = s[m[1]:]
+	for {
+		n := reHoldsNum.FindStringSubmatchIndex(s)
+		if n == nil {
+			break
 		}
+		a, _ := strconv.Atoi(s[n[2]:n[3]])
 		b := a
-		if isRange {
-			if n, err := strconv.Atoi(strings.TrimSpace(hi)); err == nil && n >= a && n-a < 60 {
-				b = n
+		if n[4] >= 0 {
+			if v, _ := strconv.Atoi(s[n[4]:n[5]]); v >= a && v-a < 60 {
+				b = v
 			}
 		}
-		for n := a; n <= b; n++ {
-			out = append(out, strconv.Itoa(n))
+		for i := a; i <= b; i++ {
+			nums = append(nums, strconv.Itoa(i))
 		}
+		s = s[n[1]:]
+		// A key after the number ("14 eb"), but not the "a" of "and".
+		if k := reHoldsKey.FindStringIndex(s); k != nil && (k[1] == len(s) || !unicode.IsLetter(rune(s[k[1]]))) {
+			s = s[k[1]:]
+		}
+		sep := reHoldsSep.FindStringIndex(s)
+		if sep == nil || sep[1] == 0 {
+			break
+		}
+		s = s[sep[1]:]
 	}
-	return out
+	return nums, true
 }
 
 func readCatalogue(p *Piece) *catKeys {
@@ -195,9 +216,8 @@ func readCatalogue(p *Piece) *catKeys {
 	c.quotes = quotedNames(p.Title)
 	if r, ok := c.main(); ok && r.sub == "" {
 		c.set = isSet(p.Title[:r.start])
-		if m := reHolds.FindStringSubmatch(p.Title[r.end:]); m != nil {
-			c.holds = holdsOf(m[1])
-			c.set = true
+		if nums, named := holdsOf(p.Title[r.end:]); named {
+			c.holds, c.some, c.set = nums, true, true
 		}
 	}
 	return c
@@ -209,7 +229,7 @@ func (c *catKeys) holdsItem(item *Work) bool {
 	if !c.set {
 		return false // "Sonata in E-flat major, Op. 27": one of them
 	}
-	if len(c.holds) == 0 {
+	if !c.some {
 		return true
 	}
 	for _, full := range item.fulls {
@@ -543,7 +563,7 @@ func buildWorks(ps []*Piece) worksIndex {
 		r := find(pieceNode[i])
 		used[r] = true
 		g := gs[r]
-		if m, ok := c.main(); ok && !refined[i] && len(c.holds) == 0 {
+		if m, ok := c.main(); ok && !refined[i] && !c.some {
 			if name := tidyName(ps[i].Title[:m.end]); name != "" {
 				g.names[name]++
 			}
@@ -1033,6 +1053,23 @@ func (l *Library) Works(composerKey, q string, limit int) []Work {
 
 // matchesWork says whether a work answers a search by itself: its
 // numbers, and every word among its names or its composer's.
+// picks counts the parts of a search that a work in a set answers and the
+// set's own names do not ("raindrop": Op. 28's No. 15).
+func (pq *parsedQuery) picks(set, item *Work) int {
+	n := 0
+	for _, kind := range pq.kinds {
+		if slices.Contains(item.kinds, kind) && !slices.Contains(set.kinds, kind) {
+			n++
+		}
+	}
+	for _, x := range pq.words {
+		if strings.Contains(item.text, x) && !strings.Contains(set.text, x) {
+			n++
+		}
+	}
+	return n
+}
+
 func (pq *parsedQuery) matchesWork(w *Work) bool {
 	if len(pq.refs) > 0 && !w.hasRefs(pq.refs) {
 		return false

@@ -554,24 +554,35 @@ func (l *Library) makeList(q Query) cachedList {
 			}
 			insideOf[int32(i)] = it
 		}
-		if !pq.matches(k, work) {
-			// A whole set's recording, found by a piece in it.
-			found := false
-			if wn >= 0 && !pq.empty() {
-				for _, it := range wi.items[wn] {
-					if k.cat.holdsItem(&wi.works[it]) && pq.matches(k, &wi.works[it]) {
-						if insideOf == nil {
-							insideOf = map[int32]*Work{}
-						}
-						insideOf[int32(i)] = &wi.works[it]
-						found = true
-						break
-					}
+		matched := pq.matches(k, work)
+		if wn >= 0 && !pq.empty() && insideOf[int32(i)] == nil && (!matched || k.cat.set) {
+			// A whole set's recording, found by a piece in it; or one whose
+			// title names it ("Nos. 14 eb; 15 Db "Raindrop"").
+			var in *Work
+			most := 0
+			for _, it := range wi.items[wn] {
+				w := &wi.works[it]
+				if !k.cat.holdsItem(w) {
+					continue
+				}
+				if !matched && pq.matches(k, w) {
+					in = w
+					break
+				}
+				if n := pq.picks(work, w); matched && n > most {
+					in, most = w, n
 				}
 			}
-			if !found {
-				continue
+			if in != nil {
+				if insideOf == nil {
+					insideOf = map[int32]*Work{}
+				}
+				insideOf[int32(i)] = in
+				matched = true
 			}
+		}
+		if !matched {
+			continue
 		}
 		if p.Hidden {
 			out.hidden++
