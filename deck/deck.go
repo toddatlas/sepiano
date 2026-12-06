@@ -114,11 +114,15 @@ type Job struct {
 
 // Collection is the album or play list a joined performance comes from.
 type Collection struct {
-	Kind  string `json:"kind"` // album, playlist or list
+	Kind  string `json:"kind"` // album, playlist, list or history
 	ID    string `json:"id"`
 	Title string `json:"title"`
 	Start int    `json:"start"` // index in the collection of the first track played
 	Count int    `json:"count"` // tracks in the whole collection
+	// OneByOne: the pieces around the one playing are where it was chosen
+	// from (the play history, a list in the library), for Next and
+	// Previous; only that piece plays, and none follows it by itself.
+	OneByOne bool `json:"one_by_one,omitempty"`
 }
 
 // TrackRef is one track of the performance playing, with its place in it.

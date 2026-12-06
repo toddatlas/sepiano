@@ -34,6 +34,62 @@ type playRequest struct {
 	// Interrupt stops what is playing (the person chose "Play now");
 	// without it a request while the piano plays is refused (mayStart).
 	Interrupt bool `json:"interrupt"`
+	// Context, with Piece: where the piece was chosen from, so Next and
+	// Previous move through it (playContext).
+	Context *playContext `json:"context,omitempty"`
+}
+
+// playContext is the list a piece was chosen from: the play history
+// (kind "history"; the service knows it) or a list the app shows (kind
+// "list": its pieces, in the order shown, and a title). The piece plays on
+// its own; Next and Previous take the piece after or before it there.
+type playContext struct {
+	Kind   string   `json:"kind"`
+	Title  string   `json:"title,omitempty"`
+	Pieces []string `json:"pieces,omitempty"`
+}
+
+// MaxContext is how many pieces a list context may hold.
+const MaxContext = 5000
+
+// contextFor turns a piece's context into the pieces around it, with the
+// piece among them. History runs oldest first: Previous is the piece
+// played before it. Pieces no longer in the library are left out; with no
+// usable context the piece plays alone.
+func (s *Server) contextFor(piece string, c *playContext) ([]string, *deck.Collection) {
+	var ids []string
+	coll := &deck.Collection{Kind: c.Kind, Title: c.Title, OneByOne: true}
+	switch c.Kind {
+	case "history":
+		ids = s.hist().pieces()
+		coll.ID, coll.Title = "history", "Play history"
+	case "list":
+		ids = c.Pieces
+		if len(ids) > MaxContext {
+			ids = ids[:MaxContext]
+		}
+		coll.ID = "list"
+		if coll.Title == "" {
+			coll.Title = "List"
+		}
+	default:
+		return []string{piece}, nil
+	}
+	out := make([]string, 0, len(ids))
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		if _, err := s.Lib.Get(id); err == nil {
+			out = append(out, id)
+			seen[id] = true
+		}
+	}
+	if !seen[piece] || len(out) < 2 {
+		return []string{piece}, nil
+	}
+	return out, coll
 }
 
 type httpError struct {
@@ -58,6 +114,10 @@ func (s *Server) resolve(req playRequest) ([]string, *deck.Collection, error) {
 	case req.Piece != "":
 		if _, err := s.Lib.Get(req.Piece); err != nil {
 			return nil, nil, httpError{404, "no such piece"}
+		}
+		if req.Context != nil {
+			ids, coll := s.contextFor(req.Piece, req.Context)
+			return ids, coll, nil
 		}
 		return []string{req.Piece}, nil, nil
 	case req.Album != "":
@@ -108,6 +168,9 @@ func (s *Server) startQueue(ctx context.Context, ids []string, coll *deck.Collec
 		return httpError{400, fmt.Sprintf("start must be between 0 and %d", len(ids)-1)}
 	}
 	sel := ids[start:]
+	if coll != nil && coll.OneByOne {
+		sel = sel[:1] // chosen from a list: that piece alone
+	}
 	var job deck.Job
 	if len(sel) == 1 && fromMs <= 0 {
 		p, err := s.Lib.Get(sel[0])
@@ -223,9 +286,13 @@ func (s *Server) play(w http.ResponseWriter, r *http.Request) {
 	s.cancelSkip() // something else was chosen
 	ids, coll, err := s.resolve(req)
 	if err == nil {
+		start := req.Start
+		if coll != nil && coll.OneByOne {
+			start = slices.Index(ids, req.Piece)
+		}
 		ctx, cancel := cmdContext(r)
 		defer cancel()
-		err = s.startQueue(ctx, ids, coll, req.Start, 0)
+		err = s.startQueue(ctx, ids, coll, start, 0)
 	}
 	if err != nil {
 		playError(w, err)

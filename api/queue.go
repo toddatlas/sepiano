@@ -84,6 +84,7 @@ func (s *Server) addUpNext(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "queue one piece, album or play list at a time")
 		return
 	}
+	req.Context = nil // a queued piece plays on its own
 	ids, _, err := s.resolve(req)
 	if err != nil {
 		playError(w, err)

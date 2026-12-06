@@ -493,3 +493,31 @@ Waiting for the owner's choice (downloaded by the other session, kept in
         PC (the scheduled task's script).
   - [x] **A loudness map for converted MIDI** (approved: "Yes, approve
         it"; docs/LIBRARIES.md). To hear at the piano.
+
+## The owner's requests of 2026-12-06
+
+The owner listed several and asked to take them one at a time.
+- [x] **The history without repeats**: each thing played appears once,
+      at its latest play (a piece alone once; an album or play list once,
+      its latest play-through, each track once in it). Older repeats are
+      taken out when the history is first read.
+- [x] **Next and Previous know where a piece came from**: a piece played
+      from the History page, the Pieces or Favorites list (as filtered or
+      searched) or Recordings carries that list. Now Playing names it
+      ("Play history", "Favorites · Piece 2 of 3", a link back), and Next
+      and Previous take the piece after or before it there (in the
+      history, Previous is the piece played before). Only that piece
+      plays; nothing follows it by itself except Up next.
+- [ ] **Listen and compare** (next iteration): Zenph's 1955 Goldberg (the
+      reference) against the transcription of the CD, recorded at the
+      piano with an iPhone, to learn what the converter gets wrong in
+      sound (docs/AUDIO.md has the note-level comparison).
+- [ ] **Finding things in a library of 50,000**: browsing strains at this
+      size (scrolling in several directions).
+- [ ] **Search by common names**: "Moonlight Sonata", "Raindrop Prelude"
+      and the like find nothing now. A table of well-known names, or
+      asking Claude from the app.
+- [ ] **Shaping a converted album**: simple controls, like a photo's
+      contrast and exposure: dynamic range (wider or narrower) and overall
+      loudness, for a whole album from a CD, YouTube or MIDI. The listening
+      comparison will show which controls are worth having.

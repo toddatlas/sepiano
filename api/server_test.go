@@ -1705,7 +1705,7 @@ func TestHistoryOldEntriesGrouped(t *testing.T) {
 		{ID: "a", At: at, Piece: "p1", FromKind: "album", FromID: "G"},
 		{ID: "b", At: at.Add(2 * time.Minute), Piece: "p2", FromKind: "album", FromID: "G"},
 		{ID: "c", At: at.Add(4 * time.Minute), Piece: "p3"},
-		{ID: "d", At: at.Add(6 * time.Minute), Piece: "p1", FromKind: "album", FromID: "G"},
+		{ID: "d", At: at.Add(6 * time.Minute), Piece: "p1", FromKind: "album", FromID: "H"},
 	}
 	b, _ := json.Marshal(old)
 	os.WriteFile(path, b, 0o644)

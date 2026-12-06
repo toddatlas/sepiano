@@ -84,6 +84,22 @@ paths:
                 title: { type: string, description: "Name shown for `pieces` (default: the first piece's title)" }
                 start: { type: integer, minimum: 0, description: Track to begin with (0-based) }
                 interrupt: { type: boolean, description: "Stop what is playing (the person chose Play now)" }
+                context:
+                  type: object
+                  description: |
+                    With `piece`: where it was chosen from, so Next and
+                    Previous move through it (collection `one_by_one`). The
+                    piece plays alone and nothing follows it by itself.
+                    `history`: the play history, each piece once, oldest
+                    first (Previous is the piece played before). `list`:
+                    `pieces` as the app shows them (at most 5,000), with a
+                    `title`. Pieces no longer in the library are left out;
+                    with fewer than two left, or the piece not among them,
+                    it plays as a single piece.
+                  properties:
+                    kind: { type: string, enum: [history, list] }
+                    title: { type: string }
+                    pieces: { type: array, items: { type: string } }
       responses:
         "202": { $ref: "#/components/responses/Status" }
         "400": { $ref: "#/components/responses/Error" }
@@ -198,8 +214,11 @@ paths:
       summary: The play history, newest first
       description: |
         An entry each time a piece starts playing (an album's tracks one by one; the same piece again
-        within 10 minutes, as after a seek, is not a new entry). At most 2,000 are kept. Kept in
-        history.json, and so in backups. Changes are sent as the event `history`.
+        within 10 minutes, as after a seek, is not a new entry). Each thing played appears once, at
+        its latest play: a piece played on its own once, an album or play list once (its latest
+        play-through, each track once in it); a piece played alone and as an album's track keeps
+        both. At most 2,000 are kept. Kept in history.json, and so in backups. Changes are sent as
+        the event `history`.
       responses:
         "200":
           description: The entries
@@ -1542,16 +1561,17 @@ components:
           description: The track playing now (for an album or play list, the current track); null when idle
           oneOf: [{ type: "null" }, { $ref: "#/components/schemas/PieceRef" }]
         collection:
-          description: The album or play list being played; null for a single piece
+          description: "The album or play list being played, or the history or list a piece was chosen from (one_by_one); null for a single piece"
           oneOf:
             - { type: "null" }
             - type: object
               properties:
-                kind: { type: string, enum: [album, playlist, list] }
-                id: { type: string, description: "Album name, play list id, or empty for a list of pieces" }
+                kind: { type: string, enum: [album, playlist, list, history] }
+                id: { type: string, description: "Album name, play list id, \"history\", \"list\" for a piece chosen from a list, or empty for a list of pieces" }
                 title: { type: string }
                 start: { type: integer, description: "Index in the whole collection of tracks[0]" }
                 count: { type: integer, description: Tracks in the whole collection }
+                one_by_one: { type: boolean, description: "A piece chosen from the play history or a list (POST /deck/play `context`): only it plays; Next and Previous take the piece after or before it there" }
         tracks:
           type: array
           description: |

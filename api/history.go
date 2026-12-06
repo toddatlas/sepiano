@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -17,7 +18,9 @@ import (
 // Play history: every piece the piano starts playing, newest first, so the
 // owner can find something heard and liked again (asked 2026-11-27). Kept
 // in history.json in the data folder (and so in backups). Entries can be
-// deleted one by one, or all at once.
+// deleted one by one, or all at once. Each thing played appears once, at
+// its latest play (latestOnly). A piece played from the History page has
+// the history around it for Next and Previous (contextFor).
 
 // MaxHistory is how many entries are kept; the oldest go first.
 const MaxHistory = 2000
@@ -84,9 +87,85 @@ func (h *history) load() {
 		}
 		changed = true
 	}
+	// Repeats from before the history kept only the latest play
+	// (2026-12-06): taken out once.
+	if kept := latestOnly(h.entries); len(kept) != len(h.entries) {
+		h.entries = kept
+		changed = true
+	}
 	if changed {
 		h.save()
 	}
+}
+
+// latestOnly keeps each thing played once, at its latest play (the owner,
+// 2026-12-06: "only shows them in the most recent played order while
+// eliminating duplicates"): a piece played on its own once; an album or
+// play list once, its latest play-through (a group), with each of its
+// tracks once in it. A piece played on its own and also as a track of an
+// album is two different plays and keeps both. es and the result run
+// oldest first.
+func latestOnly(es []historyEntry) []historyEntry {
+	single := map[string]bool{}    // pieces played on their own, seen
+	groupOf := map[string]string{} // album or play list → the group kept
+	inGroup := map[string]bool{}   // group|piece, seen
+	keep := make([]bool, len(es))
+	n := 0
+	for i := len(es) - 1; i >= 0; i-- { // newest first
+		e := es[i]
+		if e.FromKind == "" {
+			if single[e.Piece] {
+				continue
+			}
+			single[e.Piece] = true
+		} else {
+			from := e.FromKind + "|" + e.FromID
+			g := e.Group
+			if g == "" {
+				g = e.ID
+			}
+			if kept, ok := groupOf[from]; !ok {
+				groupOf[from] = g
+			} else if kept != g {
+				continue // an earlier play-through of the same album
+			}
+			if inGroup[g+"|"+e.Piece] {
+				continue
+			}
+			inGroup[g+"|"+e.Piece] = true
+		}
+		keep[i] = true
+		n++
+	}
+	if n == len(es) {
+		return es
+	}
+	out := make([]historyEntry, 0, n)
+	for i, e := range es {
+		if keep[i] {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// pieces lists every piece in the history once, oldest first, each at its
+// latest play: the order Next and Previous follow for a piece played from
+// the History page.
+func (h *history) pieces() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.load()
+	seen := map[string]bool{}
+	var out []string
+	for i := len(h.entries) - 1; i >= 0; i-- {
+		if p := h.entries[i].Piece; !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	slices.Reverse(out)
+	return out
 }
 
 func (h *history) save() error {
@@ -133,7 +212,7 @@ func (h *history) add(e historyEntry) (bool, error) {
 			}
 		}
 	}
-	h.entries = append(h.entries, e)
+	h.entries = latestOnly(append(h.entries, e)) // an earlier play of it goes
 	if len(h.entries) > MaxHistory {
 		h.entries = append([]historyEntry(nil), h.entries[len(h.entries)-MaxHistory:]...)
 	}

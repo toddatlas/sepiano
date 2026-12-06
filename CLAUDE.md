@@ -1176,3 +1176,25 @@ they fetch a USB CD drive (docs/AUDIO.md; ROADMAP idea 5).
   the piano idle); the converter run over the finished CD folders (93
   tracks, none failed): Goldberg 32, WTC Book I 48, Ligeti 11, Paris 3,
   each its own row, none folded.
+
+## Status (2026-12-06: the history without repeats; Next and Previous from a list)
+
+The owner asked for the play history without repeats, and for Next and
+Previous to work from the History page ("it needs to have some idea where
+it's playing from"). Their other requests of the day wait in
+docs/ROADMAP.md, to be taken one at a time.
+- **The history keeps each thing once** (`latestOnly`, `api/history.go`):
+  a piece played alone once, an album or play list once (its latest
+  play-through, each track once in it), at its latest play. Older files
+  are cleaned when first read.
+- **A play context** (`playRequest.Context`, `contextFor`): a piece played
+  from the History page (`history`: each piece once, oldest first) or from
+  a list in the app (`list`: Pieces or Favorites as filtered, Recordings;
+  the rows loaded, in order) plays alone, with a `deck.Collection` marked
+  `OneByOne`. Next and Previous (`api/skip.go`, unchanged) then move
+  through it a piece at a time, and nothing follows by itself; Up next
+  ignores contexts. Now Playing shows "Play history" or "Favorites ·
+  Piece 2 of 3", with a link back, and no whole-list bar.
+- Tested: `TestHistoryLatestOnly`, `TestPlayFromContext`,
+  `TestContextNoAutoAdvance`; in the simulator with ten real pieces:
+  Previous from the History page, Next in the Pieces list, Favorites.

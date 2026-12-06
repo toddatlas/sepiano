@@ -229,6 +229,12 @@ function collectionHref(c) {
   if (!c || !c.id) return '';
   if (c.kind === 'album') return albumHref(c.id);
   if (c.kind === 'playlist') return playlistHref(c.id);
+  if (c.kind === 'history') return '#/history';
+  if (c.kind === 'list') { // back to the list it was chosen from (its filters are kept)
+    if (c.title === 'Favorites') return '#/favorites';
+    if (c.title === 'Recordings') return '#/recordings';
+    return '#/library';
+  }
   return '';
 }
 
@@ -627,7 +633,12 @@ function upNextText() {
   return n ? `After the ${n === 1 ? 'one' : n} already waiting` : 'When the piece playing ends';
 }
 
-function playPiece(id, btn) { return startPlay({ piece: id }, btn); }
+// context: where the piece was chosen from, for Next and Previous:
+// { kind: 'history' }, or { kind: 'list', title, pieces: [ids as shown] }.
+function playPiece(id, btn, context) { return startPlay(context ? { piece: id, context } : { piece: id }, btn); }
+
+// A list's context: the pieces shown, in order (only the rows loaded).
+function listContext(title, ids) { return ids.length > 1 ? { kind: 'list', title, pieces: ids } : undefined; }
 
 // Multipart upload with progress (fetch cannot report upload progress).
 function postPieces(files, title, onProgress) {
@@ -747,6 +758,15 @@ function spanPosition(span, pos) {
 function trackOf(s) {
   const c = s.collection;
   return { n: num0(c.start) + num0(s.track_index) + 1, m: num0(c.count) };
+}
+
+// A place in what plays: "Track 3 of 12" in an album or play list, "Piece 3
+// of 40" in a list from the library (one_by_one), none in the play history,
+// whose order (oldest first, for Previous) is not the page's.
+function placeText(c, n, m) {
+  if (c && c.kind === 'history') return '';
+  const word = c && c.one_by_one ? 'Piece' : 'Track';
+  return m ? `${word} ${n} of ${m}` : `${word} ${n}`;
 }
 
 // Index in the whole album or play list (kind, id) of the track playing now,
@@ -1714,8 +1734,8 @@ function nowPlayingScreen(root) {
     else if (s.state === 'stopping') hint = s.message ? '' : 'Waiting for the piano to finish.';
     const k = app.skip;
     if (k) {
-      const where = k.up_next ? `Up next, item ${k.up_next}` : `Track ${k.track} of ${k.of}`;
-      setText(skipEl, `Skipping to ${where}: “${k.title || 'Untitled'}”. The piano takes it when you stop pressing.`);
+      const where = k.up_next ? `Up next, item ${k.up_next}` : placeText(s.collection, k.track, k.of);
+      setText(skipEl, `Skipping to ${where ? where + ': ' : ''}“${k.title || 'Untitled'}”. The piano takes it when you stop pressing.`);
     }
     skipEl.hidden = !k;
     setText(hintEl, hint);
@@ -1735,16 +1755,19 @@ function nowPlayingScreen(root) {
 
     // An album or play list: with none, all of this stays hidden and the
     // screen is the single-piece one.
+    // A piece chosen from the history or a list (one_by_one) shows where it
+    // came from and has Next and Previous, but plays alone: no whole-list bar.
     const c = s.collection || null;
+    const single = !c || !!c.one_by_one;
     // Next also goes to Up next, so it shows when something is waiting there.
     const waiting = (app.upNext || []).length > 0;
     collEl.hidden = !c;
     trackEl.hidden = !c;
-    allEl.hidden = !c;
+    allEl.hidden = single;
     prevItem.hidden = !c && !waiting;
     nextItem.hidden = !c && !waiting;
     transport.classList.toggle('has-skip', !!c || waiting);
-    progress.setAttribute('aria-label', c ? 'Position in the track' : 'Position in the piece');
+    progress.setAttribute('aria-label', single ? 'Position in the piece' : 'Position in the track');
     // Live through loading and stopping too: a press only moves the choice.
     const session = playing || paused || s.state === 'loading' || s.state === 'stopping';
     prevBtn.disabled = !(c || (app.skip && app.skip.up_next)) || !session;
@@ -1756,7 +1779,11 @@ function nowPlayingScreen(root) {
       if (href) collLink.href = href;
       else collLink.removeAttribute('href');
       const { n, m } = trackOf(s);
-      setText(trackEl, m ? `Track ${n} of ${m}` : `Track ${n}`);
+      const place = placeText(c, n, m);
+      setText(trackEl, place);
+      trackEl.hidden = !place;
+      nextBtn.setAttribute('aria-label', c.one_by_one ? 'Next piece' : 'Next track');
+      prevBtn.setAttribute('aria-label', c.one_by_one ? 'Previous piece' : 'Previous track');
       // The last track: the one chosen, while a choice waits.
       const k2 = app.skip;
       const last = k2 ? (!k2.up_next && k2.of > 0 && k2.track >= k2.of) : (m > 0 && n >= m);
@@ -1808,7 +1835,7 @@ function nowPlayingScreen(root) {
       progress.setAttribute('aria-valuenow', String(sec));
       progress.setAttribute('aria-valuetext', dur ? `${fmtTime(at)} of ${fmtTime(dur)}` : fmtTime(at));
     }
-    if (s.collection) {
+    if (s.collection && !s.collection.one_by_one) {
       const all = s.duration_ms > 0 ? s.duration_ms : 0;
       allFill.style.transform = `scaleX(${all ? Math.min(1, pos / all) : 0})`;
       const allSec = Math.floor(pos / 1000);
@@ -1980,7 +2007,7 @@ function historyScreen(root) {
       h('button', { class: 'row-star', type: 'button', 'aria-label': `Take ${en.title || 'this'} out of the history`, title: 'Take it out of the history',
         onclick: () => remove(en) }, icon('close')),
       h('button', { class: 'row-play', type: 'button', 'aria-label': `Play ${en.title || 'this piece'}`,
-        onclick: (e) => playPiece(en.piece, e.currentTarget) }, icon('play')));
+        onclick: (e) => playPiece(en.piece, e.currentTarget, { kind: 'history' }) }, icon('play')));
   }
 
   async function remove(en) {
@@ -2425,7 +2452,8 @@ function libraryScreen(root, _params, ctx, opts = {}) {
         class: 'row-play',
         type: 'button',
         'aria-label': `Play ${p.title || 'this piece'}`,
-        onclick: (e) => playPiece(p.id, e.currentTarget),
+        onclick: (e) => playPiece(p.id, e.currentTarget,
+          listContext(favs ? 'Favorites' : st.q ? `Search: ${st.q}` : 'Library', (rows || []).map((r) => r.piece.id))),
       }, icon('play')));
   }
 
@@ -2548,7 +2576,7 @@ function recordingsScreen(root) {
         h('span', { class: 'row-sub' }, [kind(p), fmtDateTime(p.updated_at || p.added_at)].join(' · ')),
         h('span', { class: 'row-meta' }, fmtTime(p.duration_ms))),
       h('button', { class: 'row-play', type: 'button', 'aria-label': `Play ${p.title || 'this recording'}`,
-        onclick: (e) => playPiece(p.id, e.currentTarget) }, icon('play')));
+        onclick: (e) => playPiece(p.id, e.currentTarget, listContext('Recordings', shownList.map((x) => x.id))) }, icon('play')));
   }
 
   async function apply() {
