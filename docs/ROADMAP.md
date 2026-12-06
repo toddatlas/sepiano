@@ -516,7 +516,7 @@ The owner listed several and asked to take them one at a time.
       work, works in search, and whole-set recordings found by a piece in
       them (docs/LIBRARIES.md, "Browsing by composer and work"). Installed
       on the Pi 2026-12-06 16:44 (dfc6b30); a fix for the Duo-Art rolls'
-      "Nos. 14 eb; 15 Db" titles followed, not yet installed.
+      "Nos. 14 eb; 15 Db" titles followed (7ddd8fa, installed 17:00).
 - [ ] **Where a piece starts inside a whole-set recording**, so "Holds No.
       15" can play from there (align its notes with a recording of the
       piece alone).

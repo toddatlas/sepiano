@@ -1257,5 +1257,7 @@ should be found by a piece in them, highlighted.
   was read, so Busoni's roll holding the Raindrop was missed, while "Nos. l
   C; 2 a" (unreadable) counted as the whole set. `holdsOf` now reads them
   all (and "Nos. 1, 2, 3, and 4"); a set's recording whose own title
-  answers a search is marked with the piece that answers it.
+  answers a search is marked with the piece that answers it. Installed
+  7ddd8fa (17:00, with the owner's OK, the piano idle): Busoni's roll now
+  holds the Raindrop, and the "Nos. l C; 2 a" roll is off its page.
 
