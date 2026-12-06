@@ -1198,3 +1198,8 @@ docs/ROADMAP.md, to be taken one at a time.
 - Tested: `TestHistoryLatestOnly`, `TestPlayFromContext`,
   `TestContextNoAutoAdvance`; in the simulator with ten real pieces:
   Previous from the History page, Next in the Pieces list, Favorites.
+- **Installed on the Pi** (e891999, 2026-12-06 10:24, with the owner's OK,
+  the piano idle; started in 2.6 s, 49,656 pieces). The history went from
+  94 entries to 58, no piece twice; the file before is
+  `~/sepiano-data/backups/history-before-20261206.json` on the Pi. Not
+  yet tried at the piano.
