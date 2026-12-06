@@ -332,6 +332,69 @@ files, Steinway ones above all.
   albums and play lists, with its own search.
 - Among a piece's renderings, a starred one is the one shown and the one
   an album plays.
+- **Quality first** (2026-12-06). The owner found Best first "simply not
+  placing the Steinway Zenph files at the tops of the lists": with
+  Favorites first on, every starred piece came before everything else,
+  and the competition's 1st-prize performances had been starred
+  automatically, so a search for "beethoven" opened with eleven Disklavier
+  recordings. Now:
+  - with Best first, the tiers lead and a star lifts a piece only within
+    its tier (`Query.FavoritesFirst`); without Best first, favorites lead;
+  - among other native SE, Steinway renderings come first, then files that
+    name no instrument (Wayne's catalogue), then Bösendorfer (`rank`);
+  - prizes are no longer starred (the importers star none); the 135 stars
+    the importers had set were taken off on the Pi, their list kept in
+    `~/sepiano-data/backups/prize-stars-removed-20261206.tsv`. A prize
+    keeps its gold label, and prize-winning performances keep their tier,
+    above every other MIDI performance and transcription.
+  - Stars are the owner's: the Zenph Steinway files, and the native SE
+    files from Wayne that the owner chooses. The holiday pieces stay
+    starred until the owner says otherwise.
+
+## Finding a work by any of its names (2026-12-06)
+
+The owner: search must find the "Moonlight Sonata" and the "Raindrop
+Prelude", with the opus, Köchel and other numbers cross-referenced, and
+every file given its common name. `library/catalogue.go` and
+`library/works.go` group the library's pieces into works, worked out with
+the list index (0.13 s for 49,656 pieces on the PC); nothing is written to
+the pieces.
+- **Catalogue numbers** are read from each title, however a source writes
+  them: Op. (with No., "/2", or a set's item after a colon: "Kinderszenen,
+  Op.15: 7." is Op. 15 No. 7), K. and Mozart's newer K. numbers ("K. 331
+  (300i)"), BWV, Hob., WoO, HWV, Sz., and, for their composers only, D.
+  (Schubert), S. (Liszt), L. (Debussy, Scarlatti), M. (Ravel), TH
+  (Tchaikovsky). A range ("BWV 870-893") is a collection, not a work.
+- **The library teaches itself the rest**:
+  - two catalogues in one title link ("Op.142, D.935: No.1"; each number
+    to the one most often beside it, when both agree);
+  - a kind and number beside a catalogue number ("Piano Sonata No.14 …
+    Op.27 No.2") let titles with only "Piano Sonata No. 14: II" find
+    their work (at least two titles and three quarters agreeing; a number
+    that lands on a whole set is dropped);
+  - a kind and key do the same when one work alone has them ("Prelude in
+    C sharp minor" by Rachmaninoff; three titles, 85% agreeing);
+  - a name in quotes in one title ("Moonlight") belongs to the work in
+    every title; shown once two titles agree.
+- **`library/works.txt`** adds what titles seldom say: the famous
+  nicknames (Raindrop, Minute Waltz, Black Key, Alla Turca, Für Elise),
+  English names of French and German titles (The Sunken Cathedral),
+  Beethoven's, Mozart's and Chopin's own numberings, and the newer Köchel
+  numbers. A name marked `~` is searched, not shown.
+- **Search**: a catalogue number in a search ("op 27 no 2", "K331", "d
+  899", "BWV 988") must be the work's, and "Op. 27" finds No. 1 and No. 2;
+  so must a kind and number ("sonata no 14"); other words may be in the
+  piece's own text or among its work's names. So "moonlight sonata" finds
+  Schnabel's Zenph "Op. 27 No. 2, Movement 1".
+- **Shown**: lists give a line under the title with the work's name and
+  nickname where the title does not say them; a piece's page has Work,
+  Catalogue and Also called.
+- On the Pi's titles: 41,220 of the 45,986 pieces with a composer belong to
+  a work, in 2,894 works. "Moonlight Sonata" finds 502 pieces, "Raindrop
+  Prelude" 134, "Für Elise" 104. Pieces without a composer (most rolls,
+  PiJAMA) are found by their own titles only.
+- `TestWorksOnLibraryTSV` and `TestWorksSampleTSV` run over a dump of the
+  library's names (`SE_LIBRARY_TSV`; never committed).
 
 ## Who is playing: the Piano-e-Competition's pianists (2026-11-26)
 
@@ -352,8 +415,9 @@ the competitors' names, and for the winners to be marked.
 - **Prizes** come from the competition's winners history. A piece's
   `award` reads, for example, "1st prize, Piano-e-Competition 2009". It
   shows as a gold label in lists and on the piece's page, and search finds
-  it. **Each year's 1st-prize performances are starred** (106 pieces), so
-  with "Favorites first" they come right after the Zenph Steinway files.
+  it. Each year's 1st-prize performances were starred at first; the
+  owner had them unstarred (2026-12-06, "Quality first" above): their
+  tier keeps them above other MIDI.
 - The tables are in `DOWNLOADS/ecomp/` with a README (names and prizes are
   public facts, but the folder stays with the downloads).
   `sepianod datasets -details -only maestro,asap DOWNLOADS` puts them on

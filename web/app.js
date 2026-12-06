@@ -212,6 +212,22 @@ function fold(s) {
   return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
+// A piece's work (the library's works, library/works.go) as a line under its
+// title: the common name and nickname, where the title does not say them
+// already. "Op. 27 No. 2, Movement 1" → "Piano Sonata No. 14 in C-sharp
+// minor, Op. 27 No. 2 · “Moonlight”"; "Sonata No. 14 …, Op. 27 No. 2" →
+// "“Moonlight”"; a title that says both, nothing.
+const WORK_COMMON = new Set(['piano', 'in', 'no', 'op', 'major', 'minor', 'flat', 'sharp', 'the', 'of', 'and', 'for', 'book', 'bwv', 'hob', 'woo']);
+function workLine(title, w) {
+  if (!w) return '';
+  const t = fold(title);
+  const squash = (s) => fold(s).replace(/[^a-z0-9]/g, '');
+  const words = fold(w.name).split(/[^a-z0-9]+/).filter((x) => x.length > 1 && !WORK_COMMON.has(x) && !/^\d+[a-z]?$/.test(x));
+  const name = w.name && words.some((x) => !t.includes(x)) ? w.name : '';
+  const nick = w.nickname && !squash(title).includes(squash(w.nickname)) ? `“${w.nickname}”` : '';
+  return [name, nick].filter(Boolean).join(' · ');
+}
+
 function num0(n) { return Number.isFinite(n) ? n : 0; }
 
 function byline(p) { return [p.composer, p.performer].filter(Boolean).join(' · '); }
@@ -2100,7 +2116,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
   const search = h('input', {
     class: 'search',
     type: 'search',
-    placeholder: favs ? 'Search the favorites…' : 'Search pieces, albums, folders…',
+    placeholder: favs ? 'Search the favorites…' : 'Search pieces, nicknames, Op. or K. numbers…',
     'aria-label': favs ? 'Search the favorites' : 'Search the library',
     autocomplete: 'off',
     autocorrect: 'off',
@@ -2431,14 +2447,16 @@ function libraryScreen(root, _params, ctx, opts = {}) {
       }, icon('play')));
   }
 
-  function row({ piece: p, count }) {
+  function row({ piece: p, count, work }) {
     const sub = byline(p);
+    const wl = workLine(p.title, work);
     const box = selecting && h('input', { type: 'checkbox', 'aria-label': `Select ${p.title || 'Untitled'}`, checked: picked.has(p.id),
       onchange: (e) => { if (e.target.checked) picked.add(p.id); else picked.delete(p.id); renderSelect(); } });
     return h('li', { class: 'row' + (selecting ? ' rec-row' : ''), 'data-id': p.id },
       box && h('label', { class: 'rec-check' }, box),
       h('a', { class: 'row-main', href: pieceHref(p.id) },
         h('span', { class: 'row-title' }, p.title || 'Untitled'),
+        wl && h('span', { class: 'row-work' }, wl),
         sub && h('span', { class: 'row-sub' }, sub),
         p.source_name && h('span', { class: 'row-file' }, p.source_name),
         h('span', { class: 'row-meta' },
@@ -3193,9 +3211,12 @@ function pieceScreen(root, [id]) {
     document.title = `${p.title || 'Piece'} · Piano`;
     const playBtn = h('button', { class: 'btn btn-primary btn-large', type: 'button', onclick: (e) => playPiece(id, e.currentTarget) }, icon('play'), 'Play');
     const downloadBase = API + piecePath(id) + '/download?format=';
+    const w = p.work || null;
+    const wl = workLine(p.title, w);
     fill(root,
       h('header', { class: 'piece-head' },
         h('h1', { class: 'piece-title' }, p.title || 'Untitled'),
+        wl && h('p', { class: 'piece-work' }, wl),
         p.composer && h('p', { class: 'piece-composer' }, p.composer),
         p.performer && h('p', { class: 'piece-performer' }, p.performer)),
       p.hidden && h('p', { class: 'message message-info hidden-note' }, 'Hidden from the library and search. ',
@@ -3206,6 +3227,9 @@ function pieceScreen(root, [id]) {
         h('button', { class: 'btn btn-large', type: 'button', onclick: startEdit }, icon('edit'), 'Edit'),
         h('button', { class: 'btn btn-large', type: 'button', onclick: () => addToPlaylist([id], `“${p.title || 'Untitled'}”`) }, icon('plus'), 'Add to play list')),
       metaList([
+        ['Work', w ? [w.name, w.nickname && `“${w.nickname}”`].filter(Boolean).join(' · ') : ''],
+        ['Catalogue', w && w.catalogue ? w.catalogue.join(' · ') : ''],
+        ['Also called', w && w.nicknames ? w.nicknames.map((n) => `“${n}”`).join(' · ') : ''],
         ['Album', p.album ? h('a', { href: albumHref(p.album) }, p.track ? `${p.album}, track ${p.track}` : p.album) : ''],
         ['Recorded', fmtRecorded(p.recorded_on)],
         ['Instrument', instrumentLabel(p.instrument)],

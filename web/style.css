@@ -825,6 +825,13 @@ dialog.confirm[open] {
 }
 .row-main:active { opacity: 0.6; }
 .row-title { font-family: var(--serif); font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+.row-work {
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
 .row-sub {
   font-size: 14px;
   color: var(--ink-2);
@@ -894,6 +901,8 @@ dialog.confirm[open] {
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
+/* A piece's work: its common name and nickname, when the title does not say them. */
+.piece-work { margin: 6px 0 0; font-family: var(--serif); font-size: 17px; color: var(--ink-2); }
 .piece-composer { margin: 8px 0 0; font-family: var(--serif); font-style: italic; font-size: 19px; color: var(--ink-2); }
 .piece-performer { margin: 2px 0 0; color: var(--muted); }
 .piece-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 20px; }

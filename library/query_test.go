@@ -149,8 +149,13 @@ func TestQuery(t *testing.T) {
 	if best[0] != ids["steinway"] || best[len(best)-1] != ids["etude10"] {
 		t.Fatalf("best first: %v", best)
 	}
-	// Favorites first (the Steinway rendering started starred, as Zenph's do).
-	if got := rowIDs(l.Query(Query{FavoritesFirst: true})); got[0] != ids["steinway"] || got[1] != ids["etude10"] {
+	// Favorites first (the Steinway rendering started starred, as Zenph's
+	// do): with Best first, the starred MIDI piece rises only within its
+	// tier; in plain A–Z, above every piece not starred.
+	if got := rowIDs(l.Query(Query{FavoritesFirst: true})); got[0] != ids["steinway"] || got[3] != ids["etude10"] || got[4] != ids["etude2"] {
+		t.Fatalf("best and favorites first: %v", got)
+	}
+	if got := rowIDs(l.Query(Query{Sort: "az", FavoritesFirst: true})); got[0] != ids["etude10"] || got[1] != ids["steinway"] {
 		t.Fatalf("favorites first: %v", got)
 	}
 
@@ -294,5 +299,35 @@ func TestBestFirstTiersAndLibraries(t *testing.T) {
 	}
 	if got := rowIDs(l.Query(Query{Collections: []string{NoCollection}})); !reflect.DeepEqual(got, []string{ids[8]}) {
 		t.Fatalf("no collection: %v", got)
+	}
+
+	// Stars rise within their tier, never above a better one (the owner,
+	// 2026-12-06: starred prize performances had come before the Zenph
+	// files); without Best first, favorites lead.
+	yes := true
+	for _, i := range []int{3, 1} { // a performance, the weaker transcription
+		if _, err := l.Update(ids[i], Patch{Favorite: &yes}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want = []string{ids[8], ids[7], ids[6], ids[5], ids[4], ids[3], ids[1], ids[2], ids[0]}
+	if got := rowIDs(l.Query(Query{FavoritesFirst: true})); !reflect.DeepEqual(got, want) {
+		t.Fatalf("best and favorites first:\n%v\nwant\n%v", got, want)
+	}
+	if got := rowIDs(l.Query(Query{Sort: "az", FavoritesFirst: true})); got[0] != ids[1] || got[1] != ids[3] {
+		t.Fatalf("favorites first, A–Z: %v", got)
+	}
+
+	// Other native SE: Steinway renderings before Bösendorfer ones.
+	kb, lp, sp := set(t, 20)
+	gould, _, err := l.AddSet("gould", kb, lp, sp, OriginUpload, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Update(gould.ID, Patch{Title: s("Z gould"), Instrument: s("Steinway_SED519960")}); err != nil {
+		t.Fatal(err)
+	}
+	if got := rowIDs(l.Query(Query{})); got[0] != ids[8] || got[1] != gould.ID || got[2] != ids[7] {
+		t.Fatalf("Steinway before Bösendorfer: %v", got)
 	}
 }

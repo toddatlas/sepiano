@@ -403,17 +403,15 @@ func maestroItems(dir string) ([]dsItem, error) {
 }
 
 // nameEcomp puts a Piano-e-Competition pianist's name, and any prize, on a
-// piece. A 1st prize is starred, so it comes first in the library.
+// piece. Prizes are not starred: stars are the owner's (2026-12-06); Best
+// first already lists prize-winning performances above other MIDI.
 func nameEcomp(meta map[string]any, info *ecompInfo, p ecompPerf) {
 	meta["performer"] = p.name
 	meta["recorded_on"] = p.year
 	note := ecompNote(p)
-	if a, first := info.award(p.year, p.name); a != "" {
+	if a, _ := info.award(p.year, p.name); a != "" {
 		meta["award"] = a
 		note += " " + a + "."
-		if first {
-			meta["favorite"] = true
-		}
 	}
 	meta["notes"] = fmt.Sprint(meta["notes"]) + " " + note
 }

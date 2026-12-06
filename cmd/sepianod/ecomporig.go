@@ -122,12 +122,9 @@ func ecompOriginalItems(dir string) ([]dsItem, error) {
 		if !named {
 			note += " Not in the competition's archived lists: the pianist is guessed from the file name."
 		}
-		if a, first := info.award(c.year, e.performer); a != "" && named {
-			meta["award"] = a
+		if a, _ := info.award(c.year, e.performer); a != "" && named {
+			meta["award"] = a // not starred (nameEcomp)
 			note += " " + a + "."
-			if first {
-				meta["favorite"] = true
-			}
 		}
 		meta["notes"] = note
 		items = append(items, dsItem{

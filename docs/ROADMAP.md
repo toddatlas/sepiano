@@ -514,9 +514,15 @@ The owner listed several and asked to take them one at a time.
       sound (docs/AUDIO.md has the note-level comparison).
 - [ ] **Finding things in a library of 50,000**: browsing strains at this
       size (scrolling in several directions).
-- [ ] **Search by common names**: "Moonlight Sonata", "Raindrop Prelude"
-      and the like find nothing now. A table of well-known names, or
-      asking Claude from the app.
+- [x] **Search by common names**, with the catalogues cross-referenced
+      and each piece's common name shown (docs/LIBRARIES.md, "Finding a
+      work by any of its names"). Asking Claude from the app was not
+      needed.
+- [x] **Best first, quality first**: stars lift a piece only within its
+      quality tier; Steinway SE before other SE; prize performances no
+      longer starred (docs/LIBRARIES.md, "Favorites and Best first").
+- [ ] **Stars for Wayne's native SE files**: which of his series (FP
+      recitals, IP historic, JZ jazz, MH and EL) the owner wants starred.
 - [ ] **Shaping a converted album**: simple controls, like a photo's
       contrast and exposure: dynamic range (wider or narrower) and overall
       loudness, for a whole album from a CD, YouTube or MIDI. The listening

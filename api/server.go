@@ -513,6 +513,8 @@ func (s *Server) getPiece(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, err.Error())
 		return
 	}
+	// The work it plays, when the library knows it (library/works.go).
+	work := s.Lib.WorkOf(p.ID)
 	if flag(r.URL.Query(), "related") {
 		// Its other renderings and versions, so the page needs no list.
 		rel, err := s.Lib.Related(p.ID)
@@ -523,10 +525,14 @@ func (s *Server) getPiece(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, struct {
 			library.Piece
 			Related library.Related `json:"related"`
-		}{p, rel})
+			Work    *library.Work   `json:"work,omitempty"`
+		}{p, rel, work})
 		return
 	}
-	writeJSON(w, 200, p)
+	writeJSON(w, 200, struct {
+		library.Piece
+		Work *library.Work `json:"work,omitempty"`
+	}{p, work})
 }
 
 func (s *Server) patchPiece(w http.ResponseWriter, r *http.Request) {

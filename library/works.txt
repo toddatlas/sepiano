@@ -1,0 +1,436 @@
+# Famous piano works: the names titles seldom give, English names for
+# French and German titles, and numbers in other catalogues (library/works.go).
+# composer | catalogue | name | nicknames (;) | also: other numbers, and "Sonata No. 14" (;)
+# A name marked ~ is for search only, not shown.
+# A range ("BWV 846-869", "S. 244 No. 1-19") is one line for many works, {n} counting from 1.
+# The library learns the rest from its own titles.
+
+# Beethoven: the 32 sonatas
+Beethoven | Op. 2 No. 1 | Piano Sonata No. 1 in F minor |  | Sonata No. 1
+Beethoven | Op. 2 No. 2 | Piano Sonata No. 2 in A major |  | Sonata No. 2
+Beethoven | Op. 2 No. 3 | Piano Sonata No. 3 in C major |  | Sonata No. 3
+Beethoven | Op. 7 | Piano Sonata No. 4 in E-flat major | Grand Sonata | Sonata No. 4
+Beethoven | Op. 10 No. 1 | Piano Sonata No. 5 in C minor | Little Pathétique | Sonata No. 5
+Beethoven | Op. 10 No. 2 | Piano Sonata No. 6 in F major |  | Sonata No. 6
+Beethoven | Op. 10 No. 3 | Piano Sonata No. 7 in D major |  | Sonata No. 7
+Beethoven | Op. 13 | Piano Sonata No. 8 in C minor | Pathétique; ~Pathetique Sonata; ~Grande sonate pathétique | Sonata No. 8
+Beethoven | Op. 14 No. 1 | Piano Sonata No. 9 in E major |  | Sonata No. 9
+Beethoven | Op. 14 No. 2 | Piano Sonata No. 10 in G major |  | Sonata No. 10
+Beethoven | Op. 22 | Piano Sonata No. 11 in B-flat major |  | Sonata No. 11
+Beethoven | Op. 26 | Piano Sonata No. 12 in A-flat major | Funeral March | Sonata No. 12
+Beethoven | Op. 27 No. 1 | Piano Sonata No. 13 in E-flat major | Quasi una fantasia | Sonata No. 13
+Beethoven | Op. 27 No. 2 | Piano Sonata No. 14 in C-sharp minor | Moonlight; ~Moonlight Sonata; ~Mondscheinsonate; Quasi una fantasia | Sonata No. 14
+Beethoven | Op. 28 | Piano Sonata No. 15 in D major | Pastoral; Pastorale | Sonata No. 15
+Beethoven | Op. 31 No. 1 | Piano Sonata No. 16 in G major |  | Sonata No. 16
+Beethoven | Op. 31 No. 2 | Piano Sonata No. 17 in D minor | Tempest; The Tempest; Der Sturm | Sonata No. 17
+Beethoven | Op. 31 No. 3 | Piano Sonata No. 18 in E-flat major | The Hunt; Die Jagd | Sonata No. 18
+Beethoven | Op. 49 No. 1 | Piano Sonata No. 19 in G minor | ~Easy Sonata | Sonata No. 19
+Beethoven | Op. 49 No. 2 | Piano Sonata No. 20 in G major | ~Easy Sonata | Sonata No. 20
+Beethoven | Op. 53 | Piano Sonata No. 21 in C major | Waldstein; ~Waldstein Sonata | Sonata No. 21
+Beethoven | Op. 54 | Piano Sonata No. 22 in F major |  | Sonata No. 22
+Beethoven | Op. 57 | Piano Sonata No. 23 in F minor | Appassionata; ~Appassionata Sonata | Sonata No. 23
+Beethoven | Op. 78 | Piano Sonata No. 24 in F-sharp major | À Thérèse; For Therese | Sonata No. 24
+Beethoven | Op. 79 | Piano Sonata No. 25 in G major | Cuckoo; Kuckuck | Sonata No. 25
+Beethoven | Op. 81a | Piano Sonata No. 26 in E-flat major | Les Adieux; Das Lebewohl; Farewell Sonata | Sonata No. 26
+Beethoven | Op. 90 | Piano Sonata No. 27 in E minor |  | Sonata No. 27
+Beethoven | Op. 101 | Piano Sonata No. 28 in A major |  | Sonata No. 28
+Beethoven | Op. 106 | Piano Sonata No. 29 in B-flat major | Hammerklavier; ~Hammerklavier Sonata | Sonata No. 29
+Beethoven | Op. 109 | Piano Sonata No. 30 in E major |  | Sonata No. 30
+Beethoven | Op. 110 | Piano Sonata No. 31 in A-flat major |  | Sonata No. 31
+Beethoven | Op. 111 | Piano Sonata No. 32 in C minor |  | Sonata No. 32
+Beethoven | WoO 59 | Bagatelle No. 25 in A minor | Für Elise; ~Fur Elise
+Beethoven | Op. 129 | Rondo a capriccio in G major | Rage over a Lost Penny; Die Wut über den verlorenen Groschen
+Beethoven | WoO 80 | 32 Variations in C minor
+Beethoven | Op. 35 | 15 Variations and a Fugue in E-flat major | Eroica Variations
+Beethoven | Op. 120 | 33 Variations on a Waltz by Diabelli | Diabelli Variations
+Beethoven | Op. 33 | Seven Bagatelles
+Beethoven | Op. 119 | Eleven Bagatelles
+Beethoven | Op. 126 | Six Bagatelles
+
+# Chopin
+Chopin | Op. 9 No. 1 | Nocturne in B-flat minor |  | Nocturne No. 1
+Chopin | Op. 9 No. 2 | Nocturne in E-flat major |  | Nocturne No. 2
+Chopin | Op. 9 No. 3 | Nocturne in B major |  | Nocturne No. 3
+Chopin | Op. 10 No. 1 | Étude in C major | Waterfall
+Chopin | Op. 10 No. 2 | Étude in A minor | Chromatic
+Chopin | Op. 10 No. 3 | Étude in E major | Tristesse; L'Adieu
+Chopin | Op. 10 No. 4 | Étude in C-sharp minor | Torrent
+Chopin | Op. 10 No. 5 | Étude in G-flat major | Black Key; ~Black Keys
+Chopin | Op. 10 No. 6 | Étude in E-flat minor
+Chopin | Op. 10 No. 7 | Étude in C major | Toccata
+Chopin | Op. 10 No. 8 | Étude in F major | Sunshine
+Chopin | Op. 10 No. 9 | Étude in F minor
+Chopin | Op. 10 No. 10 | Étude in A-flat major
+Chopin | Op. 10 No. 11 | Étude in E-flat major | Arpeggio
+Chopin | Op. 10 No. 12 | Étude in C minor | Revolutionary; ~Revolutionary Étude
+Chopin | Op. 25 No. 1 | Étude in A-flat major | Aeolian Harp; Shepherd Boy
+Chopin | Op. 25 No. 2 | Étude in F minor | The Bees
+Chopin | Op. 25 No. 3 | Étude in F major | The Horseman
+Chopin | Op. 25 No. 4 | Étude in A minor
+Chopin | Op. 25 No. 5 | Étude in E minor | Wrong Note
+Chopin | Op. 25 No. 6 | Étude in G-sharp minor | Thirds
+Chopin | Op. 25 No. 7 | Étude in C-sharp minor
+Chopin | Op. 25 No. 8 | Étude in D-flat major | Sixths
+Chopin | Op. 25 No. 9 | Étude in G-flat major | Butterfly
+Chopin | Op. 25 No. 10 | Étude in B minor | Octaves
+Chopin | Op. 25 No. 11 | Étude in A minor | Winter Wind
+Chopin | Op. 25 No. 12 | Étude in C minor | Ocean
+Chopin | Op. 28 No. 1 | Prelude in C major
+Chopin | Op. 28 No. 2 | Prelude in A minor
+Chopin | Op. 28 No. 3 | Prelude in G major
+Chopin | Op. 28 No. 4 | Prelude in E minor
+Chopin | Op. 28 No. 5 | Prelude in D major
+Chopin | Op. 28 No. 6 | Prelude in B minor
+Chopin | Op. 28 No. 7 | Prelude in A major
+Chopin | Op. 28 No. 8 | Prelude in F-sharp minor
+Chopin | Op. 28 No. 9 | Prelude in E major
+Chopin | Op. 28 No. 10 | Prelude in C-sharp minor
+Chopin | Op. 28 No. 11 | Prelude in B major
+Chopin | Op. 28 No. 12 | Prelude in G-sharp minor
+Chopin | Op. 28 No. 13 | Prelude in F-sharp major
+Chopin | Op. 28 No. 14 | Prelude in E-flat minor
+Chopin | Op. 28 No. 15 | Prelude in D-flat major | Raindrop; ~Raindrop Prelude
+Chopin | Op. 28 No. 16 | Prelude in B-flat minor
+Chopin | Op. 28 No. 17 | Prelude in A-flat major
+Chopin | Op. 28 No. 18 | Prelude in F minor
+Chopin | Op. 28 No. 19 | Prelude in E-flat major
+Chopin | Op. 28 No. 20 | Prelude in C minor
+Chopin | Op. 28 No. 21 | Prelude in B-flat major
+Chopin | Op. 28 No. 22 | Prelude in G minor
+Chopin | Op. 28 No. 23 | Prelude in F major
+Chopin | Op. 28 No. 24 | Prelude in D minor
+Chopin | Op. 18 | Grande valse brillante in E-flat major | ~Grand Waltz | Waltz No. 1
+Chopin | Op. 34 No. 1 | Waltz in A-flat major | Valse brillante | Waltz No. 2
+Chopin | Op. 64 No. 1 | Waltz in D-flat major | Minute Waltz; ~Minute; ~Valse du petit chien; Little Dog Waltz | Waltz No. 6
+Chopin | Op. 64 No. 2 | Waltz in C-sharp minor |  | Waltz No. 7
+Chopin | Op. 69 No. 1 | Waltz in A-flat major | L'Adieu; Farewell Waltz | Waltz No. 9
+Chopin | Op. 70 No. 1 | Waltz in G-flat major |  | Waltz No. 11
+Chopin | Op. 53 | Polonaise in A-flat major | Heroic; ~Héroïque; ~Heroic Polonaise | Polonaise No. 6
+Chopin | Op. 40 No. 1 | Polonaise in A major | Military; ~Military Polonaise | Polonaise No. 3
+Chopin | Op. 61 | Polonaise-Fantaisie in A-flat major | ~Polonaise-Fantasy | Polonaise No. 7
+Chopin | Op. 66 | Fantaisie-Impromptu in C-sharp minor | Fantaisie-Impromptu; ~Fantasy-Impromptu
+Chopin | Op. 4 | Piano Sonata No. 1 in C minor |  | Sonata No. 1
+Chopin | Op. 35 | Piano Sonata No. 2 in B-flat minor | Funeral March; Marche funèbre | Sonata No. 2
+Chopin | Op. 58 | Piano Sonata No. 3 in B minor |  | Sonata No. 3
+Chopin | Op. 23 | Ballade No. 1 in G minor |  | Ballade No. 1
+Chopin | Op. 38 | Ballade No. 2 in F major |  | Ballade No. 2
+Chopin | Op. 47 | Ballade No. 3 in A-flat major |  | Ballade No. 3
+Chopin | Op. 52 | Ballade No. 4 in F minor |  | Ballade No. 4
+Chopin | Op. 20 | Scherzo No. 1 in B minor |  | Scherzo No. 1
+Chopin | Op. 31 | Scherzo No. 2 in B-flat minor |  | Scherzo No. 2
+Chopin | Op. 39 | Scherzo No. 3 in C-sharp minor |  | Scherzo No. 3
+Chopin | Op. 54 | Scherzo No. 4 in E major |  | Scherzo No. 4
+Chopin | Op. 29 | Impromptu No. 1 in A-flat major |  | Impromptu No. 1
+Chopin | Op. 36 | Impromptu No. 2 in F-sharp major |  | Impromptu No. 2
+Chopin | Op. 51 | Impromptu No. 3 in G-flat major |  | Impromptu No. 3
+Chopin | Op. 57 | Berceuse in D-flat major | ~Lullaby
+Chopin | Op. 60 | Barcarolle in F-sharp major
+Chopin | Op. 49 | Fantaisie in F minor | ~Fantasy in F minor
+Chopin | Op. 22 | Andante spianato et Grande polonaise brillante
+
+# Chopin's own numbering of his waltzes, nocturnes and polonaises
+Chopin | Op. 34 No. 2 | Waltz in A minor | | Waltz No. 3
+Chopin | Op. 34 No. 3 | Waltz in F major | | Waltz No. 4
+Chopin | Op. 42 | Waltz in A-flat major | | Waltz No. 5
+Chopin | Op. 64 No. 3 | Waltz in A-flat major | | Waltz No. 8
+Chopin | Op. 69 No. 2 | Waltz in B minor | | Waltz No. 10
+Chopin | Op. 70 No. 2 | Waltz in F minor | | Waltz No. 12
+Chopin | Op. 70 No. 3 | Waltz in D-flat major | | Waltz No. 13
+Chopin | Op. 15 No. 1 | Nocturne in F major | | Nocturne No. 4
+Chopin | Op. 15 No. 2 | Nocturne in F-sharp major | | Nocturne No. 5
+Chopin | Op. 15 No. 3 | Nocturne in G minor | | Nocturne No. 6
+Chopin | Op. 27 No. 1 | Nocturne in C-sharp minor | | Nocturne No. 7
+Chopin | Op. 27 No. 2 | Nocturne in D-flat major | | Nocturne No. 8
+Chopin | Op. 32 No. 1 | Nocturne in B major | | Nocturne No. 9
+Chopin | Op. 32 No. 2 | Nocturne in A-flat major | | Nocturne No. 10
+Chopin | Op. 37 No. 1 | Nocturne in G minor | | Nocturne No. 11
+Chopin | Op. 37 No. 2 | Nocturne in G major | | Nocturne No. 12
+Chopin | Op. 48 No. 1 | Nocturne in C minor | | Nocturne No. 13
+Chopin | Op. 48 No. 2 | Nocturne in F-sharp minor | | Nocturne No. 14
+Chopin | Op. 55 No. 1 | Nocturne in F minor | | Nocturne No. 15
+Chopin | Op. 55 No. 2 | Nocturne in E-flat major | | Nocturne No. 16
+Chopin | Op. 62 No. 1 | Nocturne in B major | | Nocturne No. 17
+Chopin | Op. 62 No. 2 | Nocturne in E major | | Nocturne No. 18
+Chopin | Op. 72 No. 1 | Nocturne in E minor | | Nocturne No. 19
+Chopin | Op. 26 No. 1 | Polonaise in C-sharp minor | | Polonaise No. 1
+Chopin | Op. 26 No. 2 | Polonaise in E-flat minor | | Polonaise No. 2
+Chopin | Op. 40 No. 2 | Polonaise in C minor | | Polonaise No. 4
+Chopin | Op. 44 | Polonaise in F-sharp minor | | Polonaise No. 5
+
+# Mozart: the sonatas and more, with the newer Köchel numbers
+Mozart | K. 279 | Piano Sonata No. 1 in C major |  | K. 189d; Sonata No. 1
+Mozart | K. 280 | Piano Sonata No. 2 in F major |  | K. 189e; Sonata No. 2
+Mozart | K. 281 | Piano Sonata No. 3 in B-flat major |  | K. 189f; Sonata No. 3
+Mozart | K. 282 | Piano Sonata No. 4 in E-flat major |  | K. 189g; Sonata No. 4
+Mozart | K. 283 | Piano Sonata No. 5 in G major |  | K. 189h; Sonata No. 5
+Mozart | K. 284 | Piano Sonata No. 6 in D major | Dürnitz | K. 205b; Sonata No. 6
+Mozart | K. 309 | Piano Sonata No. 7 in C major |  | K. 284b; Sonata No. 7
+Mozart | K. 310 | Piano Sonata No. 8 in A minor |  | K. 300d; Sonata No. 8
+Mozart | K. 311 | Piano Sonata No. 9 in D major |  | K. 284c; Sonata No. 9
+Mozart | K. 330 | Piano Sonata No. 10 in C major |  | K. 300h; Sonata No. 10
+Mozart | K. 331 | Piano Sonata No. 11 in A major | Alla Turca; Turkish March; Rondo alla turca | K. 300i; Sonata No. 11
+Mozart | K. 332 | Piano Sonata No. 12 in F major |  | K. 300k; Sonata No. 12
+Mozart | K. 333 | Piano Sonata No. 13 in B-flat major |  | K. 315c; Sonata No. 13
+Mozart | K. 457 | Piano Sonata No. 14 in C minor |  | Sonata No. 14
+Mozart | K. 533 | Piano Sonata No. 15 in F major |  | Sonata No. 15
+Mozart | K. 545 | Piano Sonata No. 16 in C major | Sonata facile; Sonata semplice; ~Easy Sonata | Sonata No. 16
+Mozart | K. 570 | Piano Sonata No. 17 in B-flat major |  | Sonata No. 17
+Mozart | K. 576 | Piano Sonata No. 18 in D major | Hunt; Trumpet | Sonata No. 18
+Mozart | K. 265 | Twelve Variations on "Ah vous dirai-je, Maman" | Twinkle, Twinkle, Little Star; Ah vous dirai-je, Maman | K. 300e
+Mozart | K. 397 | Fantasia in D minor |  | K. 385g
+Mozart | K. 475 | Fantasia in C minor
+Mozart | K. 485 | Rondo in D major
+Mozart | K. 511 | Rondo in A minor
+Mozart | K. 540 | Adagio in B minor
+Mozart | K. 455 | Ten Variations on "Unser dummer Pöbel meint"
+Mozart | K. 448 | Sonata for Two Pianos in D major |  | K. 375a
+
+# Bach
+Bach | BWV 846-869 | The Well-Tempered Clavier, Book I: Prelude and Fugue No. {n} | ~Well-Tempered Clavier; ~WTC; ~Das Wohltemperierte Klavier
+Bach | BWV 870-893 | The Well-Tempered Clavier, Book II: Prelude and Fugue No. {n} | ~Well-Tempered Clavier; ~WTC; ~Das Wohltemperierte Klavier
+Bach | BWV 772-786 | Two-Part Invention No. {n} | ~Invention | Invention No. {n}
+Bach | BWV 787-801 | Three-Part Invention (Sinfonia) No. {n} | ~Sinfonia | Sinfonia No. {n}
+Bach | BWV 825-830 | Partita No. {n} |  | Partita No. {n}
+Bach | BWV 806-811 | English Suite No. {n} |  | English Suite No. {n}
+Bach | BWV 812-817 | French Suite No. {n} |  | French Suite No. {n}
+Bach | BWV 988 | Goldberg Variations | ~Goldberg; ~Aria mit verschiedenen Veränderungen
+Bach | BWV 971 | Italian Concerto | ~Italienisches Konzert
+Bach | BWV 903 | Chromatic Fantasia and Fugue in D minor | Chromatic Fantasy
+Bach | BWV 831 | Overture in the French Style | French Overture
+Bach | BWV 1004 | Chaconne in D minor | ~Chaconne; ~Ciaccona
+Bach | BWV 147 | Jesu, Joy of Man's Desiring | ~Jesu bleibet meine Freude
+Bach | BWV 208 | Sheep May Safely Graze | ~Schafe können sicher weiden
+Bach | BWV 565 | Toccata and Fugue in D minor
+Bach | BWV 1068 | Air on the G String | ~Air
+Bach | BWV 992 | Capriccio on the Departure of a Beloved Brother
+
+# Liszt
+Liszt | S. 541 No. 1-3 | Liebestraum No. {n} | ~Liebestraum; ~Love Dream; ~Liebesträume | Liebestraum No. {n}
+Liszt | S. 141 No. 3 | Grandes études de Paganini No. 3 in G-sharp minor | La Campanella; ~Campanella | Paganini Etude No. 3
+Liszt | S. 244 No. 1-19 | Hungarian Rhapsody No. {n} |  | Hungarian Rhapsody No. {n}
+Liszt | S. 139 No. 1-12 | Transcendental Étude No. {n} | ~Études d'exécution transcendante | Transcendental Etude No. {n}
+Liszt | S. 139 No. 1 | Transcendental Étude No. 1 | Preludio
+Liszt | S. 139 No. 3 | Transcendental Étude No. 3 | Paysage
+Liszt | S. 139 No. 4 | Transcendental Étude No. 4 | Mazeppa
+Liszt | S. 139 No. 5 | Transcendental Étude No. 5 | Feux follets; Will-o'-the-wisps
+Liszt | S. 139 No. 6 | Transcendental Étude No. 6 | Vision
+Liszt | S. 139 No. 7 | Transcendental Étude No. 7 | Eroica
+Liszt | S. 139 No. 8 | Transcendental Étude No. 8 | Wilde Jagd; Wild Hunt
+Liszt | S. 139 No. 9 | Transcendental Étude No. 9 | Ricordanza
+Liszt | S. 139 No. 11 | Transcendental Étude No. 11 | Harmonies du soir
+Liszt | S. 139 No. 12 | Transcendental Étude No. 12 | Chasse-neige
+Liszt | S. 144 No. 1 | Concert Étude No. 1 | Il lamento | Concert Etude No. 1
+Liszt | S. 144 No. 2 | Concert Étude No. 2 | La leggierezza | Concert Etude No. 2
+Liszt | S. 144 No. 3 | Concert Étude No. 3 | Un sospiro | Concert Etude No. 3
+Liszt | S. 145 No. 1 | Waldesrauschen | Forest Murmurs
+Liszt | S. 145 No. 2 | Gnomenreigen | Dance of the Gnomes
+Liszt | S. 178 | Piano Sonata in B minor
+Liszt | S. 161 No. 7 | Après une lecture du Dante | Dante Sonata
+Liszt | S. 163 No. 4 | Les jeux d'eaux à la Villa d'Este | Fountains of the Villa d'Este
+Liszt | S. 514 | Mephisto Waltz No. 1 |  | Mephisto Waltz No. 1
+Liszt | S. 434 | Rigoletto: Paraphrase de concert | Rigoletto Paraphrase
+Liszt | S. 172 No. 1-6 | Consolation No. {n} |  | Consolation No. {n}
+Liszt | S. 173 No. 7 | Funérailles
+Liszt | S. 175 No. 1 | Légende No. 1: St. Francis of Assisi Preaching to the Birds
+Liszt | S. 175 No. 2 | Légende No. 2: St. Francis of Paola Walking on the Waves
+Liszt | S. 447 | Isoldens Liebestod (Wagner) | Liebestod
+Liszt | S. 560 No. 7 | Ständchen (Schubert) | Serenade
+Liszt | S. 566 | Widmung (Schumann) | Dedication
+
+# Schubert
+Schubert | D. 899 No. 1-4 | Impromptu Op. 90 No. {n} |  | Op. 90 No. {n}
+Schubert | D. 935 No. 1-4 | Impromptu Op. 142 No. {n} |  | Op. 142 No. {n}
+Schubert | D. 780 No. 1-6 | Moment musical No. {n} | ~Moments musicaux | Op. 94 No. {n}; Moment musical No. {n}
+Schubert | D. 780 No. 3 | Moment musical No. 3 in F minor | Air russe
+Schubert | D. 760 | Fantasy in C major | Wanderer Fantasy; ~Wanderer-Fantasie | Op. 15
+Schubert | D. 960 | Piano Sonata in B-flat major
+Schubert | D. 959 | Piano Sonata in A major
+Schubert | D. 958 | Piano Sonata in C minor
+Schubert | D. 664 | Piano Sonata in A major | Little A major | Op. 120
+Schubert | D. 784 | Piano Sonata in A minor |  | Op. 143
+Schubert | D. 850 | Piano Sonata in D major | Gasteiner | Op. 53
+Schubert | D. 894 | Piano Sonata in G major | Fantasie | Op. 78
+Schubert | D. 946 | Drei Klavierstücke | Three Piano Pieces
+
+# Schumann
+Schumann | Op. 15 | Kinderszenen | Scenes from Childhood
+Schumann | Op. 15 No. 7 | Träumerei | ~Dreaming; ~Reverie
+Schumann | Op. 9 | Carnaval
+Schumann | Op. 13 | Symphonic Études | ~Études symphoniques; ~Symphonic Etudes
+Schumann | Op. 16 | Kreisleriana
+Schumann | Op. 17 | Fantasie in C major | ~Fantasy in C
+Schumann | Op. 12 | Fantasiestücke | ~Fantasy Pieces
+Schumann | Op. 12 No. 1 | Des Abends | In the Evening
+Schumann | Op. 12 No. 2 | Aufschwung | Soaring
+Schumann | Op. 12 No. 3 | Warum? | Why?
+Schumann | Op. 26 | Faschingsschwank aus Wien | Carnival Prank from Vienna
+Schumann | Op. 82 No. 7 | Vogel als Prophet | Bird as Prophet; Prophet Bird
+Schumann | Op. 68 | Album for the Young | ~Album für die Jugend
+Schumann | Op. 68 No. 10 | Fröhlicher Landmann | The Happy Farmer
+Schumann | Op. 6 | Davidsbündlertänze
+Schumann | Op. 2 | Papillons | Butterflies
+Schumann | Op. 18 | Arabeske in C major | ~Arabesque
+Schumann | Op. 7 | Toccata in C major
+Schumann | Op. 11 | Piano Sonata No. 1 in F-sharp minor |  | Sonata No. 1
+Schumann | Op. 22 | Piano Sonata No. 2 in G minor |  | Sonata No. 2
+Schumann | Op. 20 | Humoreske in B-flat major
+Schumann | Op. 21 | Novelletten
+
+# Mendelssohn
+Mendelssohn | Op. 62 No. 6 | Song without Words in A major | Spring Song; ~Frühlingslied
+Mendelssohn | Op. 67 No. 4 | Song without Words in C major | Spinning Song; ~Spinnerlied; Bee's Wedding
+Mendelssohn | Op. 19 No. 6 | Venetian Boat Song No. 1 in G minor | Venetian Gondola Song; ~Venezianisches Gondellied
+Mendelssohn | Op. 30 No. 6 | Venetian Boat Song No. 2 in F-sharp minor | Venetian Gondola Song
+Mendelssohn | Op. 62 No. 5 | Venetian Boat Song No. 3 in A minor | Venetian Gondola Song
+Mendelssohn | Op. 14 | Rondo capriccioso
+Mendelssohn | Op. 54 | Variations sérieuses
+
+# Debussy (Lesure's first catalogue, as the titles use)
+Debussy | L. 75 | Suite bergamasque
+Debussy | L. 75 No. 3 | Clair de lune | ~Moonlight
+Debussy | L. 117 No. 1 | Préludes, Book 1: Danseuses de Delphes | Dancers of Delphi
+Debussy | L. 117 No. 2 | Préludes, Book 1: Voiles | Sails; Veils
+Debussy | L. 117 No. 3 | Préludes, Book 1: Le vent dans la plaine | The Wind in the Plain
+Debussy | L. 117 No. 5 | Préludes, Book 1: Les collines d'Anacapri | The Hills of Anacapri
+Debussy | L. 117 No. 6 | Préludes, Book 1: Des pas sur la neige | Footprints in the Snow
+Debussy | L. 117 No. 7 | Préludes, Book 1: Ce qu'a vu le vent d'ouest | What the West Wind Saw
+Debussy | L. 117 No. 8 | Préludes, Book 1: La fille aux cheveux de lin | The Girl with the Flaxen Hair
+Debussy | L. 117 No. 9 | Préludes, Book 1: La sérénade interrompue | The Interrupted Serenade
+Debussy | L. 117 No. 10 | Préludes, Book 1: La cathédrale engloutie | The Sunken Cathedral
+Debussy | L. 117 No. 11 | Préludes, Book 1: La danse de Puck | Puck's Dance
+Debussy | L. 117 No. 12 | Préludes, Book 1: Minstrels
+Debussy | L. 123 No. 1 | Préludes, Book 2: Brouillards | Mists
+Debussy | L. 123 No. 2 | Préludes, Book 2: Feuilles mortes | Dead Leaves
+Debussy | L. 123 No. 3 | Préludes, Book 2: La puerta del Vino
+Debussy | L. 123 No. 4 | Préludes, Book 2: Les fées sont d'exquises danseuses | The Fairies Are Exquisite Dancers
+Debussy | L. 123 No. 5 | Préludes, Book 2: Bruyères | Heather
+Debussy | L. 123 No. 6 | Préludes, Book 2: General Lavine – eccentric
+Debussy | L. 123 No. 7 | Préludes, Book 2: La terrasse des audiences du clair de lune | The Terrace of Moonlit Audiences
+Debussy | L. 123 No. 8 | Préludes, Book 2: Ondine
+Debussy | L. 123 No. 9 | Préludes, Book 2: Hommage à S. Pickwick Esq. P.P.M.P.C.
+Debussy | L. 123 No. 10 | Préludes, Book 2: Canope
+Debussy | L. 123 No. 11 | Préludes, Book 2: Les tierces alternées | Alternating Thirds
+Debussy | L. 123 No. 12 | Préludes, Book 2: Feux d'artifice | Fireworks
+Debussy | L. 113 | Children's Corner
+Debussy | L. 113 No. 1 | Doctor Gradus ad Parnassum
+Debussy | L. 113 No. 2 | Jimbo's Lullaby
+Debussy | L. 113 No. 3 | Serenade for the Doll
+Debussy | L. 113 No. 4 | The Snow Is Dancing
+Debussy | L. 113 No. 5 | The Little Shepherd
+Debussy | L. 113 No. 6 | Golliwogg's Cakewalk | ~Golliwog's Cakewalk
+Debussy | L. 66 No. 1-2 | Arabesque No. {n} | ~Deux arabesques | Arabesque No. {n}
+Debussy | L. 100 No. 1 | Estampes: Pagodes | Pagodas
+Debussy | L. 100 No. 2 | Estampes: La soirée dans Grenade | Evening in Granada
+Debussy | L. 100 No. 3 | Estampes: Jardins sous la pluie | Gardens in the Rain
+Debussy | L. 110 No. 1 | Images, Book 1: Reflets dans l'eau | Reflections in the Water
+Debussy | L. 110 No. 2 | Images, Book 1: Hommage à Rameau
+Debussy | L. 110 No. 3 | Images, Book 1: Mouvement
+Debussy | L. 111 No. 1 | Images, Book 2: Cloches à travers les feuilles | Bells through the Leaves
+Debussy | L. 111 No. 2 | Images, Book 2: Et la lune descend sur le temple qui fut | And the Moon Descends on the Temple That Was
+Debussy | L. 111 No. 3 | Images, Book 2: Poissons d'or | Goldfish
+Debussy | L. 106 | L'isle joyeuse | The Island of Joy
+Debussy | L. 68 | Rêverie | ~Reverie
+
+# Rachmaninoff
+Rachmaninoff | Op. 3 No. 1 | Elégie in E-flat minor | Elegy
+Rachmaninoff | Op. 3 No. 2 | Prelude in C-sharp minor | The Bells of Moscow; ~Bells of Moscow
+Rachmaninoff | Op. 3 No. 3 | Mélodie in E major | Melody
+Rachmaninoff | Op. 3 No. 4 | Polichinelle in F-sharp minor | Punchinello
+Rachmaninoff | Op. 3 No. 5 | Sérénade in B-flat minor | Serenade
+Rachmaninoff | Op. 23 No. 5 | Prelude in G minor
+Rachmaninoff | Op. 32 No. 12 | Prelude in G-sharp minor
+Rachmaninoff | Op. 28 | Piano Sonata No. 1 in D minor |  | Sonata No. 1
+Rachmaninoff | Op. 36 | Piano Sonata No. 2 in B-flat minor |  | Sonata No. 2
+Rachmaninoff | Op. 42 | Variations on a Theme of Corelli | Corelli Variations
+Rachmaninoff | Op. 22 | Variations on a Theme of Chopin | Chopin Variations
+Rachmaninoff | Op. 34 No. 14 | Vocalise
+Rachmaninoff | Op. 39 No. 6 | Étude-tableau in A minor | Little Red Riding Hood; Red Riding Hood
+Rachmaninoff | Op. 16 | Moments musicaux
+
+# Tchaikovsky
+Tchaikovsky | Op. 37a | The Seasons | ~Les saisons; ~Времена года | TH 135
+Tchaikovsky | Op. 37a No. 1 | The Seasons: January | At the Fireside; By the Fireside | TH 135 No. 1
+Tchaikovsky | Op. 37a No. 2 | The Seasons: February | Carnival | TH 135 No. 2
+Tchaikovsky | Op. 37a No. 3 | The Seasons: March | Song of the Lark | TH 135 No. 3
+Tchaikovsky | Op. 37a No. 4 | The Seasons: April | Snowdrop | TH 135 No. 4
+Tchaikovsky | Op. 37a No. 5 | The Seasons: May | Starlit Nights; White Nights | TH 135 No. 5
+Tchaikovsky | Op. 37a No. 6 | The Seasons: June | Barcarolle | TH 135 No. 6
+Tchaikovsky | Op. 37a No. 7 | The Seasons: July | Song of the Reaper | TH 135 No. 7
+Tchaikovsky | Op. 37a No. 8 | The Seasons: August | Harvest | TH 135 No. 8
+Tchaikovsky | Op. 37a No. 9 | The Seasons: September | The Hunt | TH 135 No. 9
+Tchaikovsky | Op. 37a No. 10 | The Seasons: October | Autumn Song | TH 135 No. 10
+Tchaikovsky | Op. 37a No. 11 | The Seasons: November | Troika; On the Troika | TH 135 No. 11
+Tchaikovsky | Op. 37a No. 12 | The Seasons: December | Christmas | TH 135 No. 12
+Tchaikovsky | Op. 39 | Album for the Young | ~Children's Album
+
+# Grieg
+Grieg | Op. 12 No. 1 | Lyric Pieces: Arietta
+Grieg | Op. 43 No. 1 | Lyric Pieces: Butterfly | Papillon; Sommerfugl
+Grieg | Op. 43 No. 6 | Lyric Pieces: To Spring | Til våren; An den Frühling
+Grieg | Op. 54 No. 3 | Lyric Pieces: March of the Trolls | Trolltog
+Grieg | Op. 54 No. 4 | Lyric Pieces: Notturno | Nocturne
+Grieg | Op. 65 No. 6 | Lyric Pieces: Wedding Day at Troldhaugen | Bryllupsdag på Troldhaugen
+Grieg | Op. 71 No. 3 | Lyric Pieces: Puck | Småtroll
+Grieg | Op. 7 | Piano Sonata in E minor
+Grieg | Op. 24 | Ballade in G minor
+Grieg | Op. 40 | Holberg Suite | From Holberg's Time
+
+# Brahms
+Brahms | Op. 118 No. 2 | Intermezzo in A major
+Brahms | Op. 117 No. 1 | Intermezzo in E-flat major | ~Lullaby
+Brahms | Op. 39 No. 15 | Waltz in A-flat major
+Brahms | Op. 79 No. 1-2 | Rhapsody No. {n} |  | Rhapsody No. {n}
+Brahms | Op. 24 | Variations and Fugue on a Theme by Handel | Handel Variations
+Brahms | Op. 35 | Variations on a Theme of Paganini | Paganini Variations
+Brahms | Op. 1 | Piano Sonata No. 1 in C major |  | Sonata No. 1
+Brahms | Op. 2 | Piano Sonata No. 2 in F-sharp minor |  | Sonata No. 2
+Brahms | Op. 5 | Piano Sonata No. 3 in F minor |  | Sonata No. 3
+Brahms | WoO 1 No. 1-21 | Hungarian Dance No. {n} | ~Hungarian Dances | Hungarian Dance No. {n}
+
+# Haydn and Handel
+Haydn | Hob. XVI:52 | Piano Sonata in E-flat major, Hob. XVI:52
+Haydn | Hob. XVII:6 | Variations in F minor | Un piccolo divertimento
+Handel | HWV 430 | Suite No. 5 in E major | The Harmonious Blacksmith
+
+# Ravel
+Ravel | M. 19 | Pavane pour une infante défunte | Pavane for a Dead Princess
+Ravel | M. 30 | Jeux d'eau | Fountains; Water Games
+Ravel | M. 40 | Sonatine
+Ravel | M. 43 | Miroirs | Mirrors
+Ravel | M. 55 | Gaspard de la nuit | Gaspard of the Night
+Ravel | M. 61 | Valses nobles et sentimentales
+Ravel | M. 68 | Le tombeau de Couperin
+Ravel | M. 72 | La valse
+
+# Others
+Mussorgsky | | Pictures at an Exhibition | ~Tableaux d'une exposition; ~Kartinki s vystavki
+Rimsky-Korsakov | | The Flight of the Bumblebee | ~Flight of the Bumble-Bee
+Dvořák | Op. 101 No. 7 | Humoresque in G-flat major | ~Humoresque
+Paderewski | Op. 14 No. 1 | Minuet in G major | ~Menuet
+Rubinstein | Op. 3 No. 1 | Melody in F
+Sinding | Op. 32 No. 3 | Rustle of Spring | Frühlingsrauschen
+Albéniz | Op. 47 No. 5 | Asturias (Leyenda) | Asturias; ~Leyenda
+Albéniz | Op. 165 No. 2 | Tango in D | ~Tango
+Granados | Op. 11 No. 4 | Quejas, o la maja y el ruiseñor | The Maiden and the Nightingale
+Scriabin | Op. 2 No. 1 | Étude in C-sharp minor
+Scriabin | Op. 8 No. 12 | Étude in D-sharp minor
+Scriabin | Op. 9 No. 2 | Nocturne for the Left Hand in D-flat major
+Scriabin | Op. 19 | Piano Sonata No. 2 in G-sharp minor | Sonata-Fantasy | Sonata No. 2
+Scriabin | Op. 30 | Piano Sonata No. 4 in F-sharp major |  | Sonata No. 4
+Scriabin | Op. 53 | Piano Sonata No. 5 |  | Sonata No. 5
+Scriabin | Op. 64 | Piano Sonata No. 7 | White Mass | Sonata No. 7
+Scriabin | Op. 68 | Piano Sonata No. 9 | Black Mass | Sonata No. 9
+Prokofiev | Op. 11 | Toccata in D minor
+Prokofiev | Op. 22 | Visions fugitives | Fleeting Visions
+Prokofiev | Op. 82 | Piano Sonata No. 6 in A major | War Sonata | Sonata No. 6
+Prokofiev | Op. 83 | Piano Sonata No. 7 in B-flat major | Stalingrad; War Sonata | Sonata No. 7
+Prokofiev | Op. 84 | Piano Sonata No. 8 in B-flat major | War Sonata | Sonata No. 8
+Balakirev | Op. 18 | Islamey | Oriental Fantasy
+Bartók | Sz. 56 | Romanian Folk Dances
+Bartók | Sz. 49 | Allegro barbaro
+Barber | Op. 26 | Piano Sonata in E-flat minor
+Shostakovich | Op. 87 | 24 Preludes and Fugues
+Satie | | Gymnopédies | ~Gymnopedies
+Joplin | | The Entertainer
+Joplin | | Maple Leaf Rag
+Gershwin | | Rhapsody in Blue

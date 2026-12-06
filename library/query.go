@@ -18,17 +18,18 @@ import (
 
 // pieceKeys are a piece's search text and sort keys, worked out once.
 type pieceKeys struct {
-	text                       string // every searched field, folded
-	composer, title, performer string // folded, for sorting
-	perf                       string // the performance this piece renders
-	tier                       int    // qualityTier (native SE: TierNative, split by instrument per list)
-	band                       int    // ScoreBand, within its tier
-	time                       int64  // updated, else added (Unix ns)
-	recorded                   bool   // RecordedHere
-	collection                 string // Collection, or NoCollection
-	inst                       string // Instrument in lower case (rankKeys)
-	titled                     bool   // its .kb header names it (better)
-	marked                     bool   // a marked copy, "_…" or "@…" (better)
+	text                       string   // every searched field, folded
+	composer, title, performer string   // folded, for sorting
+	perf                       string   // the performance this piece renders
+	tier                       int      // qualityTier (native SE: TierNative, split by instrument per list)
+	band                       int      // ScoreBand, within its tier
+	time                       int64    // updated, else added (Unix ns)
+	recorded                   bool     // RecordedHere
+	collection                 string   // Collection, or NoCollection
+	inst                       string   // Instrument in lower case (rankKeys)
+	titled                     bool     // its .kb header names it (better)
+	marked                     bool     // a marked copy, "_…" or "@…" (better)
+	cat                        *catKeys // catalogue numbers and the like in its title (works.go)
 }
 
 // prepare works out p's keys from its fields.
@@ -41,6 +42,7 @@ func (p *Piece) prepare() {
 		collection: p.Collection, inst: strings.ToLower(p.Instrument),
 		titled: ParseHeader(p.HeaderText).Title != "",
 		marked: strings.HasPrefix(p.SourceName, "_") || strings.HasPrefix(p.SourceName, "@"),
+		cat:    readCatalogue(p),
 	}
 	if k.collection == "" {
 		k.collection = NoCollection
@@ -126,11 +128,17 @@ func scoreBand(p *Piece) int {
 
 // rank is a piece's place in "Best first" for a list: its tier, native SE
 // for this piano (the preferred instrument and its variants, and
-// recordings made here) first; and its score band.
+// recordings made here) first; and its band within the tier: for other
+// native SE, Steinway renderings, then files naming no instrument, then
+// the rest (Bösendorfer); for transcriptions, the score band.
 func (p *Piece) rank(preferredLower string) (tier, band int) {
 	k := p.k()
-	if k.tier == TierNative && (k.recorded || rankKeys(k, preferredLower) <= 1) {
-		return TierThisPiano, 0
+	if k.tier == TierNative {
+		r := rankKeys(k, preferredLower)
+		if k.recorded || r <= 1 {
+			return TierThisPiano, 0
+		}
+		return TierNative, r - 2
 	}
 	return k.tier, k.band
 }
@@ -267,9 +275,9 @@ type Query struct {
 	// Sort is "az" (composer, title, performer) or "new" (newest first);
 	// "best" (the default) is "az" with BestFirst.
 	Sort string
-	// BestFirst keeps the best on top (rank: the tiers, then the score
-	// bands), the chosen order within; FavoritesFirst puts starred rows
-	// above even those.
+	// BestFirst keeps the best on top (rank: the tiers, then the bands),
+	// the chosen order within; FavoritesFirst puts starred rows first
+	// within each tier (with BestFirst), or above all (without).
 	BestFirst           bool
 	FavoritesFirst      bool
 	Each                bool // every piece its own row; otherwise one row per performance
@@ -285,6 +293,7 @@ type Query struct {
 type Row struct {
 	Piece Piece `json:"piece"`
 	Count int   `json:"count"`
+	Work  *Work `json:"work,omitempty"` // the work it plays, when known (works.go)
 }
 
 // Facet is one value of a filter menu and how many pieces have it, given
@@ -383,6 +392,7 @@ type cachedList struct {
 	gen    uint64
 	rows   []*Piece
 	counts []int
+	works  []*Work // each row's work, or nil
 	hidden int
 	facets map[string][]Facet
 	used   time.Time
@@ -442,7 +452,7 @@ func (l *Library) Query(q Query) Page {
 	page.Offset = from
 	l.mu.RLock()
 	for i := from; i < to; i++ {
-		page.Rows = append(page.Rows, Row{Piece: *hit.rows[i], Count: hit.counts[i]})
+		page.Rows = append(page.Rows, Row{Piece: *hit.rows[i], Count: hit.counts[i], Work: hit.works[i]})
 	}
 	l.mu.RUnlock()
 	return page
@@ -452,11 +462,16 @@ func (l *Library) Query(q Query) Page {
 // A to Z order, comparing whole numbers (listIndex), then a sort of the rows
 // by whole numbers.
 func (l *Library) makeList(q Query) cachedList {
-	words := strings.Fields(fold(q.Q))
+	// Catalogue numbers searched for ("op 27 no 2", "K331") and numbers
+	// among a kind ("sonata no 14") must be the work's; the other words may
+	// be in the piece's own text or among its work's names ("moonlight
+	// sonata"). works.go.
+	pq := parseQuery(q.Q)
 	var out cachedList
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	idx := l.listIndex()
+	wi := &idx.works
 	n := len(idx.ps)
 	const coll, inst = facetCollection, facetInstrument
 	// The filters as value numbers: -1 not set; -2 a value no piece has.
@@ -510,14 +525,11 @@ func (l *Library) makeList(q Query) cachedList {
 		if q.Favorite && !p.Favorite || q.Recorded && !k.recorded {
 			continue
 		}
-		match := true
-		for _, w := range words {
-			if !strings.Contains(k.text, w) {
-				match = false
-				break
-			}
+		var work *Work
+		if w := wi.work[i]; w >= 0 {
+			work = &wi.works[w]
 		}
-		if !match {
+		if !pq.matches(k, work) {
 			continue
 		}
 		if p.Hidden {
@@ -579,19 +591,31 @@ func (l *Library) makeList(q Query) cachedList {
 			rows = append(rows, row{j, count[g], t, b, p.k().time, p.Favorite})
 		}
 	}
-	// Favorites first, then the best (tiers, then score bands), then the
-	// chosen order.
-	cmp := func(a, b *row) int {
+	// The best first (tiers), then favorites, then the bands within a tier,
+	// then the chosen order. Quality leads (the owner, 2026-12-06: Best first
+	// must keep the Zenph Steinway files on top): a starred piece rises within
+	// its tier, not above better ones; the competition's starred prize
+	// performances had come before every native SE file. Without Best first,
+	// favorites lead.
+	favCmp := func(a, b *row) int {
 		if q.FavoritesFirst && a.fav != b.fav {
 			if a.fav {
 				return -1
 			}
 			return 1
 		}
+		return 0
+	}
+	cmp := func(a, b *row) int {
 		if q.BestFirst {
 			if c := cmpInt(a.tier, b.tier); c != 0 {
 				return c
 			}
+		}
+		if c := favCmp(a, b); c != 0 {
+			return c
+		}
+		if q.BestFirst {
 			if c := cmpInt(a.band, b.band); c != 0 {
 				return c
 			}
@@ -607,8 +631,12 @@ func (l *Library) makeList(q Query) cachedList {
 	sort.Slice(rows, func(i, j int) bool { return cmp(&rows[i], &rows[j]) < 0 })
 	out.rows = make([]*Piece, len(rows))
 	out.counts = make([]int, len(rows))
+	out.works = make([]*Work, len(rows))
 	for i, r := range rows {
 		out.rows[i], out.counts[i] = idx.ps[r.az], int(r.n)
+		if w := wi.work[r.az]; w >= 0 {
+			out.works[i] = &wi.works[w]
+		}
 	}
 	// The facets, their values already in order.
 	out.facets = map[string][]Facet{}
@@ -772,6 +800,8 @@ type listIndex struct {
 	facet  [numFacets][]int32  // the value number of ps[i] for facetKeys[f]; -1: none
 	values [numFacets][]string // the values, in order (natCompare, folded)
 	ids    [numFacets]map[string]int32
+	works  worksIndex       // the work of ps[i] (works.go)
+	pos    map[string]int32 // a piece id's place in ps
 }
 
 // numFacets is len(facetKeys); facetInstrument and facetCollection are
@@ -846,6 +876,26 @@ func (l *Library) listIndex() *listIndex {
 			}
 		}
 	}
+	idx.works = buildWorks(idx.ps)
+	idx.pos = make(map[string]int32, len(idx.ps))
+	for i, p := range idx.ps {
+		idx.pos[p.ID] = int32(i)
+	}
 	l.lists.idx = idx
 	return idx
+}
+
+// WorkOf is the work piece id plays, or nil when the library knows none.
+func (l *Library) WorkOf(id string) *Work {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	idx := l.listIndex()
+	i, ok := idx.pos[id]
+	if !ok {
+		return nil
+	}
+	if w := idx.works.work[i]; w >= 0 {
+		return &idx.works.works[w]
+	}
+	return nil
 }

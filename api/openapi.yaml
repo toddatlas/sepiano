@@ -506,7 +506,7 @@ paths:
         Words in `q` match without regard to case or accents ("dvorak"
         finds "Dvořák").
       parameters:
-        - { name: q, in: query, schema: { type: string }, description: Words to match in title, composer, performer, album, notes, file name, instrument, date, award and .kb header text }
+        - { name: q, in: query, schema: { type: string }, description: "Words to match in title, composer, performer, album, notes, file name, instrument, date, award and .kb header text, or among the names of the piece's work (`Work`: \"moonlight sonata\", \"raindrop prelude\"). With `view`, catalogue numbers (\"op 27 no 2\", \"K331\", \"BWV 988\", \"d 899\") and numbers among a kind (\"sonata no 14\") must be the work's: Op. 27 finds Op. 27 No. 1 and No. 2" }
         - { name: composer, in: query, schema: { type: string } }
         - { name: performer, in: query, schema: { type: string } }
         - { name: instrument, in: query, schema: { type: string } }
@@ -590,6 +590,7 @@ paths:
                   - $ref: "#/components/schemas/Piece"
                   - type: object
                     properties:
+                      work: { $ref: "#/components/schemas/Work" }
                       related:
                         type: object
                         properties:
@@ -1689,6 +1690,7 @@ components:
             properties:
               piece: { $ref: "#/components/schemas/Piece" }
               count: { type: integer, description: The performance's renderings (1 for most) }
+              work: { $ref: "#/components/schemas/Work" }
         total: { type: integer, description: Rows in the whole list }
         offset: { type: integer }
         hidden: { type: integer, description: Hidden pieces the search matches, whatever `hidden` asks for }
@@ -1698,6 +1700,20 @@ components:
           additionalProperties:
             type: array
             items: { type: object, properties: { value: { type: string }, count: { type: integer }, rank: { type: integer, description: "collections only: the best tier among its pieces (0 best)" } } }
+
+    Work:
+      type: object
+      description: |
+        The work a piece plays, when the library knows it (library/works.go):
+        worked out from the catalogue numbers in the library's titles (Op.,
+        K., BWV, D., S., Hob., L., WoO, HWV, TH, M., Sz.), the links between
+        them ("Op.142, D.935"), numbers among a kind ("Sonata No. 14"),
+        nicknames in quotes, and a table of famous works (library/works.txt).
+      properties:
+        name: { type: string, description: "Piano Sonata No. 14 in C-sharp minor, Op. 27 No. 2" }
+        nickname: { type: string, description: "Moonlight" }
+        nicknames: { type: array, items: { type: string }, description: Other names it goes by }
+        catalogue: { type: array, items: { type: string }, description: "Its numbers: Op. 142 No. 1, D. 935 No. 1" }
 
     AlbumSummary:
       type: object

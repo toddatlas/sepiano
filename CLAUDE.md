@@ -1203,3 +1203,29 @@ docs/ROADMAP.md, to be taken one at a time.
   94 entries to 58, no piece twice; the file before is
   `~/sepiano-data/backups/history-before-20261206.json` on the Pi. Not
   yet tried at the piano.
+
+## Status (2026-12-06, later: quality first; finding a work by its names)
+
+- **Best first, quality first.** The owner: Best first "was simply not
+  placing the Steinway Zenph files at the tops of the lists". Favorites
+  first put every starred piece first, and 135 competition 1st prizes had
+  been starred by the importers (Claude's choice on 2026-11-26, not the
+  owner's). Now a star lifts a piece only within its tier; other native
+  SE goes Steinway, then no instrument named (Wayne's catalogue), then
+  Bösendorfer. The importers star no prizes, and the 135 stars were taken
+  off on the Pi with the owner's OK (list in
+  `~/sepiano-data/backups/prize-stars-removed-20261206.tsv`). Stars should
+  be the Zenph Steinway files and the Wayne files the owner chooses; the
+  holiday pieces stay starred for now.
+- **Works** (`library/catalogue.go`, `library/works.go`,
+  `library/works.txt`; docs/LIBRARIES.md, "Finding a work by any of its
+  names"): catalogue numbers read from every title, cross-referenced by
+  the library's own titles and a table of famous works; search finds
+  nicknames ("moonlight sonata", "raindrop prelude") and numbers ("op 27
+  no 2", "K331", "sonata no 14"); lists and the piece page show the
+  common name (`Row.work`, `GET /pieces/{id}` `work`). On the Pi's titles
+  (a dump; never committed) 41,220 of 45,986 pieces with a composer find
+  their work.
+- Tested: `TestCatRefs`, `TestWorksLearn`, Best first with favorites in
+  `TestQuery` and `TestBestFirstTiersAndLibraries`; in the simulator with
+  2,500 real pieces.
