@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"sepiano/library"
 	"sepiano/se"
 )
 
@@ -154,6 +155,40 @@ func TestNoteBurst(t *testing.T) {
 	f.Notes = f.Notes[:3]
 	if n, _ := noteBurst(f); n != 3 {
 		t.Errorf("three notes: %d", n)
+	}
+}
+
+// -replace: the earlier conversion of the same file in the same album is
+// found (the visible one first), and its details carry over.
+func TestReplaceEarlier(t *testing.T) {
+	file := "04 - Goldberg Variations, BWV 988_ Variation 3. Canon on the Unison.wav"
+	ps := []library.Piece{
+		{ID: "ligeti01", Album: "Ligeti", Notes: transcribedFrom + "01 - Track 1.wav (2026-11-29)."},
+		{ID: "wtc01", Album: "WTC I", Title: "Prelude No. 1", Track: 1, Performer: "Glenn Gould", Composer: "Bach",
+			PerfKey: "audio|glenn gould|wtc|1", Notes: transcribedFrom + "01 - Track 1.wav (2026-11-29)."},
+		{ID: "first", Album: "Paris Concert", Hidden: true, Notes: transcribedFrom + file + " (2026-11-30)."},
+		{ID: "kept", Album: "Paris Concert", Title: "October 17, 1988", Track: 1, Performer: "Keith Jarrett",
+			Notes: transcribedFrom + file + " (2026-11-30). From the CD edition released in 1990. Mended at 5:18."},
+		{ID: "new", Album: "Paris Concert", Notes: transcribedFrom + file + " (2026-12-07), straight to SE: no MIDI."},
+	}
+	if got := earlierOf(ps, "WTC I", "01 - Track 1.wav"); len(got) != 1 || got[0].ID != "wtc01" {
+		t.Errorf("WTC track 1: %+v", got)
+	}
+	olds := earlierOf(ps, "Paris Concert", file)
+	if len(olds) != 2 || olds[0].ID != "kept" || olds[1].ID != "first" {
+		t.Fatalf("Paris: %+v", olds)
+	}
+	first := transcribedFrom + file + " (2026-12-07), straight to SE: no MIDI."
+	meta := map[string]any{"title": "Track 4", "track": 4, "notes": first}
+	takeDetails(meta, olds, file, first)
+	if meta["title"] != "October 17, 1988" || meta["track"] != 1 || meta["performer"] != "Keith Jarrett" {
+		t.Errorf("details %v", meta)
+	}
+	if want := first + " From the CD edition released in 1990. Mended at 5:18."; meta["notes"] != want {
+		t.Errorf("notes %q, want %q", meta["notes"], want)
+	}
+	if _, ok := meta["composer"]; ok {
+		t.Errorf("an empty composer was carried over")
 	}
 }
 

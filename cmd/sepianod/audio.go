@@ -21,6 +21,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -78,6 +80,8 @@ func audioCmd(args []string) int {
 	check := fl.Bool("check", false, "review only: report unreadable stretches in each ripped track and the densest burst of notes in each transcription; change nothing")
 	noWait := fl.Bool("no-wait", false, "do not wait while the piano plays before adding a piece")
 	force := fl.Bool("force", false, "add a transcription even with bursts of notes no pianist plays (damaged audio)")
+	replace := fl.Bool("replace", false, "replace earlier conversions of these recordings on the piano (the same album and file): "+
+		"the new piece takes the earlier one's details as corrected there, and the earlier one moves to an album of its own, hidden")
 	gapCheck := fl.Bool("gaps", true, "set aside WAV files with stretches a CD drive could not read (exact digital silence or a stuck sound inside the music); "+
 		"-gaps=false for audio that may hold real digital silence, as a video of several pieces can")
 	fl.Usage = func() {
@@ -204,6 +208,14 @@ func audioCmd(args []string) int {
 	}
 
 	base := strings.TrimRight(*server, "/")
+	var earlier []library.Piece // -replace: the collection's pieces on the piano
+	if *replace && !*only {
+		var err error
+		if earlier, err = collectionPieces(base, *collection); err != nil {
+			fmt.Fprintf(os.Stderr, "reading the piano's %q: %v\n", *collection, err)
+			return 1
+		}
+	}
 	failed := 0
 	started := time.Now()
 	for i, j := range jobs {
@@ -265,6 +277,7 @@ func audioCmd(args []string) int {
 		if !*noWait {
 			waitIdle(base)
 		}
+		first := fmt.Sprintf(transcribedFrom+"%s (%s), straight to SE: no MIDI.", filepath.Base(j.file), time.Now().Format("2006-01-02"))
 		meta := map[string]any{
 			"title": j.title, "album": j.info.Album, "track": j.track, "perf_key": audioPerfKey(j.info, j.track, j.title),
 			"collection": *collection, "captured_on": "Transcribed from audio", "instrument": "Audio transcription",
@@ -273,8 +286,7 @@ func audioCmd(args []string) int {
 				"the pianist's timing, loudness estimated from the sound (brought to this piano's own by the loudness map), " +
 				"pedals on or off, slowed for this piano as they play; now and then a wrong or missed note",
 			"licence": "Transcribed from your own recording, for your own use",
-			"notes": fmt.Sprintf("Transcribed by Transkun on this PC from %s (%s), straight to SE: no MIDI.",
-				filepath.Base(j.file), time.Now().Format("2006-01-02")),
+			"notes":   first,
 		}
 		if j.info.Performer != "" {
 			meta["performer"] = j.info.Performer
@@ -300,7 +312,24 @@ func audioCmd(args []string) int {
 			failed++
 			continue
 		}
+		var olds []library.Piece
+		if *replace {
+			olds = earlierOf(earlier, j.info.Album, filepath.Base(j.file))
+			takeDetails(meta, olds, filepath.Base(j.file), first)
+		}
 		id, dup, err := importNew(base, dsItem{label: j.file, files: files, meta: meta})
+		if err == nil { // also when already added: a run cut off before this
+			for _, o := range olds {
+				err = patchPiece(base+"/api/v1", o.ID, map[string]any{"album": o.Album + oldAlbumSuffix, "hidden": true})
+				if err != nil {
+					err = fmt.Errorf("moving the earlier conversion %s aside: %w", o.ID, err)
+					break
+				}
+			}
+			if err == nil && len(olds) > 0 {
+				fmt.Printf("  the earlier conversion (%d) moved to %q, hidden\n", len(olds), olds[0].Album+oldAlbumSuffix)
+			}
+		}
 		switch {
 		case err != nil:
 			fmt.Fprintf(os.Stderr, "  adding %s: %v\n", j.title, err)
@@ -321,6 +350,80 @@ func audioCmd(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+// oldAlbumSuffix names the album an earlier conversion moves to (-replace).
+const oldAlbumSuffix = " (old conversion, through MIDI)"
+
+// transcribedFrom starts the notes of every piece sepianod audio adds.
+const transcribedFrom = "Transcribed by Transkun on this PC from "
+
+// collectionPieces lists every piece of a collection on the piano, hidden
+// ones too.
+func collectionPieces(base, collection string) ([]library.Piece, error) {
+	var page struct {
+		Rows []struct {
+			Piece library.Piece `json:"piece"`
+		} `json:"rows"`
+	}
+	u := base + "/api/v1/pieces?view=rows&each=1&hidden=all&limit=0&collection=" + url.QueryEscape(collection)
+	resp, err := http.Get(u)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		b, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("%s: %s", resp.Status, b)
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&page); err != nil {
+		return nil, err
+	}
+	out := make([]library.Piece, 0, len(page.Rows))
+	for _, r := range page.Rows {
+		out = append(out, r.Piece)
+	}
+	return out, nil
+}
+
+// earlierOf finds the earlier conversions of one recording: pieces of the
+// album transcribed from the same file, not straight to SE. The visible
+// one comes first: its details are the ones corrected on the piano.
+func earlierOf(ps []library.Piece, album, file string) []library.Piece {
+	var out []library.Piece
+	for _, p := range ps {
+		if p.Album == album && strings.HasPrefix(p.Notes, transcribedFrom+file+" (") && !strings.Contains(p.Notes, "straight to SE") {
+			out = append(out, p)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return !out[i].Hidden && out[j].Hidden })
+	return out
+}
+
+// takeDetails gives a new piece the details of the earlier conversion it
+// replaces, as corrected on the piano: title, track, pianist, composer,
+// performance. Its notes are first (the new first sentence) and what
+// followed the earlier one's first sentence ("Transcribed … from FILE
+// (YYYY-MM-DD)."): the CD's edition, where the audio came from.
+func takeDetails(meta map[string]any, olds []library.Piece, file, first string) {
+	if len(olds) == 0 {
+		return
+	}
+	o := olds[0]
+	meta["title"], meta["track"], meta["perf_key"] = o.Title, o.Track, o.PerfKey
+	if o.Performer != "" {
+		meta["performer"] = o.Performer
+	}
+	if o.Composer != "" {
+		meta["composer"] = o.Composer
+	}
+	meta["notes"] = first
+	head := transcribedFrom + file + " (2006-01-02)."
+	if len(o.Notes) >= len(head) && strings.HasPrefix(o.Notes, transcribedFrom+file+" (") {
+		if rest := strings.TrimSpace(o.Notes[len(head):]); rest != "" {
+			meta["notes"] = first + " " + rest
+		}
+	}
 }
 
 // defaultPython is the Python of the environment docs/AUDIO.md installs
