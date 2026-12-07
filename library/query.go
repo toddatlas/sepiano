@@ -36,7 +36,7 @@ type pieceKeys struct {
 func (p *Piece) prepare() {
 	k := &pieceKeys{
 		text: fold(strings.Join([]string{p.Title, p.Composer, p.Performer, p.Album, p.Notes,
-			p.SourceName, p.Instrument, p.RecordedOn, p.HeaderText, p.Award}, " ")),
+			p.SourceName, p.Instrument, p.RecordedOn, p.HeaderText, p.Award, strings.Join(p.Keywords, " ")}, " ")),
 		composer: fold(p.Composer), title: fold(p.Title), performer: fold(p.Performer),
 		perf: "id:" + p.ID, tier: qualityTier(p), band: scoreBand(p), recorded: p.RecordedHere(),
 		collection: p.Collection, inst: strings.ToLower(p.Instrument),

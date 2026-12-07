@@ -3,10 +3,13 @@ package main
 // sepianod holiday: the holiday collection the owner asked for (2026-11-26):
 // Christmas, Nutcracker and winter pieces gathered from the downloaded
 // sources by the other session (DATASETS/holiday/holiday_catalog.csv). Each
-// distinct piece is added and starred; one already in the library (the
-// MAESTRO and PiJAMA rows) keeps its details and is only starred. Then a
-// starred play list per category, and one with everything. Running it again
-// adds nothing twice and refreshes the play lists.
+// distinct piece is added with the keywords "holiday" and "Christmas" (and
+// "Nutcracker" or "winter"), so search finds it by them; one already in the
+// library (the MAESTRO and PiJAMA rows) keeps its details and only gets the
+// keywords. Then a play list per category, and one with everything. Running
+// it again adds nothing twice and refreshes the play lists. Nothing is
+// starred: until 2026-12-07 everything was, and the owner found that stars
+// make no sense out of season.
 //
 // Organ rolls (176-note) are left out: written for a pipe organ, they hold
 // many keys down for a long time, which this vintage action should not be
@@ -74,7 +77,7 @@ func holidayCmd(args []string) int {
 	}
 	base := strings.TrimRight(*server, "/") + "/api/v1"
 	lists := map[string][]string{}
-	added, starred, failed := 0, 0, 0
+	added, already, failed := 0, 0, 0
 	for i, it := range items {
 		id, dup, err := holidayImport(base, it)
 		if err != nil {
@@ -83,7 +86,7 @@ func holidayCmd(args []string) int {
 			continue
 		}
 		if dup {
-			starred++
+			already++
 		} else {
 			added++
 		}
@@ -91,7 +94,7 @@ func holidayCmd(args []string) int {
 		lists[cat] = append(lists[cat], id)
 		lists["Holiday: everything"] = append(lists["Holiday: everything"], id)
 	}
-	fmt.Printf("%d added, %d already there (starred), %d failed\n", added, starred, failed)
+	fmt.Printf("%d added, %d already there (given the holiday keywords), %d failed\n", added, already, failed)
 	if err := holidayPlaylists(base, lists); err != nil {
 		fmt.Fprintln(os.Stderr, "play lists:", err)
 		return 1
@@ -200,7 +203,7 @@ func holidayItem(dir string, r holidayRow) (dsItem, error) {
 	if composer != "" {
 		composer = strings.ToUpper(composer[:1]) + composer[1:]
 	}
-	meta := map[string]any{"title": r.title, "favorite": true}
+	meta := map[string]any{"title": r.title, "keywords": holidayKeywords(r.category)}
 	if composer != "" {
 		meta["composer"] = composer
 	}
@@ -251,11 +254,25 @@ func holidayItem(dir string, r holidayRow) (dsItem, error) {
 	return dsItem{label: r.source + " " + name, files: []namedFile{{name, data}}, curve: "disklavier", meta: meta}, nil
 }
 
+// holidayKeywords are the words search finds a holiday piece by, in place
+// of a star (the owner, 2026-12-07: "nick-named with the song name and
+// keywords like holiday and christmas"; the song's name is its title).
+func holidayKeywords(category string) []string {
+	kw := []string{"holiday", "Christmas"}
+	switch strings.ToLower(holidayList(category)) {
+	case "holiday: nutcracker":
+		kw = append(kw, "Nutcracker")
+	case "holiday: winter":
+		kw = append(kw, "winter")
+	}
+	return kw
+}
+
 // holidayImport uploads a piece. A new one gets its details; one already in
-// the library is only starred, keeping what it has.
+// the library only gets the holiday keywords, keeping what it has.
 func holidayImport(base string, it dsItem) (string, bool, error) {
 	only := it
-	only.meta = map[string]any{"favorite": true}
+	only.meta = map[string]any{"keywords": it.meta["keywords"]}
 	id, dup, err := importItem(strings.TrimSuffix(base, "/api/v1"), only)
 	if err != nil || dup {
 		return id, dup, err
@@ -279,7 +296,8 @@ func patchPiece(base, id string, meta map[string]any) error {
 	return nil
 }
 
-// holidayPlaylists makes (or refreshes) the play lists and stars them.
+// holidayPlaylists makes (or refreshes) the play lists. They are not
+// starred: a star out of season means nothing (the owner, 2026-12-07).
 func holidayPlaylists(base string, lists map[string][]string) error {
 	resp, err := http.Get(base + "/playlists")
 	if err != nil {
@@ -326,13 +344,7 @@ func holidayPlaylists(base string, lists map[string][]string) error {
 		if pl.ID == "" {
 			return errors.New(name + ": no id in the reply")
 		}
-		fb, _ := json.Marshal(map[string]any{"kind": "playlist", "id": pl.ID, "favorite": true})
-		fr, err := http.Post(base+"/favorites", "application/json", bytes.NewReader(fb))
-		if err != nil {
-			return err
-		}
-		fr.Body.Close()
-		fmt.Printf("play list %q: %d pieces, starred\n", name, len(lists[name]))
+		fmt.Printf("play list %q: %d pieces\n", name, len(lists[name]))
 	}
 	return nil
 }

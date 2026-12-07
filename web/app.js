@@ -3668,6 +3668,7 @@ function pieceScreen(root, [id]) {
         ['Catalogue', w && w.catalogue ? w.catalogue.join(' · ') : ''],
         ['Also called', w && w.nicknames ? w.nicknames.map((n) => `“${n}”`).join(' · ') : ''],
         ['Album', p.album ? h('a', { href: albumHref(p.album) }, p.track ? `${p.album}, track ${p.track}` : p.album) : ''],
+        ['Also found by', (p.keywords || []).join(' · ')],
         ['Recorded', fmtRecorded(p.recorded_on)],
         ['Instrument', instrumentLabel(p.instrument)],
         ['Length', fmtTime(p.duration_ms)],
@@ -3844,9 +3845,11 @@ function pieceScreen(root, [id]) {
       ['album', 'Album'],
       ['recorded_on', 'Recorded on', 'YYYY-MM-DD, YYYY-MM or YYYY'],
       ['instrument', 'Instrument'],
+      ['keywords', 'Also found by', 'Words search finds it by, with commas: holiday, Christmas'],
       ['notes', 'Notes'],
     ];
     const inputs = {};
+    const keywordsText = (piece.keywords || []).join(', ');
     const datalist = h('datalist', { id: 'dl-instruments' });
     libraryValues('instrument').then((vs) => fill(datalist, vs.map((v) => h('option', { value: v }))), () => {});
     const saveBtn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Save');
@@ -3866,7 +3869,7 @@ function pieceScreen(root, [id]) {
             inputmode: key === 'recorded_on' ? 'numeric' : null,
             list: key === 'instrument' ? 'dl-instruments' : null,
           });
-        input.value = piece[key] || '';
+        input.value = key === 'keywords' ? keywordsText : (piece[key] || '');
         inputs[key] = input;
         return h('div', { class: 'field' }, h('label', { for: fid }, label), input);
       }),
@@ -3889,6 +3892,11 @@ function pieceScreen(root, [id]) {
       const patch = {};
       for (const [key, input] of Object.entries(inputs)) {
         const value = key === 'notes' ? input.value : input.value.trim();
+        if (key === 'keywords') {
+          const words = value.split(',').map((w) => w.trim()).filter(Boolean);
+          if (words.join(', ') !== keywordsText) patch.keywords = words;
+          continue;
+        }
         if (value !== (piece[key] || '')) patch[key] = value;
       }
       if ('title' in patch && !patch.title) {

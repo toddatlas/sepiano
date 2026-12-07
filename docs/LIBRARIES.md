@@ -348,8 +348,10 @@ files, Steinway ones above all.
     keeps its gold label, and prize-winning performances keep their tier,
     above every other MIDI performance and transcription.
   - Stars are the owner's: the Zenph Steinway files, and the native SE
-    files from Wayne that the owner chooses. The holiday pieces stay
-    starred until the owner says otherwise.
+    files from Wayne that the owner chooses. The holiday pieces lost
+    their stars on 2026-12-07 (the owner: "Once we are out of the
+    holidays, the stars will make no sense"); search finds them by their
+    keywords instead (see "The holiday collection").
 
 ## Finding a work by any of its names (2026-12-06)
 
@@ -812,10 +814,19 @@ other session's catalogue (`holiday/holiday_catalog.csv`):
   - sources: Terry Smythe's Ampico, Duo-Art and Welte rolls and 88-note
     rolls; ATEPP, Aria-MIDI and GiantMIDI transcriptions; PiJAMA jazz;
     MAESTRO's Pletnev Nutcracker suites.
-- Pieces already in the library keep their details and are only starred.
-- Every piece is starred, and the starred play lists "Holiday: Christmas",
-  "Holiday: Nutcracker", "Holiday: Winter" and "Holiday: everything" hold
-  them, best sources first.
+- Pieces already in the library keep their details and only get the
+  keywords.
+- The play lists "Holiday: Christmas", "Holiday: Nutcracker", "Holiday:
+  Winter" and "Holiday: everything" hold them, best sources first.
+- **Keywords, not stars** (the owner, 2026-12-07: "instead of the holiday
+  music having stars, they should simply be nick-named with the song name
+  and keywords like "holiday" and "christmas" that can be a result? Once
+  we are out of the holidays, the stars will make no sense"). Each piece
+  has the keywords "holiday" and "Christmas", and "Nutcracker" or
+  "winter" by its category (`Piece.Keywords`: more words search finds a
+  piece by, shown on its page as "Also found by", editable in Edit
+  details). Its title is the song's name. Until then every piece and the
+  four play lists were starred; the stars were taken off.
 - **The 11 organ rolls (176-note) are left out**: the owner's decision
   (2026-11-27), once their workload was measured. Written for a pipe
   organ, they hold many keys down for a long time. `sepianod holiday`

@@ -80,6 +80,10 @@ type Piece struct {
 	// Favorite is the owner's star: favorites are listed first and have a
 	// section of their own. Zenph's Steinway renderings start starred.
 	Favorite bool `json:"favorite,omitempty"`
+	// Keywords are more words search finds the piece by, beyond its details
+	// ("holiday", "Christmas": the owner, 2026-12-07, in place of stars that
+	// mean nothing out of season). Shown on its page as "Also found by".
+	Keywords []string `json:"keywords,omitempty"`
 	// Award is a prize the performance won, e.g. "1st prize, Piano-e-Competition
 	// 2008 (shared)". Set by an importer; shown beside the piece.
 	Award string `json:"award,omitempty"`
@@ -197,8 +201,10 @@ type Patch struct {
 	// it again.
 	Hidden *bool `json:"hidden"`
 	// Favorite stars or un-stars the piece.
-	Favorite *bool   `json:"favorite"`
-	Award    *string `json:"award"`
+	Favorite *bool `json:"favorite"`
+	// Keywords replaces the piece's keywords (see Piece); [] clears them.
+	Keywords *[]string `json:"keywords"`
+	Award    *string   `json:"award"`
 	// Score, 0 to 1 (see Piece).
 	Score *float64 `json:"score"`
 	// Provenance (see Piece), set by an importer. Grade overrides the grade
@@ -640,6 +646,13 @@ func (l *Library) Update(id string, patch Patch) (Piece, error) {
 	if patch.Favorite != nil {
 		q.Favorite = *patch.Favorite
 	}
+	if patch.Keywords != nil {
+		kw, err := cleanKeywords(*patch.Keywords)
+		if err != nil {
+			return Piece{}, err
+		}
+		q.Keywords = kw
+	}
 	for _, f := range []struct{ src, dst *string }{
 		{patch.Collection, &q.Collection}, {patch.CapturedOn, &q.CapturedOn}, {patch.Licence, &q.Licence}, {patch.GradeWhy, &q.GradeWhy},
 		{patch.Award, &q.Award},
@@ -668,6 +681,34 @@ func (l *Library) Update(id string, patch Patch) (Piece, error) {
 	}
 	*p = q
 	return q, nil
+}
+
+// Limits of a piece's keywords.
+const (
+	MaxKeywords      = 30
+	MaxKeywordLength = 60
+)
+
+// cleanKeywords trims each keyword and drops empty ones and repeats (in
+// any case), keeping the order given.
+func cleanKeywords(in []string) ([]string, error) {
+	var out []string
+	seen := map[string]bool{}
+	for _, k := range in {
+		k = strings.Join(strings.Fields(k), " ")
+		if k == "" || seen[fold(k)] {
+			continue
+		}
+		if len([]rune(k)) > MaxKeywordLength {
+			return nil, fmt.Errorf("a keyword can be at most %d characters", MaxKeywordLength)
+		}
+		seen[fold(k)] = true
+		out = append(out, k)
+	}
+	if len(out) > MaxKeywords {
+		return nil, fmt.Errorf("a piece can have at most %d keywords", MaxKeywords)
+	}
+	return out, nil
 }
 
 // Delete removes a piece and its files.

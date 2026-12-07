@@ -352,6 +352,54 @@ func TestFullNamesFromHeaders(t *testing.T) {
 	}
 }
 
+// TestKeywords: search finds a piece by its keywords ("christmas" for a
+// carol), cleaned of repeats and blanks, kept when the library is opened
+// again, and cleared with an empty list.
+func TestKeywords(t *testing.T) {
+	dir := t.TempDir()
+	l, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kb, lp, sp := set(t, 5)
+	p, _, err := l.AddSet("silent", kb, lp, sp, OriginUpload, "Silent Night")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := func(l *Library, q string) int { return l.Query(Query{Q: q}).Total }
+	if found(l, "christmas") != 0 {
+		t.Fatal("found before it has keywords")
+	}
+	kw := []string{" holiday ", "Christmas", "christmas", "", "Nutcracker  Suite"}
+	q, err := l.Update(p.ID, Patch{Keywords: &kw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(q.Keywords, "|") != "holiday|Christmas|Nutcracker Suite" {
+		t.Errorf("keywords %q", q.Keywords)
+	}
+	for _, s := range []string{"christmas", "HOLIDAY", "silent night christmas", "nutcracker suite"} {
+		if found(l, s) != 1 {
+			t.Errorf("%q: not found", s)
+		}
+	}
+	l2, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found(l2, "christmas") != 1 {
+		t.Error("keywords lost when the library was opened again")
+	}
+	none := []string{}
+	if q, err := l2.Update(p.ID, Patch{Keywords: &none}); err != nil || len(q.Keywords) != 0 || found(l2, "christmas") != 0 {
+		t.Errorf("cleared: %q %v", q.Keywords, err)
+	}
+	long := []string{strings.Repeat("x", MaxKeywordLength+1)}
+	if _, err := l2.Update(p.ID, Patch{Keywords: &long}); err == nil {
+		t.Error("a keyword too long was taken")
+	}
+}
+
 // TestHidden: a hidden piece leaves the list and search but keeps its
 // files, stays hidden when the library is opened again, and can be shown
 // again.

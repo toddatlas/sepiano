@@ -535,8 +535,15 @@ The owner listed several and asked to take them one at a time.
       quality tier; Steinway SE before other SE; prize performances no
       longer starred (docs/LIBRARIES.md, "Favorites and Best first").
 - [ ] **Stars for Wayne's native SE files**: which of his series (FP
-      recitals, IP historic, JZ jazz, MH and EL) the owner wants starred,
-      and whether the holiday pieces keep theirs.
+      recitals, IP historic, JZ jazz, MH and EL) the owner wants starred.
+- [x] **The holiday pieces: keywords, not stars** (2026-12-07): "they
+      should simply be nick-named with the song name and keywords like
+      "holiday" and "christmas" … Once we are out of the holidays, the
+      stars will make no sense." Pieces have keywords (search finds them;
+      "Also found by" on the page, editable); the 141 holiday pieces get
+      "holiday", "Christmas" (and "Nutcracker" or "winter"), and their
+      stars and the four play lists' come off (docs/LIBRARIES.md, "The
+      holiday collection").
 - [ ] **Shaping a converted album**: simple controls, like a photo's
       contrast and exposure: dynamic range (wider or narrower) and overall
       loudness, for a whole album from a CD, YouTube or MIDI. The listening
