@@ -1280,4 +1280,13 @@ the Goldberg again, and the other list items in parallel.
   pieces moved to "… (old conversion, through MIDI)" and hidden.
 - **Albums leave hidden pieces out** (`albumIndex`), so a hidden older
   conversion never plays in its album. Not installed on the Pi yet.
+- **Shaping an album** (built by a helper, merged 1846c34; docs/LIBRARIES.md,
+  "Shaping an album"): on an album of converted pieces, Contrast (50–200%,
+  around the album's middle on the loudness map's log scale) and Loudness
+  (±8 steps of 6%): `piano/shape.go` (`v' = m·(v/m)^(c/100)/1.06^L`, then
+  no softer than 400, the guard at 24, audible stays audible),
+  `deck/shape.go` (each note as it is sent, so a change is heard within
+  seconds), `api/shape.go` (`/albums/{name}/shape`, `/shapes`;
+  `shapes.json`, in the data backups). Native SE files are never shaped.
+  Tested with the simulator; not installed on the Pi, not yet heard.
 

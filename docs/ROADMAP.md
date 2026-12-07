@@ -533,8 +533,10 @@ The owner listed several and asked to take them one at a time.
 - [ ] **Shaping a converted album**: simple controls, like a photo's
       contrast and exposure: dynamic range (wider or narrower) and overall
       loudness, for a whole album from a CD, YouTube or MIDI. The listening
-      comparison will show which controls are worth having. Being built
-      (2026-12-07), to use during that comparison.
+      comparison will show which controls are worth having. Built
+      (2026-12-07; docs/LIBRARIES.md, "Shaping an album"): Contrast 50–200%
+      and Loudness ±8 steps on each album of converted pieces, heard within
+      seconds while it plays. Not installed on the Pi yet; not yet heard.
 
 ## The owner's requests of 2026-12-07
 
