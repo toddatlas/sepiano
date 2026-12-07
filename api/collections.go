@@ -37,6 +37,11 @@ type playRequest struct {
 	// Context, with Piece: where the piece was chosen from, so Next and
 	// Previous move through it (playContext).
 	Context *playContext `json:"context,omitempty"`
+	// FromMs and ToMs, with Piece: play only that stretch of it (a work a
+	// set's recording holds: GET /pieces/{id}/inside/{work}). ToMs 0 plays
+	// on to its end.
+	FromMs int64 `json:"from_ms,omitempty"`
+	ToMs   int64 `json:"to_ms,omitempty"`
 }
 
 // playContext is the list a piece was chosen from: the play history
@@ -164,6 +169,12 @@ func ref(p library.Piece) deck.PieceRef {
 // startQueue plays ids[start:] as one continuous performance, the first of
 // them from fromMs into it (0: from the beginning).
 func (s *Server) startQueue(ctx context.Context, ids []string, coll *deck.Collection, start int, fromMs int64) error {
+	return s.startQueueRange(ctx, ids, coll, start, fromMs, 0)
+}
+
+// startQueueRange is startQueue, the first piece stopping at toMs into it
+// (0: at its end).
+func (s *Server) startQueueRange(ctx context.Context, ids []string, coll *deck.Collection, start int, fromMs, toMs int64) error {
 	if start < 0 || start >= len(ids) {
 		return httpError{400, fmt.Sprintf("start must be between 0 and %d", len(ids)-1)}
 	}
@@ -173,7 +184,7 @@ func (s *Server) startQueue(ctx context.Context, ids []string, coll *deck.Collec
 	}
 	var job deck.Job
 	var shapePieces []library.Piece // the tracks, for their albums' shaping (shape.go)
-	if len(sel) == 1 && fromMs <= 0 {
+	if len(sel) == 1 && fromMs <= 0 && toMs <= 0 {
 		p, err := s.Lib.Get(sel[0])
 		if err != nil {
 			return httpError{404, "no such piece"}
@@ -191,9 +202,10 @@ func (s *Server) startQueue(ctx context.Context, ids []string, coll *deck.Collec
 		}
 		fix := s.playFix()
 		var fromTrack int64 // where in its piece the first track starts
-		if fromMs > 0 {
+		if fromMs > 0 || toMs > 0 {
 			// The first piece from a point, after a second for the pedals
-			// to take their places (as the editor's "Play from cursor").
+			// to take their places (as the editor's "Play from cursor"), and
+			// to toMs if given.
 			base, first := fix, true
 			fix = func(p library.Piece, perf *se.Performance) (*se.Performance, bool, error) {
 				perf, changed, err := base(p, perf)
@@ -201,7 +213,7 @@ func (s *Server) startQueue(ctx context.Context, ids []string, coll *deck.Collec
 					return perf, changed, err
 				}
 				first = false
-				part, err := playFrom(perf, fromMs)
+				part, err := playRange(perf, fromMs, toMs)
 				return part, true, err
 			}
 			fromTrack = max(0, fromMs-int64(PreviewLead)*1000/se.TicksPerSecond)
@@ -234,7 +246,7 @@ func (s *Server) startQueue(ctx context.Context, ids []string, coll *deck.Collec
 		shapePieces = played
 	}
 	s.shapeJob(&job, shapePieces)
-	if err := s.voice(&job, len(sel) > 1 || fromMs > 0 || job.Corrected || job.Fitted); err != nil {
+	if err := s.voice(&job, len(sel) > 1 || fromMs > 0 || toMs > 0 || job.Corrected || job.Fitted); err != nil {
 		return fmt.Errorf("voicing: %w", err)
 	}
 	if coll != nil {
@@ -290,13 +302,16 @@ func (s *Server) play(w http.ResponseWriter, r *http.Request) {
 	s.cancelSkip() // something else was chosen
 	ids, coll, err := s.resolve(req)
 	if err == nil {
+		err = s.checkRange(req)
+	}
+	if err == nil {
 		start := req.Start
 		if coll != nil && coll.OneByOne {
 			start = slices.Index(ids, req.Piece)
 		}
 		ctx, cancel := cmdContext(r)
 		defer cancel()
-		err = s.startQueue(ctx, ids, coll, start, 0)
+		err = s.startQueueRange(ctx, ids, coll, start, req.FromMs, req.ToMs)
 	}
 	if err != nil {
 		playError(w, err)

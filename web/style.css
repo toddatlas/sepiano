@@ -844,6 +844,22 @@ dialog.confirm[open] {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+/* Under it, on a line of its own: play just that piece (api/inside.go). */
+.row-holds { flex-wrap: wrap; }
+.row-inside-play {
+  flex: 1 0 100%;
+  order: 10;
+  margin: -6px 0 12px;
+}
+.inside-play { max-width: 100%; text-align: left; }
+.inside-play .icon { width: 16px; height: 16px; flex: none; }
+.inside-times {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .piece-work a, .piece-composer a { color: inherit; }
 /* A composer's kinds of work, to jump to. */
 .kind-jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }

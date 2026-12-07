@@ -426,8 +426,27 @@ With the works known, the Library has a way in by composer and work:
   "Nos. 13-24", "Nos. 1, 2, 3, and 4", and the Duo-Art rolls' "Nos. 14 eb;
   15 Db"); one whose numbers can't be read ("Nos. l C; 2 a") holds none.
   A set's recording whose own title answers the search ("… 15 Db
-  "Raindrop"") is marked with the piece that answers it too. Where in the
-  recording the piece starts is not known yet.
+  "Raindrop"") is marked with the piece that answers it too.
+- **Playing just the piece inside a set** (2026-12-07; the owner: "Holds
+  No. 15" should play from there): under the "Holds …" tag, a button
+  "Play only “Raindrop” · 19:30 to 24:57" plays that stretch of the
+  recording alone (a second's pause for the pedals, its first note, and on
+  until it stops sounding, the pedals let up gently), asking first while
+  the piano plays (Play now, next, or Up next). A set's own piece page lists the pieces it holds, each with its
+  times and a play button. The Pi finds the place by comparing the notes
+  with the best recording of the piece alone (Best first; `package align`,
+  `GET /pieces/{id}/inside/{work}`): pitch classes over the whole set first
+  (subsequence DTW), then the chords around the likely place; the share of
+  notes found both ways is the confidence, and under 0.6 nothing is
+  offered ("Could not find “Winter Wind” in this recording": MAESTRO's
+  "12 Etudes, Op. 25" file holds only Nos. 1 to 10). The start goes back,
+  and the end on, to the silence between pieces when the music on the way
+  is the piece's own (an opening bar played again, a repeat taken). On
+  MAESTRO's whole sets (`MAESTRO_ZIP`, `align/maestro_test.go`): 35 of 35
+  pieces found, confidence 0.83 to 0.98, each between silences and in the
+  order of its number; none of 32 pieces a set does not hold offered (at
+  most 0.20); 2 to 12 ms a search on a PC. Worked out when first asked for
+  and kept in memory; nothing is written to the data folder.
 - Work ids are the composer and main number ("beethoven|op27.2"), the same
   from one change of the library to the next.
 
