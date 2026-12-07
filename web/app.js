@@ -2933,7 +2933,9 @@ function pieceListRow({ piece: p, count, work, inside }, context) {
 // own (No. 15, "Raindrop"); the Pi finds where each starts and ends in it
 // by comparing with a recording of that work alone (api/inside.go). Asked
 // one at a time, as the Pi works each out the first time; kept while the
-// page is open.
+// page is open. Resolves to where it is, or { missing: why } ('not_found',
+// 'no_reference': no recording of it alone to compare with; '': the Pi did
+// not answer).
 const insideFound = new Map();
 let insideChain = Promise.resolve();
 function findInside(pieceId, workId) {
@@ -2942,8 +2944,9 @@ function findInside(pieceId, workId) {
     const p = insideChain
       .then(() => api('GET', `${piecePath(pieceId)}/inside/${encodeURIComponent(workId)}`))
       .then((r) => r, (err) => {
-        if (!(err instanceof ApiError) || err.status !== 404) insideFound.delete(key); // try again later
-        return null;
+        const known = err instanceof ApiError && err.status === 404;
+        if (!known) insideFound.delete(key); // try again later
+        return { missing: (known && err.data && err.data.reason) || '' };
       });
     insideChain = p.then(() => {}, () => {});
     insideFound.set(key, p);
@@ -2957,13 +2960,20 @@ function insideName(w) {
   return (w.catalogue && w.catalogue[0]) || w.name || 'this piece';
 }
 
+// Why a held work's place is not known, in a sentence.
+function insideMissing(w, why) {
+  if (why === 'no_reference') return `To find ${insideName(w)} in it, the library needs a recording of that piece alone.`;
+  if (why === 'not_found') return `Could not find ${insideName(w)} in this recording.`;
+  return 'The piano did not answer; open the page again to try once more.';
+}
+
 // Under a set's recording that holds the work looked for: a button to play
 // just that work, once the Pi has found where it is.
 function insidePlay(p, w) {
   const box = h('div', { class: 'row-inside-play muted small' }, 'Finding where it starts…');
   findInside(p.id, w.id).then((r) => {
-    if (!r) {
-      setText(box, `Could not find ${insideName(w)} in this recording.`);
+    if (r.missing !== undefined) {
+      setText(box, insideMissing(w, r.missing));
       return;
     }
     box.classList.remove('muted', 'small');
@@ -3602,8 +3612,8 @@ function pieceScreen(root, [id]) {
         const play = h('button', { class: 'row-play', type: 'button', disabled: true, 'aria-label': `Play only ${workLabel(w)}` }, icon('play'));
         findInside(id, w.id).then((f) => {
           if (!alive) return;
-          if (!f) {
-            setText(when, 'Could not find it in this recording');
+          if (f.missing !== undefined) {
+            setText(when, insideMissing(w, f.missing));
             play.hidden = true;
             return;
           }

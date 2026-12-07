@@ -83,8 +83,8 @@ func (c *insideCache) notesOf(s *Server, p library.Piece) (*align.Piece, error) 
 
 // findInside finds where work workID plays in set (a recording that holds
 // it): ok is false when no performance of it alone was found there with
-// enough confidence.
-func (s *Server) findInside(set library.Piece, workID string) (insideReply, bool) {
+// enough confidence; tried is how many were compared.
+func (s *Server) findInside(set library.Piece, workID string) (res insideReply, ok bool, tried int) {
 	c := &s.inside
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -95,13 +95,14 @@ func (s *Server) findInside(set library.Piece, workID string) (insideReply, bool
 		if ref.DurationMs > 2*set.DurationMs {
 			continue // far longer than the whole recording: not in it
 		}
+		tried++
 		key := set.ID + "\x00" + ref.ID
 		r, done := c.matches[key]
 		if !done {
 			sn, err := c.notesOf(s, set)
 			if err != nil {
 				s.logf("inside %s: %v", set.ID, err)
-				return insideReply{}, false
+				return insideReply{}, false, tried
 			}
 			rn, err := c.notesOf(s, ref)
 			if err != nil {
@@ -116,10 +117,10 @@ func (s *Server) findInside(set library.Piece, workID string) (insideReply, bool
 		}
 		if r.ok {
 			return insideReply{WorkID: workID, StartMs: int64(r.m.StartMs), EndMs: int64(r.m.EndMs), Confidence: r.m.Confidence,
-				ReferenceID: ref.ID, ReferenceTitle: ref.Title, ReferencePerformer: ref.Performer}, true
+				ReferenceID: ref.ID, ReferenceTitle: ref.Title, ReferencePerformer: ref.Performer}, true, tried
 		}
 	}
-	return insideReply{}, false
+	return insideReply{}, false, tried
 }
 
 // getInside answers GET /pieces/{id}/inside/{work}: where the work starts
@@ -135,12 +136,16 @@ func (s *Server) getInside(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "this recording does not hold that piece")
 		return
 	}
-	res, ok := s.findInside(set, workID)
-	if !ok {
-		fail(w, 404, "where it starts in this recording could not be found")
-		return
+	res, ok, tried := s.findInside(set, workID)
+	switch {
+	case tried == 0:
+		// reason: why, for the app to say.
+		writeJSON(w, 404, map[string]string{"error": "the library has no recording of this piece alone to compare with", "reason": "no_reference"})
+	case !ok:
+		writeJSON(w, 404, map[string]string{"error": "this piece could not be found in this recording", "reason": "not_found"})
+	default:
+		writeJSON(w, 200, res)
 	}
-	writeJSON(w, 200, res)
 }
 
 // listInside answers GET /pieces/{id}/inside: the works this recording of

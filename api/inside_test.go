@@ -120,6 +120,22 @@ func TestInsideAPI(t *testing.T) {
 			t.Errorf("%s: %d %s", c.what, code, body)
 		}
 	}
+	// Why, for the app to say: not in the recording; or nothing to
+	// compare with (the piece alone hidden).
+	reason := func(path string) string {
+		_, body := e.do("GET", path, nil)
+		var r struct{ Reason string }
+		json.Unmarshal(body, &r)
+		return r.Reason
+	}
+	if got := reason(path(set2)); got != "not_found" {
+		t.Errorf("a recording without it: reason %q", got)
+	}
+	e.do("PATCH", "/api/v1/pieces/"+alone, map[string]any{"hidden": true})
+	if got := reason(path(set)); got != "no_reference" {
+		t.Errorf("nothing to compare with: reason %q", got)
+	}
+	e.do("PATCH", "/api/v1/pieces/"+alone, map[string]any{"hidden": false})
 
 	// Play that stretch: a second of lead-in, the piece's notes only, a
 	// second to ring off.

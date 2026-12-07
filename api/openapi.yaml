@@ -1198,7 +1198,15 @@ paths:
                   reference_id: { type: string, description: "The performance of the work alone it was found by" }
                   reference_title: { type: string }
                   reference_performer: { type: string }
-        "404": { description: "No such piece; the recording does not hold that work; or where it starts could not be found", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404":
+          description: |
+            No such piece; the recording does not hold that work; or it was
+            not placed, with `reason`: `not_found` (not found in this
+            recording) or `no_reference` (the library has no performance of
+            the work alone to compare with).
+          content:
+            application/json:
+              schema: { type: object, properties: { error: { type: string }, reason: { type: string, enum: [not_found, no_reference] } } }
   /pieces/{id}/keys:
     get:
       summary: How each key plays in a piece (for a recording, what its sensors measured)
