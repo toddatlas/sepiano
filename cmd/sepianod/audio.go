@@ -2,16 +2,19 @@ package main
 
 // sepianod audio: recordings (a ripped CD, WAV/FLAC/MP3 files) to pieces
 // the piano plays (docs/AUDIO.md). On the PC: each recording is transcribed
-// by Transkun (a Python tool in its own folder) into a MIDI file kept
-// beside it (once: a recording transcribed before is not done again), then
-// converted with the Disklavier curve and added to the piano's library as
-// an album, graded "transcribed". The audio and the MIDI stay on the PC;
-// only the piece goes to the Pi. On the Pi it plays through the loudness
-// map and the speed limits like the other transcriptions.
+// by Transkun (a Python tool in its own folder), and its notes are kept
+// beside it as Transkun found them, before any MIDI (transkun_notes.py;
+// once: a recording transcribed before is not done again). They become SE
+// files directly (se.FromFound: times and loudness rounded once, to the SE
+// scales) and join the piano's library as an album, graded "transcribed".
+// The audio and the notes stay on the PC; only the piece goes to the Pi.
+// On the Pi it plays through the loudness map and the speed limits like
+// the other transcriptions.
 
 import (
 	"bufio"
 	"bytes"
+	_ "embed"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -63,13 +66,13 @@ func (a albumInfo) sourceOf(track int) string {
 func audioCmd(args []string) int {
 	fl := flag.NewFlagSet("sepianod audio", flag.ExitOnError)
 	server := fl.String("server", "http://raspberrypi.local", "the piano service to add the pieces to")
-	transkun := fl.String("transkun", defaultTranskun(), "the Transkun program (its Python environment's transkun.exe)")
+	python := fl.String("python", defaultPython(), "Transkun's Python (python.exe in the environment Transkun is installed in)")
 	album := fl.String("album", "", "album name (default: album.json's, else the folder's name)")
 	performer := fl.String("performer", "", "the pianist (default: album.json's)")
 	composer := fl.String("composer", "", "the composer (default: album.json's)")
 	collection := fl.String("collection", "My CDs (transcribed)", "the library collection the pieces join")
 	device := fl.String("device", "cpu", "where Transkun runs: cpu (or cuda on a PC with an NVIDIA card)")
-	again := fl.Bool("again", false, "transcribe again even where a MIDI file exists")
+	again := fl.Bool("again", false, "transcribe again even where a transcription (.notes.json) exists")
 	only := fl.Bool("transcribe-only", false, "transcribe, but add nothing to the piano")
 	dry := fl.Bool("n", false, "list what would be done, and do nothing")
 	check := fl.Bool("check", false, "review only: report unreadable stretches in each ripped track and the densest burst of notes in each transcription; change nothing")
@@ -180,14 +183,12 @@ func audioCmd(args []string) int {
 					line += "  audio clean"
 				}
 			}
-			mid := strings.TrimSuffix(j.file, filepath.Ext(j.file)) + ".mid"
-			if data, err := os.ReadFile(mid); err == nil {
-				if n, at, err := noteBurst(data); err == nil {
-					line += fmt.Sprintf("; densest: %d notes in 0.1 s at %s", n, clock(at))
-					if n > maxBurst {
-						line += " TOO DENSE"
-						bad++
-					}
+			if found, err := readFound(notesPath(j.file)); err == nil {
+				n, at := noteBurst(found)
+				line += fmt.Sprintf("; densest: %d notes in 0.1 s at %s", n, clock(at))
+				if n > maxBurst {
+					line += " TOO DENSE"
+					bad++
 				}
 			}
 			fmt.Println(line)
@@ -197,8 +198,8 @@ func audioCmd(args []string) int {
 		}
 		return 0
 	}
-	if _, err := os.Stat(*transkun); err != nil {
-		fmt.Fprintf(os.Stderr, "Transkun not found at %s (docs/AUDIO.md: install it, or give -transkun)\n", *transkun)
+	if _, err := os.Stat(*python); err != nil {
+		fmt.Fprintf(os.Stderr, "Transkun's Python not found at %s (docs/AUDIO.md: install it, or give -python)\n", *python)
 		return 1
 	}
 
@@ -206,11 +207,11 @@ func audioCmd(args []string) int {
 	failed := 0
 	started := time.Now()
 	for i, j := range jobs {
-		mid := strings.TrimSuffix(j.file, filepath.Ext(j.file)) + ".mid"
+		notes := notesPath(j.file)
 		// A rip with stretches the drive could not read (zeros where the
 		// music was) is set aside, not transcribed: a cleaned CD ripped
 		// again gives the whole track.
-		if _, err := os.Stat(mid); err != nil && *gapCheck && strings.EqualFold(filepath.Ext(j.file), ".wav") {
+		if _, err := os.Stat(notes); err != nil && *gapCheck && strings.EqualFold(filepath.Ext(j.file), ".wav") {
 			if gaps, err := unreadableGaps(j.file); err == nil && len(gaps) > 0 {
 				var total float64
 				var where []string
@@ -231,31 +232,31 @@ func audioCmd(args []string) int {
 				continue
 			}
 		}
-		if _, err := os.Stat(mid); err != nil || *again {
+		if _, err := os.Stat(notes); err != nil || *again {
 			t := time.Now()
 			fmt.Printf("%s transcribing %d of %d: %s\n", time.Now().Format("15:04:05"), i+1, len(jobs), filepath.Base(j.file))
-			if err := transcribe(*transkun, *device, j.file, mid); err != nil {
+			if err := transcribe(*python, *device, j.file, notes); err != nil {
 				fmt.Fprintf(os.Stderr, "  %s: %v\n", filepath.Base(j.file), err)
 				failed++
 				continue
 			}
 			fmt.Printf("  done in %v\n", time.Since(t).Round(time.Second))
 		} else {
-			fmt.Printf("already transcribed: %s\n", filepath.Base(mid))
+			fmt.Printf("already transcribed: %s\n", filepath.Base(notes))
 		}
 		if *only {
 			continue
 		}
-		data, err := os.ReadFile(mid)
+		found, err := readFound(notes)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintf(os.Stderr, "  %s: %v\n", filepath.Base(notes), err)
 			failed++
 			continue
 		}
 		// Damaged audio transcribes as storms of notes no pianist plays,
 		// which would hammer the piano's action: such a piece stays off the
 		// piano (-force adds it anyway).
-		if n, at, err := noteBurst(data); err == nil && n > maxBurst && !*force {
+		if n, at := noteBurst(found); n > maxBurst && !*force {
 			fmt.Fprintf(os.Stderr, "  %s: %d notes start within a tenth of a second at %s (a pianist plays at most about %d): "+
 				"the audio is probably damaged there. Not added to the piano.\n", j.title, n, clock(at), maxBurst)
 			failed++
@@ -268,11 +269,12 @@ func audioCmd(args []string) int {
 			"title": j.title, "album": j.info.Album, "track": j.track, "perf_key": audioPerfKey(j.info, j.track, j.title),
 			"collection": *collection, "captured_on": "Transcribed from audio", "instrument": "Audio transcription",
 			"grade": library.GradeTranscribed,
-			"grade_why": "notes found by software (Transkun) in your own recording's audio: the pianist's timing, loudness estimated " +
-				"from the sound (brought to this piano's own by the loudness map), pedals on or off, slowed for this piano as they play; " +
-				"now and then a wrong or missed note",
+			"grade_why": "notes found by software (Transkun) in your own recording's audio, made into SE files directly (no MIDI): " +
+				"the pianist's timing, loudness estimated from the sound (brought to this piano's own by the loudness map), " +
+				"pedals on or off, slowed for this piano as they play; now and then a wrong or missed note",
 			"licence": "Transcribed from your own recording, for your own use",
-			"notes":   fmt.Sprintf("Transcribed by Transkun on this PC from %s (%s).", filepath.Base(j.file), time.Now().Format("2006-01-02")),
+			"notes": fmt.Sprintf("Transcribed by Transkun on this PC from %s (%s), straight to SE: no MIDI.",
+				filepath.Base(j.file), time.Now().Format("2006-01-02")),
 		}
 		if j.info.Performer != "" {
 			meta["performer"] = j.info.Performer
@@ -292,7 +294,13 @@ func audioCmd(args []string) int {
 		if j.info.Note != "" {
 			meta["notes"] = meta["notes"].(string) + " " + j.info.Note
 		}
-		id, dup, err := importNew(base, dsItem{label: j.file, files: []namedFile{{filepath.Base(mid), data}}, curve: "disklavier", meta: meta})
+		files, err := foundToSE(found, j.file)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "  %s: %v\n", j.title, err)
+			failed++
+			continue
+		}
+		id, dup, err := importNew(base, dsItem{label: j.file, files: files, meta: meta})
 		switch {
 		case err != nil:
 			fmt.Fprintf(os.Stderr, "  adding %s: %v\n", j.title, err)
@@ -315,19 +323,76 @@ func audioCmd(args []string) int {
 	return 0
 }
 
-// defaultTranskun is where docs/AUDIO.md installs Transkun.
-func defaultTranskun() string {
-	if p := os.Getenv("SEPIANO_TRANSKUN"); p != "" {
+// defaultPython is the Python of the environment docs/AUDIO.md installs
+// Transkun in.
+func defaultPython() string {
+	if p := os.Getenv("SEPIANO_TRANSKUN_PYTHON"); p != "" {
 		return p
 	}
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, "sepiano", "tools", "wav2se", "venv", "Scripts", "transkun.exe")
+	return filepath.Join(home, "sepiano", "tools", "wav2se", "venv", "Scripts", "python.exe")
 }
 
-// transcribe runs Transkun on one recording. Anything but WAV is first
-// decoded to a temporary WAV with FFmpeg, which every Transkun install can
-// read.
-func transcribe(transkun, device, audio, mid string) error {
+// transkunNotes runs Transkun and keeps its notes before any MIDI.
+//
+//go:embed transkun_notes.py
+var transkunNotes []byte
+
+// notesPath is where a recording's transcription is kept: beside it.
+func notesPath(audio string) string {
+	return strings.TrimSuffix(audio, filepath.Ext(audio)) + ".notes.json"
+}
+
+// foundFile is what transkun_notes.py writes.
+type foundFile struct {
+	Format string       `json:"format"`
+	Notes  [][4]float64 `json:"notes"` // start s, end s, key, loudness
+	Damper [][2]float64 `json:"damper"`
+	Soft   [][2]float64 `json:"soft"`
+}
+
+// readFound reads a transcription kept beside a recording.
+func readFound(path string) (se.Found, error) {
+	var f foundFile
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return se.Found{}, err
+	}
+	if err := json.Unmarshal(b, &f); err != nil {
+		return se.Found{}, err
+	}
+	if f.Format != "sepiano-transkun-notes" {
+		return se.Found{}, fmt.Errorf("not a transcription made by sepianod audio")
+	}
+	out := se.Found{Damper: f.Damper, Soft: f.Soft}
+	for _, n := range f.Notes {
+		if n[2] >= 1 && n[2] <= 127 {
+			out.Notes = append(out.Notes, se.FoundNote{Start: n[0], End: n[1], Key: byte(n[2]), Loudness: n[3]})
+		}
+	}
+	return out, nil
+}
+
+// foundToSE makes the SE files of a transcription: the Disklavier curve,
+// on whose recordings Transkun learned its loudness, and a second's lead-in
+// as every converted piece has.
+func foundToSE(found se.Found, audio string) ([]namedFile, error) {
+	name := strings.TrimSuffix(filepath.Base(audio), filepath.Ext(audio))
+	perf, err := se.FromFound(found, se.Curves["disklavier"], time.Second, "Transcribed from "+filepath.Base(audio)+"\r\n")
+	if err != nil {
+		return nil, err
+	}
+	kb, lp, sp, err := perf.Encode()
+	if err != nil {
+		return nil, err
+	}
+	return []namedFile{{name + ".kb", kb}, {name + ".lp", lp}, {name + ".sp", sp}}, nil
+}
+
+// transcribe runs Transkun on one recording (transkun_notes.py, with
+// Transkun's own Python). Anything but WAV is first decoded to a temporary
+// WAV with FFmpeg, which every Transkun install can read.
+func transcribe(python, device, audio, notes string) error {
 	in := audio
 	if !strings.EqualFold(filepath.Ext(audio), ".wav") {
 		tmp, err := os.CreateTemp("", "sepiano-*.wav")
@@ -342,20 +407,30 @@ func transcribe(transkun, device, audio, mid string) error {
 		}
 		in = tmp.Name()
 	}
-	part := mid + ".part"
-	cmd := exec.Command(transkun, in, part, "--device", device)
+	script, err := os.CreateTemp("", "sepiano-transkun-*.py")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(script.Name())
+	if _, err := script.Write(transkunNotes); err != nil {
+		script.Close()
+		return err
+	}
+	script.Close()
+	// The script writes NOTES.part, then renames it: a transcription cut
+	// off leaves nothing that looks finished.
+	cmd := exec.Command(python, script.Name(), in, notes, "--device", device)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	// PyTorch's notices about its own future are not for the owner.
 	cmd.Env = append(os.Environ(), "PYTHONWARNINGS=ignore")
 	if err := cmd.Run(); err != nil {
-		os.Remove(part)
+		os.Remove(notes + ".part")
 		return fmt.Errorf("transkun: %w", err)
 	}
-	if st, err := os.Stat(part); err != nil || st.Size() == 0 {
-		os.Remove(part)
-		return errors.New("transkun wrote no MIDI file")
+	if st, err := os.Stat(notes); err != nil || st.Size() == 0 {
+		return errors.New("transkun wrote no notes")
 	}
-	return os.Rename(part, mid)
+	return nil
 }
 
 // trackOfName reads "03 - Ballade No. 1.wav", "Track03.wav" or "3. Title":
@@ -540,27 +615,23 @@ func clock(s float64) string {
 const maxBurst = 30
 
 // noteBurst finds the most note onsets within any tenth of a second of a
-// transcription, and where.
-func noteBurst(midi []byte) (n int, at float64, err error) {
-	perf, err := se.FromMIDI(midi, se.Curves["disklavier"], 0, "")
-	if err != nil {
-		return 0, 0, err
-	}
-	var on []uint32
-	for _, e := range perf.KB.Events {
-		if e.On && e.Key >= 21 && e.Key <= 108 {
-			on = append(on, e.Tick)
+// transcription, and where (seconds).
+func noteBurst(f se.Found) (n int, at float64) {
+	var on []float64
+	for _, x := range f.Notes {
+		if x.Key >= 21 && x.Key <= 108 {
+			on = append(on, x.Start)
 		}
 	}
-	window := uint32(se.TicksPerSecond / 10)
+	sort.Float64s(on)
 	j := 0
 	for i := range on {
-		for on[i]-on[j] >= window {
+		for on[i]-on[j] >= 0.1 {
 			j++
 		}
 		if c := i - j + 1; c > n {
-			n, at = c, float64(on[j])/se.TicksPerSecond
+			n, at = c, on[j]
 		}
 	}
-	return n, at, nil
+	return n, at
 }

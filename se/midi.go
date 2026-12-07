@@ -52,13 +52,19 @@ func (c VelocityCurve) ToMIDI(v uint16) byte {
 
 // ToSE returns the SE velocity for a MIDI velocity (1-127).
 func (c VelocityCurve) ToSE(m byte) uint16 {
-	y := float64(m)
+	return c.ToSEFrom(float64(m))
+}
+
+// ToSEFrom returns the SE velocity for a loudness on the MIDI scale with
+// its fractions kept (a transcriber's estimate, 66.4 say), rounded once,
+// at the end.
+func (c VelocityCurve) ToSEFrom(y float64) uint16 {
 	// interpolate on the reversed curve (MIDI ascending)
 	r := make(VelocityCurve, len(c))
 	for i, p := range c {
 		r[len(c)-1-i] = [2]float64{p[1], p[0]}
 	}
-	v := clamp(interp(r, y, 0, 1), 4, MaxVelocity)
+	v := clamp(interp(r, max(y, 1), 0, 1), 4, MaxVelocity)
 	return uint16(v + 0.5)
 }
 

@@ -83,7 +83,23 @@ func TestAlbumsPreferSteinwayAndJoin(t *testing.T) {
 	if a.Tracks[0].Piece.ID != aria.ID || a.Tracks[0].Renderings != 2 || a.Tracks[2].Track != 3 || a.Performer != "Glenn Gould" {
 		t.Fatalf("%+v", a)
 	}
-	_ = v2
+	// A hidden rendering is out of the album; an album all hidden is gone.
+	yes := true
+	if _, err := l.Update(aria.ID, Patch{Hidden: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	if a2, _ := l.Album(sums[0].Name); a2.Tracks[0].Piece.ID == aria.ID || a2.Tracks[0].Renderings != 1 {
+		t.Fatalf("hidden aria still in the album: %+v", a2.Tracks[0])
+	}
+	if _, err := l.Update(v2.ID, Patch{Hidden: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	if a3, _ := l.Album(sums[0].Name); a3.Tracks[2].Piece.ID == v2.ID {
+		t.Fatalf("hidden variation 2 still chosen")
+	}
+	no := false
+	l.Update(aria.ID, Patch{Hidden: &no})
+	l.Update(v2.ID, Patch{Hidden: &no})
 
 	parts, fixed, err := l.Join([]string{a.Tracks[0].Piece.ID, a.Tracks[2].Piece.ID}, filepath.Join(t.TempDir(), "q"), "Q", "Goldberg", nil)
 	if err != nil || fixed {

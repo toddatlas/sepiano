@@ -49,7 +49,7 @@ listening.
 | fre:ac (CD ripping) | WinGet, `enzo1982.freac` 1.1.7 |
 | FFmpeg | already installed (`Gyan.FFmpeg`) |
 | yt-dlp (audio from YouTube) | WinGet, `yt-dlp.yt-dlp` (2026.11.23 when installed) |
-| The audio and the MIDI files | `%USERPROFILE%\sepiano\audio\` (CDs, tests); never on the Pi |
+| The audio and the transcriptions (`.notes.json`; older ones `.mid`) | `%USERPROFILE%\sepiano\audio\` (CDs, tests); never on the Pi |
 | Shortcuts | the Desktop: "Piano - convert a CD", "Piano - convert recordings", "Piano - convert from YouTube" |
 
 `Install-AudioTools.ps1` installs all of it again on any Windows PC (it
@@ -63,11 +63,12 @@ transcription uses, and a small stand-in for `ncls`.
 - `sepianod audio [-server URL] [-album …] [-performer …] [-composer …]
   [-collection …] [-transcribe-only] FOLDER|FILE …` (`cmd/sepianod/audio.go`):
   each recording is decoded to WAV by FFmpeg if need be, transcribed by
-  Transkun into a `.mid` beside it, then added to the piano with the same
-  import as the big libraries (`importNew`): converted with the Disklavier
-  curve, graded **transcribed**, captured on "Transcribed from audio",
-  with album, track, pianist and composer. `album.json` beside the tracks
-  (written by Convert-CD.ps1) gives what the names cannot.
+  Transkun into a `.notes.json` beside it (since 2026-12-07; before, a
+  `.mid`: see "Straight to SE" below), made into SE files directly, then
+  added to the piano with the same import as the big libraries
+  (`importNew`): graded **transcribed**, captured on "Transcribed from
+  audio", with album, track, pianist and composer. `album.json` beside the
+  tracks (written by Convert-CD.ps1) gives what the names cannot.
 - **Why Transkun:** the best published accuracy on MAESTRO among open
   tools (ROADMAP, idea 5); the PERiScoPe collection on the piano was made
   with it. Its pedals come out down or up, pressed and lifted as a foot
@@ -357,6 +358,42 @@ to be used sparingly: YouTube's terms do not allow downloading.
 - yt-dlp is installed with WinGet (`yt-dlp.yt-dlp`, by
   `Install-AudioTools.ps1`). YouTube changes often; when it stops working:
   `winget upgrade yt-dlp.yt-dlp`.
+
+## Straight to SE, no MIDI (2026-12-07)
+
+The owner: "We absolutely need to skip MIDI and go directly to SE … if we
+have the capability of capturing the results earlier in the process and
+creating SE files directly before it's become MIDI, then that is a much
+superior result."
+
+What Transkun does inside (read in its code, `ModelTransformer.py`):
+- It listens in frames of 1024 samples (23 ms), then places each note's
+  start and end inside its frame: the times come out to a fraction of a
+  millisecond. Its MIDI writer then put them on a grid of 0.52 ms (960
+  ticks a beat at 120 a minute), and our MIDI import rounded them again
+  to the SE clock's 1.25 ms.
+- For loudness it gives every note a probability for each of 128 levels
+  (its scale is the Disklavier recordings' MIDI velocity, which it learned
+  from), then kept only the likeliest level ("hamming"). Our import took
+  that whole number through the Disklavier curve to the SE scale and
+  rounded it again.
+- Pedals: it finds the damper and the soft pedal down or up, nothing in
+  between (written as 127 or 0).
+
+Now (`cmd/sepianod/transkun_notes.py`, embedded in `sepianod` and run with
+Transkun's own Python; `se.FromFound`):
+- the notes are taken as Transkun finds them, before its MIDI writer, and
+  kept beside the recording as `NAME.notes.json` (start and end in
+  seconds, key, loudness), in place of the `.mid`;
+- loudness is Transkun's weighted estimate over all 128 levels, with its
+  fractions (its own "mse" choice), in place of the likeliest whole level;
+- each time is rounded once, to the SE clock; each loudness goes through
+  the Disklavier curve and is rounded once, on the SE scale; each pedal
+  goes down and up at the nearest SE pedal sample (10 ms damper, 20 ms
+  soft);
+- the SE files go to the piano; no MIDI file is written or stored.
+
+The note finding is Transkun's own, unchanged: the same notes are found.
 
 ## Later, if wanted
 

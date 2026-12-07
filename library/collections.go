@@ -147,7 +147,9 @@ func (l *Library) albumIndex() *albumIdx {
 	l.mu.RLock()
 	by := map[string][]*Piece{}
 	for _, p := range l.pieces {
-		if p.Album != "" {
+		// A hidden piece is out of its album too: an album holding an
+		// older conversion of a track, hidden, plays the newer.
+		if p.Album != "" && !p.Hidden {
 			by[p.Album] = append(by[p.Album], p)
 		}
 	}

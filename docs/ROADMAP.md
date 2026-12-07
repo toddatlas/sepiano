@@ -519,7 +519,7 @@ The owner listed several and asked to take them one at a time.
       "Nos. 14 eb; 15 Db" titles followed (7ddd8fa, installed 17:00).
 - [ ] **Where a piece starts inside a whole-set recording**, so "Holds No.
       15" can play from there (align its notes with a recording of the
-      piece alone).
+      piece alone). Being built (2026-12-07).
 - [x] **Search by common names**, with the catalogues cross-referenced
       and each piece's common name shown (docs/LIBRARIES.md, "Finding a
       work by any of its names"). Asking Claude from the app was not
@@ -528,8 +528,29 @@ The owner listed several and asked to take them one at a time.
       quality tier; Steinway SE before other SE; prize performances no
       longer starred (docs/LIBRARIES.md, "Favorites and Best first").
 - [ ] **Stars for Wayne's native SE files**: which of his series (FP
-      recitals, IP historic, JZ jazz, MH and EL) the owner wants starred.
+      recitals, IP historic, JZ jazz, MH and EL) the owner wants starred,
+      and whether the holiday pieces keep theirs.
 - [ ] **Shaping a converted album**: simple controls, like a photo's
       contrast and exposure: dynamic range (wider or narrower) and overall
       loudness, for a whole album from a CD, YouTube or MIDI. The listening
-      comparison will show which controls are worth having.
+      comparison will show which controls are worth having. Being built
+      (2026-12-07), to use during that comparison.
+
+## The owner's requests of 2026-12-07
+
+- [ ] **Audio straight to SE, no MIDI.** The owner: "We absolutely need to
+      skip MIDI and go directly to SE … if we have the capability of
+      capturing the results earlier in the process and creating SE files
+      directly before it's become MIDI, then that is a much superior
+      result." Transkun found the times precisely, then MIDI put them on a
+      grid; for loudness it weighed every one of 128 levels and MIDI kept
+      only the likeliest, which the conversion to the SE scale rounded a
+      second time. Take its results before MIDI: exact times, the
+      in-between loudness, converted to SE once. No MIDI files kept.
+- [ ] **Convert Gould's 1955 Goldberg again** that way (the rip on the PC
+      is kept, so the CD need not be read again), and measure it against
+      Zenph's and the MIDI-path version.
+- [ ] **Then the other converted CDs** (WTC Book I, Ligeti, Köln, Paris)
+      and the YouTube pieces, from their kept recordings.
+- [ ] **Rework earlier work where it can be improved** (the owner's wish
+      to revisit what was done, after this one).

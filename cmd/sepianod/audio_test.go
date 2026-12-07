@@ -6,11 +6,9 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"sort"
 	"testing"
-	"time"
 
-	"sepiano/smf"
+	"sepiano/se"
 )
 
 func TestTrackOfName(t *testing.T) {
@@ -145,18 +143,53 @@ func TestSetAsideKeepsEveryRead(t *testing.T) {
 
 func TestNoteBurst(t *testing.T) {
 	// 40 notes starting within 40 ms: a storm no pianist plays.
-	var msgs []smf.Message
+	var f se.Found
 	for i := range 40 {
-		at := time.Second + time.Duration(i)*time.Millisecond // 1 ms apart
-		msgs = append(msgs, smf.Message{Time: at, Status: 0x90, Data1: byte(30 + i), Data2: 80},
-			smf.Message{Time: at + 300*time.Millisecond, Status: 0x80, Data1: byte(30 + i), Data2: 0})
+		at := 1 + float64(i)/1000 // 1 ms apart
+		f.Notes = append(f.Notes, se.FoundNote{Start: at, End: at + 0.3, Key: byte(30 + i), Loudness: 80})
 	}
-	sort.Slice(msgs, func(i, j int) bool { return msgs[i].Time < msgs[j].Time })
-	b, err := smf.Write(msgs, 1000, "storm")
+	if n, at := noteBurst(f); n != 40 || at != 1 {
+		t.Errorf("storm: %d notes at %v", n, at)
+	}
+	f.Notes = f.Notes[:3]
+	if n, _ := noteBurst(f); n != 3 {
+		t.Errorf("three notes: %d", n)
+	}
+}
+
+// A transcription as transkun_notes.py writes it becomes SE files.
+func TestFoundFile(t *testing.T) {
+	dir := t.TempDir()
+	audio := filepath.Join(dir, "01 - Aria.wav")
+	js := `{"format":"sepiano-transkun-notes","version":1,"notes":[[0.5,1.25,67,62.37],[0.51,1.0,55,40.5]],"damper":[[0.4,1.3]],"soft":[]}`
+	if err := os.WriteFile(notesPath(audio), []byte(js), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if notesPath(audio) != filepath.Join(dir, "01 - Aria.notes.json") {
+		t.Errorf("notes path %s", notesPath(audio))
+	}
+	found, err := readFound(notesPath(audio))
+	if err != nil || len(found.Notes) != 2 || found.Notes[0].Loudness != 62.37 {
+		t.Fatalf("read %+v, %v", found, err)
+	}
+	files, err := foundToSE(found, audio)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, _, err := noteBurst(b); err != nil || n < 35 {
-		t.Errorf("storm: %d notes (%v)", n, err)
+	if len(files) != 3 || files[0].name != "01 - Aria.kb" || files[1].name != "01 - Aria.lp" || files[2].name != "01 - Aria.sp" {
+		t.Fatalf("files %v", files)
+	}
+	kb, err := se.ParseKB(files[0].data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if on := kb.Notes()[0]; on.Tick != 1200 || on.Vel != se.DefaultCurve.ToSEFrom(62.37) {
+		t.Errorf("first note %+v", on)
+	}
+	if err := os.WriteFile(notesPath(audio), []byte(`{"notes":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readFound(notesPath(audio)); err == nil {
+		t.Error("a file not written by sepianod audio was read")
 	}
 }

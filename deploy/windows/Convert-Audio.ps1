@@ -9,7 +9,7 @@
   ("Pianist - Album" gives both); file names starting with a number give
   the track order ("03 - Title.wav"). An album.json in the folder, if
   there is one, gives the album, pianist, composer and titles. The audio
-  and its transcription (a .mid beside each file) stay on this PC.
+  and its transcription (a .notes.json beside each file) stay on this PC.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File Convert-Audio.ps1
