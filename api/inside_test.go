@@ -80,7 +80,12 @@ func TestInsideAPI(t *testing.T) {
 	pc2 := played(c, pa[len(pa)-1].off+3000, 1)
 	set2 := uploadTones(e, "set2", append(append([]tone{}, pa...), pc2...), pc2[len(pc2)-1].off+2000)
 	alone := uploadTones(e, "alone", played(b, 1000, 1), b[len(b)-1].off+2000)
-	for id, title := range map[string]string{set: "24 Preludes, Op. 28", set2: "Preludes, Op. 28", alone: "Prelude in D-flat major, Op. 28 No. 15"} {
+	// A recording whose title names the piece, but far too short to hold
+	// it (an excerpt, as MAESTRO cuts some recitals).
+	ps := played(c[:8], 1000, 1)
+	short := uploadTones(e, "short", ps, ps[len(ps)-1].off+1000)
+	for id, title := range map[string]string{set: "24 Preludes, Op. 28", set2: "Preludes, Op. 28", alone: "Prelude in D-flat major, Op. 28 No. 15",
+		short: "Two Preludes from Op. 28, Nos. 15 and 24"} {
 		if code, body := e.do("PATCH", "/api/v1/pieces/"+id, map[string]any{"composer": "Chopin", "title": title}); code != 200 {
 			t.Fatalf("patch: %d %s", code, body)
 		}
@@ -130,6 +135,9 @@ func TestInsideAPI(t *testing.T) {
 	}
 	if got := reason(path(set2)); got != "not_found" {
 		t.Errorf("a recording without it: reason %q", got)
+	}
+	if got := reason(path(short)); got != "not_found" {
+		t.Errorf("a recording too short to hold it: reason %q", got)
 	}
 	e.do("PATCH", "/api/v1/pieces/"+alone, map[string]any{"hidden": true})
 	if got := reason(path(set)); got != "no_reference" {

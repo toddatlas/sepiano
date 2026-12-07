@@ -523,7 +523,7 @@ The owner listed several and asked to take them one at a time.
       docs/LIBRARIES.md, "Browsing by composer and work"): "Play only
       “Raindrop” · 21:43 to 28:28" under the "Holds …" tag plays just that
       stretch. On 13 MAESTRO sets: 35 of 35 held pieces found, none
-      offered that a set does not hold. Not installed on the Pi yet.
+      offered that a set does not hold. Installed on the Pi 2026-12-07 13:01.
 - [ ] Small gaps left from it: Now Playing shows the set's title, not the
       piece's; seeking during such a stretch plays on to the set's end;
       the History page records the whole set.
@@ -543,7 +543,7 @@ The owner listed several and asked to take them one at a time.
       comparison will show which controls are worth having. Built
       (2026-12-07; docs/LIBRARIES.md, "Shaping an album"): Contrast 50–200%
       and Loudness ±8 steps on each album of converted pieces, heard within
-      seconds while it plays. Not installed on the Pi yet; not yet heard.
+      seconds while it plays. Installed on the Pi 2026-12-07 13:01; not yet heard.
 
 ## The owner's requests of 2026-12-07
 

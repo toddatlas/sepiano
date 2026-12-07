@@ -92,10 +92,13 @@ func (s *Server) findInside(set library.Piece, workID string) (res insideReply, 
 		c.matches = map[string]insideMatch{}
 	}
 	for _, ref := range s.Lib.Alone(workID, insideRefs, set.ID) {
+		// tried counts the references there are: a recording too short for
+		// all of them does not hold the piece (not_found), which is not
+		// the same as having nothing to compare with (no_reference).
+		tried++
 		if ref.DurationMs > 2*set.DurationMs {
 			continue // far longer than the whole recording: not in it
 		}
-		tried++
 		key := set.ID + "\x00" + ref.ID
 		r, done := c.matches[key]
 		if !done {

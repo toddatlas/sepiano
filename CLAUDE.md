@@ -1318,4 +1318,14 @@ the Goldberg again, and the other list items in parallel.
   computer"): the owner's Google Drive is a company account, so a
   personal backup place is needed; and one synchronised cloud drive for
   all AI work.
+- **Installed on the Pi** (acea0c8, 2026-12-07 13:01, with the owner's OK,
+  the piano idle): hidden pieces out of albums (the seven "(old
+  conversion…)" albums left the Albums list), album shaping, and "Play
+  only" a held piece. Started in 3.6 s. On the Pi's Raindrop page, 5 of
+  6 set recordings found the Raindrop (0.87–0.94 confidence), each first
+  time in 19–84 ms. The sixth, a 2-minute MAESTRO excerpt, cannot hold
+  the 5-minute piece but was answered "no recording of the piece alone";
+  it now says "could not find it" (`findInside` counts every reference),
+  committed after the install, not yet installed. Not yet tried at the
+  piano.
 
