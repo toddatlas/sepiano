@@ -517,9 +517,16 @@ The owner listed several and asked to take them one at a time.
       them (docs/LIBRARIES.md, "Browsing by composer and work"). Installed
       on the Pi 2026-12-06 16:44 (dfc6b30); a fix for the Duo-Art rolls'
       "Nos. 14 eb; 15 Db" titles followed (7ddd8fa, installed 17:00).
-- [ ] **Where a piece starts inside a whole-set recording**, so "Holds No.
+- [x] **Where a piece starts inside a whole-set recording**, so "Holds No.
       15" can play from there (align its notes with a recording of the
-      piece alone). Being built (2026-12-07).
+      piece alone). Built (2026-12-07; `align/`, `api/inside.go`;
+      docs/LIBRARIES.md, "Browsing by composer and work"): "Play only
+      “Raindrop” · 21:43 to 28:28" under the "Holds …" tag plays just that
+      stretch. On 13 MAESTRO sets: 35 of 35 held pieces found, none
+      offered that a set does not hold. Not installed on the Pi yet.
+- [ ] Small gaps left from it: Now Playing shows the set's title, not the
+      piece's; seeking during such a stretch plays on to the set's end;
+      the History page records the whole set.
 - [x] **Search by common names**, with the catalogues cross-referenced
       and each piece's common name shown (docs/LIBRARIES.md, "Finding a
       work by any of its names"). Asking Claude from the app was not

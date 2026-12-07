@@ -1289,4 +1289,19 @@ the Goldberg again, and the other list items in parallel.
   seconds), `api/shape.go` (`/albums/{name}/shape`, `/shapes`;
   `shapes.json`, in the data backups). Native SE files are never shaped.
   Tested with the simulator; not installed on the Pi, not yet heard.
+- **Where a held piece starts in a set's recording** (built by a helper,
+  merged 18ce8af): `align/` aligns the best recording of the piece alone
+  with the set (a quick pass for likely places, then chords around each;
+  confidence = share of notes found in both, nothing offered under 0.6;
+  start and end moved to the silences between pieces). `library/inside.go`
+  picks references; `GET /pieces/{id}/inside[/{work}]` (cached in memory);
+  `/deck/play` and `/queue` take `from_ms`/`to_ms` with a piece
+  (`startQueueRange`, `edit.Doc.Until`). The app: "Play only “Raindrop” ·
+  21:43 to 28:28" under the "Holds …" tag, and the set's page lists what
+  it holds. `align/maestro_test.go` (`MAESTRO_ZIP`): 35 of 35 held pieces
+  found on 13 sets, 0 of 32 not held offered, 2–12 ms an alignment on the
+  PC. Tried in the simulator; not installed on the Pi.
+- **Re-transcribing the other converted recordings** straight to SE
+  (WTC I, Ligeti, Paris, Köln, two YouTube pieces; 68 tracks) started on
+  the PC 2026-12-07; their pieces on the Pi are not yet replaced.
 
