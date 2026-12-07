@@ -256,13 +256,13 @@ $info | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 (Join-Path $dir 'al
 
 for ($i = 0; $i -lt $n; $i++) {
     $base = Join-Path $dir ('{0:D2} - {1}' -f ($i + 1), (Safe-Name $info.tracks[$i]))
-    if (Test-Path "$base.wav") { continue }
+    if ((Test-Path "$base.wav") -or (Test-Path "$base.flac")) { continue } # kept as FLAC once transcribed
     Say ("  taking track {0} of {1}: {2}" -f ($i + 1), $n, $info.tracks[$i])
     & $yt --no-warnings --encoding utf-8 --no-playlist -f bestaudio -x --audio-format wav --postprocessor-args 'ExtractAudio:-ar 44100' -o "$base.%(ext)s" $info.sources[$i] 2>&1 |
         Where-Object { $_ -match 'ERROR|Destination: .*\.wav' } | ForEach-Object { Write-Host "    $_" }
     if (-not (Test-Path "$base.wav")) { Say "    track $($i + 1) could not be taken; run this again to try once more." }
 }
-$have = @(Get-ChildItem $dir -Filter '*.wav').Count
+$have = @(Get-ChildItem $dir | Where-Object { ($_.Extension -eq '.wav' -or $_.Extension -eq '.flac') -and $_.Name -notlike '*.unreadable.*' }).Count
 Say "$have of $n tracks are here."
 if ($DownloadOnly) { Done 0 }
 

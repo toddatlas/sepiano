@@ -49,7 +49,7 @@ listening.
 | fre:ac (CD ripping) | WinGet, `enzo1982.freac` 1.1.7 |
 | FFmpeg | already installed (`Gyan.FFmpeg`) |
 | yt-dlp (audio from YouTube) | WinGet, `yt-dlp.yt-dlp` (2026.11.23 when installed) |
-| The audio and the transcriptions (`.notes.json`; older ones `.mid`) | `%USERPROFILE%\sepiano\audio\` (CDs, tests); never on the Pi |
+| The audio (FLAC once transcribed) and the transcriptions (`.notes.json`; older ones `.mid`) | `%USERPROFILE%\sepiano\audio\` (CDs, YouTube, tests); never on the Pi, and not in the nightly backup |
 | Shortcuts | the Desktop: "Piano - convert a CD", "Piano - convert recordings", "Piano - convert from YouTube" |
 
 `Install-AudioTools.ps1` installs all of it again on any Windows PC (it
@@ -415,6 +415,25 @@ erratic" loudness the owner heard is Transkun's own estimate, not the
 rounding. Nothing is thrown away any more, so any better estimate of
 loudness (a better model, or one taught on this piano's own recordings)
 reaches the piano whole.
+
+**The rips are kept, as FLAC** (the owner's choice, 2026-12-07: "Go with
+FLAC - we can always do a disk cleanup later"). Keeping the audio is what
+let the Goldberg be transcribed again without the CD; a better
+transcriber one day needs it too. Once a recording is transcribed,
+`sepianod audio` compresses its WAV to FLAC beside it (FFmpeg, level 8)
+and removes the WAV only after both decode to the very same samples
+(`keepAsFLAC`; `-flac=false` keeps WAVs). About 300 MB a CD instead of
+600. Convert-CD and Convert-YouTube count a track's FLAC as already
+there, so nothing is ripped or downloaded again. The set-aside reads of a
+damaged track are kept the same way.
+
+**`sepianod audio -replace`** converts a recording already on the piano
+again: the new piece takes the earlier one's details as corrected on the
+piano (title, track, pianist, composer, performance, and the notes after
+their first sentence), found by album and source file in the collection;
+the earlier one moves to "ALBUM (old conversion, through MIDI)", hidden,
+never deleted. For a folder whose own album name differs from the
+piano's, give `-album` as the piano names it.
 
 On the Pi: the new version is the album "Johann Sebastian Bach: Goldberg
 Variationen" (collection "My CDs (transcribed)"); the 32 pieces made

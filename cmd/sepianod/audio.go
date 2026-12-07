@@ -80,6 +80,7 @@ func audioCmd(args []string) int {
 	check := fl.Bool("check", false, "review only: report unreadable stretches in each ripped track and the densest burst of notes in each transcription; change nothing")
 	noWait := fl.Bool("no-wait", false, "do not wait while the piano plays before adding a piece")
 	force := fl.Bool("force", false, "add a transcription even with bursts of notes no pianist plays (damaged audio)")
+	keepFLAC := fl.Bool("flac", true, "keep each ripped WAV as FLAC once it is transcribed (lossless, about half the size; checked to give the very same audio before the WAV is removed)")
 	replace := fl.Bool("replace", false, "replace earlier conversions of these recordings on the piano (the same album and file): "+
 		"the new piece takes the earlier one's details as corrected there, and the earlier one moves to an album of its own, hidden")
 	gapCheck := fl.Bool("gaps", true, "set aside WAV files with stretches a CD drive could not read (exact digital silence or a stuck sound inside the music); "+
@@ -116,10 +117,24 @@ func audioCmd(args []string) int {
 				fmt.Fprintln(os.Stderr, err)
 				return 1
 			}
+			stems := map[string]int{} // one recording per name: its WAV before its FLAC
 			for _, e := range ents {
-				if !e.IsDir() && audioExts[strings.ToLower(filepath.Ext(e.Name()))] && !strings.HasSuffix(strings.ToLower(e.Name()), ".unreadable.wav") { // set aside: not a recording to convert
-					files = append(files, filepath.Join(a, e.Name()))
+				name := strings.ToLower(e.Name())
+				if e.IsDir() || !audioExts[filepath.Ext(name)] || strings.Contains(name, ".unreadable.") { // set aside: not a recording to convert
+					continue
 				}
+				f := filepath.Join(a, e.Name())
+				stem := strings.TrimSuffix(name, filepath.Ext(name))
+				if i, ok := stems[stem]; ok {
+					// A WAV and its FLAC (compressing it was cut off): the WAV,
+					// which is compressed again.
+					if filepath.Ext(name) == ".wav" {
+						files[i] = f
+					}
+					continue
+				}
+				stems[stem] = len(files)
+				files = append(files, f)
 			}
 			sort.Slice(files, func(i, j int) bool { return trackSortKey(files[i]) < trackSortKey(files[j]) })
 		} else {
@@ -256,6 +271,15 @@ func audioCmd(args []string) int {
 		} else {
 			fmt.Printf("already transcribed: %s\n", filepath.Base(notes))
 		}
+		// The rip is kept as FLAC from now on: half the room, the very same
+		// sound, for transcribing again one day.
+		if strings.EqualFold(filepath.Ext(j.file), ".wav") && *keepFLAC {
+			if flac, err := keepAsFLAC(j.file); err != nil {
+				fmt.Fprintf(os.Stderr, "  %s: kept as WAV: %v\n", filepath.Base(j.file), err)
+			} else {
+				j.file = flac
+			}
+		}
 		if *only {
 			continue
 		}
@@ -352,6 +376,50 @@ func audioCmd(args []string) int {
 	return 0
 }
 
+// keepAsFLAC compresses a WAV to FLAC beside it and removes the WAV, once
+// FFmpeg has decoded both to the very same samples (FLAC is lossless; a
+// WAV it could not hold exactly stays). It returns the FLAC's path.
+func keepAsFLAC(wav string) (string, error) {
+	flac := strings.TrimSuffix(wav, filepath.Ext(wav)) + ".flac"
+	part := flac + ".part"
+	defer os.Remove(part)
+	out, err := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", wav,
+		"-map", "0:a", "-c:a", "flac", "-compression_level", "8", "-f", "flac", part).CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("compressing with ffmpeg: %v: %s", err, bytes.TrimSpace(out))
+	}
+	a, err := audioMD5(wav)
+	if err != nil {
+		return "", err
+	}
+	b, err := audioMD5(part)
+	if err != nil {
+		return "", err
+	}
+	if a != b {
+		return "", errors.New("the FLAC does not give back the very same audio")
+	}
+	if err := os.Rename(part, flac); err != nil {
+		return "", err
+	}
+	return flac, os.Remove(wav)
+}
+
+// audioMD5 is the MD5 of a file's audio as FFmpeg decodes it (32-bit
+// samples, so 16- and 24-bit sound is compared exactly).
+func audioMD5(file string) (string, error) {
+	out, err := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-i", file,
+		"-map", "0:a", "-c:a", "pcm_s32le", "-f", "md5", "-").Output()
+	if err != nil {
+		return "", fmt.Errorf("decoding %s: %v", filepath.Base(file), err)
+	}
+	s := strings.TrimSpace(string(out))
+	if !strings.HasPrefix(s, "MD5=") {
+		return "", fmt.Errorf("decoding %s: no checksum", filepath.Base(file))
+	}
+	return s, nil
+}
+
 // oldAlbumSuffix names the album an earlier conversion moves to (-replace).
 const oldAlbumSuffix = " (old conversion, through MIDI)"
 
@@ -392,7 +460,7 @@ func collectionPieces(base, collection string) ([]library.Piece, error) {
 func earlierOf(ps []library.Piece, album, file string) []library.Piece {
 	var out []library.Piece
 	for _, p := range ps {
-		if p.Album == album && strings.HasPrefix(p.Notes, transcribedFrom+file+" (") && !strings.Contains(p.Notes, "straight to SE") {
+		if p.Album == album && firstSentence(p.Notes, file) > 0 && !strings.Contains(p.Notes, "straight to SE") {
 			out = append(out, p)
 		}
 	}
@@ -418,12 +486,28 @@ func takeDetails(meta map[string]any, olds []library.Piece, file, first string) 
 		meta["composer"] = o.Composer
 	}
 	meta["notes"] = first
-	head := transcribedFrom + file + " (2006-01-02)."
-	if len(o.Notes) >= len(head) && strings.HasPrefix(o.Notes, transcribedFrom+file+" (") {
-		if rest := strings.TrimSpace(o.Notes[len(head):]); rest != "" {
+	if n := firstSentence(o.Notes, file); n > 0 {
+		if rest := strings.TrimSpace(o.Notes[n:]); rest != "" {
 			meta["notes"] = first + " " + rest
 		}
 	}
+}
+
+// firstSentence is the length of a piece's first sentence of notes,
+// "Transcribed by Transkun on this PC from NAME.EXT (YYYY-MM-DD).", when
+// it names this recording in any of its formats (the WAV it was, the FLAC
+// it is now); else 0.
+func firstSentence(notes, file string) int {
+	p := transcribedFrom + strings.TrimSuffix(file, filepath.Ext(file)) + "."
+	if !strings.HasPrefix(notes, p) {
+		return 0
+	}
+	ext, after, ok := strings.Cut(notes[len(p):], " (")
+	const date = "2006-01-02)."
+	if !ok || !audioExts["."+strings.ToLower(ext)] || len(after) < len(date) || after[len(date)-2:len(date)] != ")." {
+		return 0
+	}
+	return len(notes) - len(after) + len(date)
 }
 
 // defaultPython is the Python of the environment docs/AUDIO.md installs

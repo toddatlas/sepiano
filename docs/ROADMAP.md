@@ -575,3 +575,27 @@ The owner listed several and asked to take them one at a time.
       and the YouTube pieces, from their kept recordings.
 - [ ] **Rework earlier work where it can be improved** (the owner's wish
       to revisit what was done, after this one).
+- [x] **Keep the CD rips, as FLAC** (the owner: "Go with FLAC - we can
+      always do a disk cleanup later if that becomes an issue"). The rips
+      on the PC (4.7 GB as WAV for nine CDs' worth) let a recording be
+      transcribed again without its CD. `sepianod audio` keeps each rip as
+      FLAC once transcribed, checked to give the very same audio
+      (docs/AUDIO.md). A disk clean-up later if space runs short.
+
+## Later: storage and working from any computer (the owner, 2026-12-07)
+
+Not for now; on the overall list.
+- [ ] **A personal backup place other than Google Drive.** The owner's
+      Google Drive belongs to a company Google Workspace account; going
+      over its storage triggers a per-user fee that adds up over a year.
+      The piano's nightly backups go to `G:\My Drive\Piano backups` today
+      (the library in parts of about 400 MB, 1.5 GB at first, then only
+      what is new), and the CD rips are not backed up at all. Investigate
+      a personal alternative (a personal cloud plan, a NAS or a USB disk,
+      a backup service) and move the backups there.
+- [ ] **All AI work in one synchronised cloud drive**: projects, data,
+      references and files, synchronised like Google Drive, so any
+      project can be picked up from any computer; documents stored and
+      shared from the same place. Investigate the options (and what this
+      repository, the private folders beside it and Claude's own project
+      memory would need to move).

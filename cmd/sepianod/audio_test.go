@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -189,6 +190,47 @@ func TestReplaceEarlier(t *testing.T) {
 	}
 	if _, ok := meta["composer"]; ok {
 		t.Errorf("an empty composer was carried over")
+	}
+	// The rip kept as FLAC since: still the same recording.
+	flac := "04 - Goldberg Variations, BWV 988_ Variation 3. Canon on the Unison.flac"
+	if got := earlierOf(ps, "Paris Concert", flac); len(got) != 2 {
+		t.Errorf("as FLAC: %+v", got)
+	}
+	if firstSentence(transcribedFrom+"01 - Track 1.wav (2026-11-29).", "01 - Track 10.flac") != 0 ||
+		firstSentence(transcribedFrom+"01 - Track 1.wav (2026-11-29). More.", "01 - Track 1.flac") == 0 {
+		t.Error("firstSentence matches the wrong recording")
+	}
+}
+
+// A rip kept as FLAC: the same audio, the WAV gone.
+func TestKeepAsFLAC(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("no ffmpeg")
+	}
+	dir := t.TempDir()
+	wav := filepath.Join(dir, "01 - Aria.wav")
+	frames := make([][2]int16, 44100)
+	for i := range frames {
+		v := int16(8000 * math.Sin(float64(i)*2*math.Pi*440/44100))
+		frames[i] = [2]int16{v, -v}
+	}
+	writeWAV(t, wav, frames)
+	want, err := audioMD5(wav)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flac, err := keepAsFLAC(wav)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if flac != filepath.Join(dir, "01 - Aria.flac") {
+		t.Errorf("flac %s", flac)
+	}
+	if _, err := os.Stat(wav); !os.IsNotExist(err) {
+		t.Errorf("the WAV is still there: %v", err)
+	}
+	if got, err := audioMD5(flac); err != nil || got != want {
+		t.Errorf("FLAC audio %s, WAV %s (%v)", got, want, err)
 	}
 }
 

@@ -366,12 +366,19 @@ function Track-Name([int]$n) {
 
 # --- 3. Rip ------------------------------------------------------------------
 
+# Is track n already there, as the WAV ripped or the FLAC it is kept as once
+# transcribed (sepianod audio)?
+function Has-Track([int]$n) {
+    $wav = Join-Path $dir (Track-Name $n)
+    return (Test-Path $wav) -or (Test-Path ($wav -replace '\.wav$', '.flac'))
+}
+
 # This disc's tracks already there (another disc of the set may share the
 # folder). A track the drive could not read whole was set aside by
 # sepianod audio (".unreadable.wav"), so it counts as missing and only it is
 # ripped again.
 $missing = @()
-for ($n = 1; $n -le $tracks.Count; $n++) { if (-not (Test-Path (Join-Path $dir (Track-Name $n)))) { $missing += $n } }
+for ($n = 1; $n -le $tracks.Count; $n++) { if (-not (Has-Track $n)) { $missing += $n } }
 if ($tracks.Count -gt 0 -and $missing.Count -eq 0) {
     Say 'The tracks are already ripped.'
 } else {
@@ -406,7 +413,7 @@ if ($tracks.Count -gt 0 -and $missing.Count -eq 0) {
         foreach ($t in $tracks) {
             $n++
             $out = Join-Path $dir (Track-Name $n)
-            if (Test-Path $out) { continue }
+            if (Has-Track $n) { continue }
             Say ("  track {0} of {1}" -f $n, $tracks.Count)
             & ffmpeg -hide_banner -loglevel error -y -f libcdio -i $letter -ss $t.Start -to $t.End -c:a pcm_s16le "$out.part.wav"
             if ($LASTEXITCODE -ne 0) { throw "FFmpeg could not read track $n" }
@@ -420,7 +427,7 @@ if ($tracks.Count -gt 0 -and $missing.Count -eq 0) {
         Done 1
     }
 }
-Say "This CD's $($tracks.Count) tracks are ripped ($(@(Get-ChildItem $dir -Filter '*.wav' | Where-Object { $_.Name -notlike '*.unreadable.wav' }).Count) in the album's folder)."
+Say "This CD's $($tracks.Count) tracks are ripped ($(@(Get-ChildItem $dir | Where-Object { ($_.Extension -eq '.wav' -or $_.Extension -eq '.flac') -and $_.Name -notlike '*.unreadable.*' }).Count) in the album's folder)."
 if ($RipOnly) { Done 0 }
 
 # --- 4. Transcribe and add to the piano --------------------------------------
