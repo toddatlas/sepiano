@@ -28,7 +28,7 @@ func TestComparePerfs(t *testing.T) {
 		test.Notes = append(test.Notes, [4]uint32{key, uint32(ton * hz), uint32((ton + 0.2) * hz), uint32(85 + i%60)})
 	}
 	test.Notes = append(test.Notes, [4]uint32{100, uint32(30 * hz), uint32(30.1 * hz), 90}) // invented
-	r := comparePerfs(ref, test, 0.05)
+	r := comparePerfs(ref, test, 0.05, false)
 	if r.Matched != 198 || r.Ref != 200 || r.Test != 200 { // 199 kept and one invented
 		t.Fatalf("matched %d of %d (test %d); shift %.3f scale %.5f", r.Matched, r.Ref, r.Test, r.Shift, r.Scale)
 	}

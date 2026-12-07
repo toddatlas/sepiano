@@ -16,10 +16,15 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"sepiano/edit"
+	"sepiano/piano"
+	"sepiano/se"
 )
 
 // perfDoc is GET /pieces/{id}/performance, the parts compared.
@@ -54,7 +59,9 @@ type cmpResult struct {
 	Scale                 float64 // the test's time per reference second
 	PedalRef, PedalTest   float64 // share of the time the damper is down
 	PedalAgree            float64 // share of the time both agree, down or up
+	JitterRef, JitterTest float64 // median jump in loudness from note to note in a voice (piano.JitterSurvey)
 	velPairs              [][2]int
+	ref, test             []cmpNote // the notes, matched (for -notes)
 }
 
 func compareCmd(args []string) int {
@@ -63,12 +70,36 @@ func compareCmd(args []string) int {
 	tol := fl.Float64("tolerance", 0.05, "onset tolerance for a match, in seconds (50 ms is the usual measure)")
 	csvOut := fl.String("csv", "", "write each track's figures to this CSV file")
 	pieces := fl.Bool("pieces", false, "compare pieces, by id: REFERENCE TEST [TEST …]")
+	notesOut := fl.String("notes", "", "write every test note to this CSV file, with the reference note it matched (to study loudness)")
+	pairsFile := fl.String("pairs", "", "compare files on this computer, not the piano's: a file of lines TRACK<tab>REFERENCE<tab>TEST, each an SE file (.kb) or a transcription's .notes.json (made into SE as sepianod audio does)")
+	even := fl.Bool("even", false, "even out the test's loudness first, 30% toward the notes around it, to measure what that would do (piano.EvenVelocities; never applied to what plays)")
 	fl.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: sepianod compare [-server URL] [-tolerance S] [-csv FILE] \"REFERENCE ALBUM\" \"TEST ALBUM\"\n       sepianod compare -pieces REFERENCE_ID TEST_ID [TEST_ID …]")
 		fl.PrintDefaults()
 	}
 	fl.Parse(args)
 	base := strings.TrimRight(*server, "/")
+	if *pairsFile != "" {
+		results, err := comparePairs(*pairsFile, *tol, *even)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		printComparison(results)
+		if *csvOut != "" {
+			if err := writeComparison(*csvOut, results); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+		}
+		if *notesOut != "" {
+			if err := writeNotes(*notesOut, results); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+		}
+		return 0
+	}
 	if *pieces {
 		// One reference against one or more versions of it (each its own
 		// row: several transcriptions of the same recording, say).
@@ -88,7 +119,7 @@ func compareCmd(args []string) int {
 				fmt.Fprintln(os.Stderr, err)
 				continue
 			}
-			r := comparePerfs(a, b, *tol)
+			r := comparePerfs(a, b, *tol, *even)
 			r.Track, r.Title = i+1, id
 			results = append(results, r)
 		}
@@ -98,6 +129,12 @@ func compareCmd(args []string) int {
 		printComparison(results)
 		if *csvOut != "" {
 			if err := writeComparison(*csvOut, results); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+		}
+		if *notesOut != "" {
+			if err := writeNotes(*notesOut, results); err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				return 1
 			}
@@ -134,7 +171,7 @@ func compareCmd(args []string) int {
 			fmt.Fprintln(os.Stderr, err)
 			continue
 		}
-		r := comparePerfs(a, b, *tol)
+		r := comparePerfs(a, b, *tol, *even)
 		r.Track, r.Title = n, ref[n].title
 		results = append(results, r)
 	}
@@ -145,6 +182,12 @@ func compareCmd(args []string) int {
 	printComparison(results)
 	if *csvOut != "" {
 		if err := writeComparison(*csvOut, results); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+	}
+	if *notesOut != "" {
+		if err := writeNotes(*notesOut, results); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
@@ -176,6 +219,72 @@ func albumTracks(base, name string) (map[int]trackRef, error) {
 		out[n] = trackRef{t.Piece.ID, t.Piece.Title}
 	}
 	return out, nil
+}
+
+// comparePairs compares the pairs of files listed in a file (see -pairs).
+func comparePairs(list string, tol float64, even bool) ([]cmpResult, error) {
+	b, err := os.ReadFile(list)
+	if err != nil {
+		return nil, err
+	}
+	var out []cmpResult
+	for i, line := range strings.Split(strings.ReplaceAll(string(b), "\r", ""), "\n") {
+		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		f := strings.Split(line, "\t")
+		if len(f) != 3 {
+			return nil, fmt.Errorf("%s line %d: want TRACK<tab>REFERENCE<tab>TEST", list, i+1)
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(f[0]))
+		if err != nil {
+			return nil, fmt.Errorf("%s line %d: track %q", list, i+1, f[0])
+		}
+		ref, err := localPerf(f[1])
+		if err != nil {
+			return nil, err
+		}
+		test, err := localPerf(f[2])
+		if err != nil {
+			return nil, err
+		}
+		r := comparePerfs(ref, test, tol, even)
+		r.Track, r.Title = n, filepath.Base(f[2])
+		out = append(out, r)
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s: no pairs", list)
+	}
+	return out, nil
+}
+
+// localPerf reads an SE file, or a transcription's notes made into SE as
+// sepianod audio makes them (foundToSE), as the editor's view of it.
+func localPerf(path string) (perfDoc, error) {
+	var perf *se.Performance
+	if strings.HasSuffix(path, ".notes.json") {
+		found, err := readFound(path)
+		if err != nil {
+			return perfDoc{}, fmt.Errorf("%s: %w", path, err)
+		}
+		if perf, err = se.FromFound(found, se.Curves["disklavier"], time.Second, ""); err != nil {
+			return perfDoc{}, fmt.Errorf("%s: %w", path, err)
+		}
+	} else {
+		var err error
+		if perf, err = se.Load(path); err != nil {
+			return perfDoc{}, err
+		}
+	}
+	d := edit.FromPerformance(perf)
+	doc := perfDoc{TickHz: se.TicksPerSecond, End: d.End, DamperPeriod: se.DamperPeriod}
+	for _, n := range d.Notes {
+		doc.Notes = append(doc.Notes, [4]uint32{uint32(n.Key), n.On, n.Off, uint32(n.Vel)})
+	}
+	for _, v := range d.Damper {
+		doc.Damper = append(doc.Damper, int(v))
+	}
+	return doc, nil
 }
 
 func fetchPerf(base, id string) (perfDoc, error) {
@@ -225,9 +334,19 @@ func cmpNotesOf(p perfDoc) []cmpNote {
 }
 
 // comparePerfs lines b up with a (a shift, then a shift and a scale fitted
-// to the notes matched) and matches their notes.
-func comparePerfs(pa, pb perfDoc, tol float64) cmpResult {
+// to the notes matched) and matches their notes. With even, b's loudness is
+// evened out first (piano.EvenVelocities).
+func comparePerfs(pa, pb perfDoc, tol float64, even bool) cmpResult {
 	a, b := cmpNotesOf(pa), cmpNotesOf(pb)
+	if even {
+		ns := make([]piano.EvenNote, len(b))
+		for i, n := range b {
+			ns[i] = piano.EvenNote{At: n.on, Key: n.key, Vel: uint16(n.vel)}
+		}
+		for i, v := range piano.EvenVelocities(ns, piano.EvenStrength) {
+			b[i].vel = int(v)
+		}
+	}
 	r := cmpResult{Ref: len(a), Test: len(b), Scale: 1}
 	if len(a) == 0 || len(b) == 0 {
 		return r
@@ -352,7 +471,51 @@ func comparePerfs(pa, pb perfDoc, tol float64) cmpResult {
 		}
 	}
 	r.PedalRef, r.PedalTest, r.PedalAgree = pedalAgreement(pa, pb, shift, scale)
+	r.ref, r.test = a, b
+	// How much loudness jumps from note to note, each side's matched notes.
+	var ja, jb piano.JitterSurvey
+	var na, nb []piano.EvenNote
+	for _, n := range a {
+		if n.matched >= 0 {
+			na = append(na, piano.EvenNote{At: n.on, Key: n.key, Vel: uint16(n.vel)})
+			m := b[n.matched]
+			nb = append(nb, piano.EvenNote{At: m.on, Key: m.key, Vel: uint16(m.vel)})
+		}
+	}
+	ja.AddNotes(na)
+	jb.AddNotes(nb)
+	r.JitterRef, r.JitterTest = ja.Median(), jb.Median()
 	return r
+}
+
+// writeNotes writes each test note (key, onset and length in seconds, SE
+// velocity) with the velocity of the reference note it matched, if any:
+// the material for studying how the test's loudness differs.
+func writeNotes(file string, rs []cmpResult) error {
+	f, err := os.Create(file)
+	if err != nil {
+		return err
+	}
+	w := csv.NewWriter(f)
+	w.Write([]string{"track", "key", "on", "dur", "vel", "ref_vel", "ref_index", "ref_on"})
+	for _, r := range rs {
+		for _, n := range r.test {
+			ref, refI, refOn := "", "", ""
+			if n.matched >= 0 {
+				ref = strconv.Itoa(r.ref[n.matched].vel)
+				refI = strconv.Itoa(n.matched)
+				refOn = strconv.FormatFloat(r.ref[n.matched].on, 'f', 4, 64)
+			}
+			w.Write([]string{strconv.Itoa(r.Track), strconv.Itoa(n.key), strconv.FormatFloat(n.on, 'f', 4, 64),
+				strconv.FormatFloat(n.duration, 'f', 4, 64), strconv.Itoa(n.vel), ref, refI, refOn})
+		}
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 // match pairs each reference note with the nearest unmatched test note of
@@ -486,7 +649,7 @@ func pedalAgreement(pa, pb perfDoc, shift, scale float64) (refDown, testDown, ag
 func printComparison(rs []cmpResult) {
 	fmt.Println("track  ref notes  test notes  found  invented  F1    onset ms (median, 90%)  release ms  loudness r  test/ref  octave slips  pedal down ref/test  agree  shift s  title")
 	var tot cmpResult
-	var on, rel, corr []float64
+	var on, rel, corr, jr, jt []float64
 	for _, r := range rs {
 		fmt.Printf("%5d  %9d  %10d  %4.0f%%  %7.0f%%  %.2f  %9.0f %9.0f  %10.0f  %10.2f  %8.2f  %12d  %8.0f%% /%4.0f%%  %4.0f%%  %7.2f  %s\n",
 			r.Track, r.Ref, r.Test, 100*r.Recall, 100*(1-r.Precision), r.F1, r.OnsetMedMs, r.OnsetP90, r.ReleaseMedMs,
@@ -498,14 +661,17 @@ func printComparison(rs []cmpResult) {
 		on = append(on, r.OnsetMedMs)
 		rel = append(rel, r.ReleaseMedMs)
 		corr = append(corr, r.VelCorr)
+		jr = append(jr, r.JitterRef)
+		jt = append(jt, r.JitterTest)
 		tot.velPairs = append(tot.velPairs, r.velPairs...)
 	}
 	p := float64(tot.Matched) / float64(tot.Test)
 	rc := float64(tot.Matched) / float64(tot.Ref)
 	fmt.Printf("\nAll %d tracks: %d reference notes, %d in the test; %.1f%% found, %.1f%% of the test's notes invented, F1 %.3f; octave slips %d.\n",
 		len(rs), tot.Ref, tot.Test, 100*rc, 100*(1-p), 2*p*rc/(p+rc), tot.Octave)
-	fmt.Printf("Median per track: onset error %.0f ms, release error %.0f ms, loudness correlation %.2f.\n",
-		quantile(on, 0.5), quantile(rel, 0.5), quantile(corr, 0.5))
+	fmt.Printf("Median per track: onset error %.0f ms, release error %.0f ms, loudness correlation %.3f;\n"+
+		"loudness jumps from note to note by %.1f%% in the reference, %.1f%% in the test.\n",
+		quantile(on, 0.5), quantile(rel, 0.5), quantile(corr, 0.5), 100*quantile(jr, 0.5), 100*quantile(jt, 0.5))
 	// The loudness of matched notes, the test's against the reference's, by
 	// the reference's percentiles: what a curve from the one to the other
 	// would be.
