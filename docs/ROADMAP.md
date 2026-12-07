@@ -536,6 +536,13 @@ The owner listed several and asked to take them one at a time.
       longer starred (docs/LIBRARIES.md, "Favorites and Best first").
 - [ ] **Stars for Wayne's native SE files**: which of his series (FP
       recitals, IP historic, JZ jazz, MH and EL) the owner wants starred.
+      Begun 2026-12-07 ("Let's star all of the Earl Wild Wayne recordings
+      as a start"): the 39 Earl Wild recordings of FP-1001, 1002, 1015 and
+      1016 and those four albums are starred. The eight files that are the
+      Semiramide Fantasy in parts are not, since the whole is. FP-1016's
+      batch file lists no tracks, so it had no album; it is now "Earl Wild
+      plays Schumann's Fantasy in C, Op. 17 (FP-1016)", tracks 1 to 3.
+      The rest of Wayne's series wait for the owner.
 - [x] **The holiday pieces: keywords, not stars** (2026-12-07): "they
       should simply be nick-named with the song name and keywords like
       "holiday" and "christmas" … Once we are out of the holidays, the

@@ -1339,4 +1339,15 @@ the Goldberg again, and the other list items in parallel.
   "holiday" now finds all 141 (139 rows: two pairs are one performance),
   from 115; "christmas" all 141 too. `sepianod holiday` sets the keywords
   and stars nothing.
+- **Earl Wild starred** (the owner: "Let's star all of the Earl Wild Wayne
+  recordings as a start"), through the API on the Pi:
+  - the 39 recordings and the albums FP-1001, 1002, 1015 and 1016;
+  - not the eight part files of the Semiramide Fantasy (FAN1OF4…,
+    FANTASY1…), which is starred whole;
+  - FP-1016's `.bat` has no track list, so `tag` made no album. It was set
+    by hand: "Earl Wild plays Schumann's Fantasy in C, Op. 17 (FP-1016)".
+    All 33 of Wayne's catalogue numbers are now albums.
+
+  Record of the change: `~/sepiano-data/backups/earl-wild-stars-20261207.tsv`
+  on the Pi. Wayne's other series wait for the owner.
 
