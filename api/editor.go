@@ -277,6 +277,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 	}
 	job := deck.Job{Piece: deck.PieceRef{ID: p.ID, Title: p.Title, Performer: PreviewPerformer},
 		Dir: dir, Name: "e", Duration: perf.Duration(), Corrected: corrected, Fitted: fitted}
+	s.shapeJob(&job, []library.Piece{p}) // its album's shaping, as playback gives it
 	if err := s.voice(&job, true); err != nil {
 		fail(w, 500, err.Error())
 		return

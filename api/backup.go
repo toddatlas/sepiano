@@ -526,6 +526,13 @@ func (s *Server) restoreFile(a *backup.Archive, p string, rep *restoreReport) {
 			_, err := s.Fits.Save(fs)
 			return err
 		})
+	case "shapes.json":
+		// The albums' contrast and loudness (shape.go): only if none here.
+		st := s.shaping()
+		if st.store == nil {
+			return
+		}
+		put(exists(st.store.Path), s.restoreShapes)
 	case "favorites.json":
 		// Starred albums and play lists: added to any starred here.
 		b, err := a.Read(p)

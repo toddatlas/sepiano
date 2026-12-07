@@ -95,8 +95,8 @@ func (s *Server) putFits(w http.ResponseWriter, r *http.Request) {
 // its collection's loudness map (piano/loudness.go); its collection's fit;
 // for converted MIDI the guard (no note louder than the native recordings'
 // loudest); and always the pedal speed limits (piano.SafePedals), so no
-// sudden full pedal move ever reaches the mechanism. The level and the
-// strike limits follow in the deck.
+// sudden full pedal move ever reaches the mechanism. An album's shaping
+// (shape.go), the level and the strike limits follow in the deck.
 func (s *Server) playFix() library.Fix {
 	corr := s.correctFix()
 	fs, ls := s.fits(), s.loudness()

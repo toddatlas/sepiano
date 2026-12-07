@@ -31,7 +31,7 @@ A `.zip` with a `sepiano/` folder:
 |---------------|------------|
 | `library/` | pieces: `.kb`, `.lp`, `.sp`, details (`.json`), and the original `.mid` of a converted MIDI file. Your data: only the recordings and copies; a library part: only the library's new or changed pieces; a full backup: all |
 | `playlists.json`, `favorites.json`, `history.json` | play lists, starred albums and play lists (a starred piece keeps its star in its own `.json`), the play history |
-| `settings.json`, `voicing.json`, `corrections.json`, `fits.json`, `loudness.json` | preferences, software voicing, recording corrections, fits by collection, loudness maps |
+| `settings.json`, `voicing.json`, `corrections.json`, `fits.json`, `loudness.json`, `shapes.json` | preferences, software voicing, recording corrections, fits by collection, loudness maps, albums' contrast and loudness |
 | `eeprom/` | the piano's settings backups (its calibration) |
 | `programs/` | the installed suite programs: the owner's own copies |
 | `staging/` | a recording not yet saved, if any |
@@ -150,8 +150,10 @@ the Pi is changed or removed:**
 - the piano's settings backups not here are added. Restoring one *to the
   piano* is a separate step (Piano → Tools → Restore a backup);
 - programs not installed are installed, after the usual identity check;
-- `settings.json`, `voicing.json`, `corrections.json` and `fits.json` are
-  put back only if this Pi has none (a fresh Pi);
+- `settings.json`, `voicing.json`, `corrections.json`, `fits.json` and
+  `shapes.json` (the albums' contrast and loudness) are put back only if
+  this Pi has none (a fresh Pi). `loudness.json` is not restored: the Pi
+  measures its collections again;
 - a recording in `staging/` is not restored.
 
 A piece deleted from the Pi after a library file was made comes back if

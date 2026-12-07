@@ -304,6 +304,65 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Album" } } } }
         "404": { $ref: "#/components/responses/Error" }
+  /albums/{name}/shape:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string }, description: "Album.name, URL-escaped" }
+    get:
+      summary: The album's shaping (contrast and loudness)
+      description: |
+        Two controls for the converted pieces of an album (docs/LIBRARIES.md,
+        "Shaping an album"), applied to each of them as it plays, alone, as
+        the album and in play lists: `contrast` widens or narrows the
+        dynamic range around the album's middle loudness, `loudness` moves
+        it all louder or softer in steps of 6% hammer speed. They come after
+        the loudness map and the fit, and before the guard, the level and
+        the strike limits. Native SE recordings are never shaped.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AlbumShape" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Shape the album; contrast 100 and loudness 0 put it back as it is
+      description: |
+        Saved in shapes.json (in the data backups). A piece of the album
+        playing now takes the change from the notes not yet sent, within a
+        few seconds (`playing`); otherwise from the next time one plays.
+        Either field may be left out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contrast: { type: integer, minimum: 50, maximum: 200, description: "% of the dynamic range: 100 as it is" }
+                loudness: { type: integer, minimum: -8, maximum: 8, description: "Steps of 6% hammer speed: + louder, − softer" }
+      responses:
+        "200": { description: The album's shaping now, content: { application/json: { schema: { $ref: "#/components/schemas/AlbumShape" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" } # the album has no converted pieces (SE recordings play as recorded)
+        "503": { $ref: "#/components/responses/Error" }
+  /shapes:
+    get:
+      summary: The shaped albums
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  albums:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        album: { type: string }
+                        contrast: { type: integer }
+                        loudness: { type: integer }
+                        updated: { type: string, format: date-time }
+                  limits: { $ref: "#/components/schemas/ShapeLimits" }
 
   /playlists:
     get:
@@ -1636,6 +1695,8 @@ components:
         voiced: { type: boolean, description: The performance playing carries software voicing }
         corrected: { type: boolean, description: A recording made on this piano playing with the per-key corrections }
         fitted: { type: boolean, description: "Playing with its collection's fit to this piano (/fits)" }
+        shaped: { type: boolean, description: "The track playing has its album's shaping, contrast and loudness (/albums/{name}/shape); it follows changes made while it plays" }
+        shaped_album: { type: string, description: "The album whose shaping it has; absent when not shaped" }
         simulated: { type: boolean, description: True when talking to the built-in simulator }
         since: { type: string, format: date-time, description: When the state last changed }
 
@@ -1789,6 +1850,30 @@ components:
                   track: { type: integer, description: Track number on the album }
                   piece: { $ref: "#/components/schemas/Piece" }
                   renderings: { type: integer, description: "Versions of this track in the library (1 = just this one)" }
+
+    AlbumShape:
+      type: object
+      properties:
+        album: { type: string }
+        contrast: { type: integer, description: "% of the dynamic range around the album's middle: 100 as it is, 50 half as wide, 200 twice as wide" }
+        loudness: { type: integer, description: "Steps of 6% hammer speed: + louder, − softer; 0 as it is" }
+        shaped: { type: boolean, description: It changes anything }
+        converted: { type: integer, description: "Tracks it applies to: converted from CDs, YouTube or MIDI" }
+        native: { type: integer, description: "Tracks it never changes: SE recordings" }
+        middle: { type: [integer, "null"], description: "The album's middle loudness as it plays (SE velocity, smaller is louder): its converted notes' median, through the loudness map and fit; null until shaped" }
+        playing: { type: boolean, description: "A piece of the album is playing: a change is heard within a few seconds" }
+        updated: { type: [string, "null"], format: date-time }
+        limits: { $ref: "#/components/schemas/ShapeLimits" }
+
+    ShapeLimits:
+      type: object
+      properties:
+        min_contrast: { type: integer }
+        max_contrast: { type: integer }
+        contrast_step: { type: integer, description: The app's slider step }
+        min_loudness: { type: integer }
+        max_loudness: { type: integer }
+        loudness_step_percent: { type: integer, description: Hammer speed per loudness step }
 
     RecordingDetails:
       type: object

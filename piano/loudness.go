@@ -29,7 +29,9 @@ import (
 // than ConvertedLoudest, no audible note at SilentVelocity or more), and
 // the strike limits last (deck.openPerf). The guard is applied before the
 // level, with the fit; the level only ever makes notes softer and keeps
-// them audible, so that never lets a louder note through.
+// them audible, so that never lets a louder note through. An album's
+// shaping (shape.go) comes after the fit and before the level, in the deck,
+// with the guard again.
 //
 // Native SE (Zenph, Vienna) and SE recordings exported as MIDI (Batik,
 // grade se-midi) are this kind of data already and never mapped. Stahnke's

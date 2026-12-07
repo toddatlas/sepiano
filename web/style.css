@@ -1714,3 +1714,28 @@ body.editor-focus .ed-bar .ed-size { min-height: 30px; font-size: 13px; }
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
   font-size: 14px;
 }
+
+/* Shaping an album: contrast and loudness for its converted pieces
+   (albumShapePanel). Closed until opened, open while it is shaped. */
+.shape-card { margin: 0 0 16px; }
+.shape-card > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.shape-card > summary::-webkit-details-marker { display: none; }
+.shape-card > summary::after {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 4px 4px 0;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+}
+.shape-card[open] > summary::after { transform: rotate(-135deg); margin: 4px 4px 0 0; }
+.shape-card[open] > summary { margin-bottom: 8px; }
+.shape-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; margin: 16px 0; }
+.shape-label { font-size: 15px; font-weight: 600; }
+.shape-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--accent-ink); }
+.shape-range { grid-column: 1 / -1; width: 100%; height: 32px; margin: 4px 0 0; accent-color: var(--accent); cursor: pointer; }
+.shape-row .hint { grid-column: 1 / -1; margin: 0; }
+.shape-when { margin: 12px 0; color: var(--ink-2); }

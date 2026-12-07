@@ -88,6 +88,8 @@ type Status struct {
 	Voiced             bool      `json:"voiced"`    // playing with software voicing
 	Corrected          bool      `json:"corrected"` // a recording playing with the per-key corrections
 	Fitted             bool      `json:"fitted"`    // playing with its collection's fit to this piano
+	Shaped             bool      `json:"shaped"`    // the track playing has ShapedAlbum's shaping (Job.Shape)
+	ShapedAlbum        string    `json:"shaped_album,omitempty"`
 	Simulated          bool      `json:"simulated"`
 	Since              time.Time `json:"since"`
 }
@@ -105,6 +107,9 @@ type Job struct {
 	Corrected bool
 	// Fitted says the files carry a collection's fit to this piano.
 	Fitted bool
+	// Shape, if set, shapes each note as it is sent (an album's contrast
+	// and loudness, shape.go); its changes reach the notes not yet sent.
+	Shape Shaper
 
 	// For an album or play list joined into one performance: what it is,
 	// and the tracks it is made of (Piece is then the first track).
@@ -587,6 +592,8 @@ func (d *Deck) Run(ctx context.Context) {
 }
 
 func (d *Deck) publish() {
+	d.st.ShapedAlbum = d.shapedNow() // it can change while a piece plays
+	d.st.Shaped = d.st.ShapedAlbum != ""
 	d.mu.Lock()
 	d.snap = d.st
 	if d.st.Piece != nil {
@@ -793,6 +800,9 @@ func (d *Deck) connDone(m connDone) {
 	// and the strike limits (always).
 	if s.kind == "play" {
 		fs.OpenPerf = d.openPerf
+	}
+	if s.kind == "play" && s.job.Shape != nil {
+		fs.OpenPerf = d.shapedOpener(s.job.Shape) // and the album's shaping
 	}
 	if s.kind == "record" {
 		fs.Arg = recordingHeader(s.title, time.Now())
@@ -1414,6 +1424,9 @@ func (d *Deck) command(c command) {
 		}
 		d.sess.discard = true
 		d.abortWhenLoaded()
+		reply(nil)
+	case "reshape": // a shaping changed (Reshape): Shaped is worked out again
+		d.publish()
 		reply(nil)
 	default:
 		reply(fmt.Errorf("unknown command %q", c.op))

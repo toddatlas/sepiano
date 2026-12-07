@@ -1485,6 +1485,8 @@ function nowPlayingScreen(root) {
   const voicedEl = h('p', { class: 'np-voiced', hidden: true }, h('a', { class: 'pill pill-warn', href: '#/piano' }, 'Voicing on: trims tried by ear')); // software voicing applied
   const correctedEl = h('p', { class: 'np-voiced', hidden: true }, h('a', { class: 'pill', href: '#/record/corrections' }, 'Recording corrections on')); // a recording made here, corrected
   const fittedEl = h('p', { class: 'np-voiced', hidden: true }, h('a', { class: 'pill', href: '#/piano/fits' }, 'Fitted to this piano')); // its collection's fit
+  const shapedLink = h('a', { class: 'pill', href: '#/albums' }, 'Shaped: its album’s contrast and loudness');
+  const shapedEl = h('p', { class: 'np-voiced', hidden: true }, shapedLink); // its album's shaping (albumShapePanel)
   const hintEl = h('p', { class: 'np-hint' });
   const skipEl = h('p', { class: 'np-skip', role: 'status', hidden: true }); // the track chosen with Next or Previous
   const messageEl = h('p', { class: 'message message-warn', role: 'status' });
@@ -1650,6 +1652,7 @@ function nowPlayingScreen(root) {
     stateEl, collEl, trackEl, titleEl, composerEl, performerEl, fileEl, voicedEl, correctedEl, fittedEl, editLinkEl, skipEl, hintEl, messageEl,
     h('div', { class: 'np-progress' }, progress, h('div', { class: 'times' }, elapsedEl, totalEl), allEl),
     transport);
+  fittedEl.after(shapedEl);
 
   const emptyTitle = h('h1', { class: 'empty-title' });
   const emptyText = h('p', { class: 'empty-text' });
@@ -1748,6 +1751,8 @@ function nowPlayingScreen(root) {
     voicedEl.hidden = !s.voiced;
     correctedEl.hidden = !s.corrected;
     fittedEl.hidden = !s.fitted;
+    shapedEl.hidden = !s.shaped;
+    if (s.shaped_album) shapedLink.href = albumHref(s.shaped_album);
 
     let hint = '';
     if (s.state === 'loading') hint = 'Sending the player to the piano — about 2 seconds.';
@@ -3109,9 +3114,18 @@ function albumScreen(root, [name]) {
   let seq = 0;
   let playingIndex = null;
   const list = h('ul', { class: 'list', role: 'list' });
+  const shape = albumShapePanel(name, playingHere); // "Shape the sound", for converted pieces
 
   root.append(h('p', { class: 'muted center' }, 'Loading…'));
   load();
+
+  // A piece of this album is playing (or loading, or paused).
+  function playingHere() {
+    const s = app.status;
+    if (!album || !isPlaySession(s)) return false;
+    const cur = (s.tracks && s.tracks[s.track_index] && s.tracks[s.track_index].piece) || s.piece || {};
+    return s.shaped_album === albumName() || (album.tracks || []).some((t) => t.piece && t.piece.id === cur.id);
+  }
 
   async function load() {
     const my = ++seq;
@@ -3166,11 +3180,14 @@ function albumScreen(root, [name]) {
         }, icon('play'), 'Play all'),
         starButton('album', title, a, `the album ${title}`, { large: true })),
       list);
+    list.before(shape.el);
+    shape.reload();
     playingIndex = null;
     markPlaying();
   }
 
   function markPlaying() {
+    shape.update();
     const idx = album ? playingIndexIn('album', albumName()) : -1;
     if (idx === playingIndex) return;
     playingIndex = idx;
@@ -3180,8 +3197,164 @@ function albumScreen(root, [name]) {
   return {
     update: markPlaying,
     onLibrary: load,
-    unmount() { alive = false; },
+    unmount() { alive = false; shape.flush(); },
   };
+}
+
+// ========================================================= Shaping an album
+// Contrast and loudness for the pieces of an album converted from a CD,
+// YouTube or MIDI (api/shape.go; docs/LIBRARIES.md, "Shaping an album"),
+// like a photo's contrast and exposure. Shown only for albums with such
+// pieces. A change is saved a moment after the slider stops; a piece of the
+// album playing takes it from the notes not yet sent, within seconds.
+// playingHere() says whether a piece of this album is playing now; the
+// album screen calls reload() once the album is shown.
+
+function albumShapePanel(name, playingHere) {
+  let data = null;
+  let saveTimer = 0;
+  let dirty = false;
+  let shown = false;
+  const path = albumPath(name) + '/shape';
+  const pill = h('span', { class: 'pill pill-ok', hidden: true }, 'Shaped');
+  const intro = h('p', { class: 'muted small' });
+  const contrastVal = h('output', { class: 'shape-val' });
+  const loudnessVal = h('output', { class: 'shape-val' });
+  const contrast = h('input', { type: 'range', class: 'shape-range', id: 'shape-contrast', min: 50, max: 200, step: 5, value: 100, list: 'shape-contrast-marks',
+    oninput: () => moved(), onchange: () => saveSoon(0) });
+  const loudness = h('input', { type: 'range', class: 'shape-range', id: 'shape-loudness', min: -8, max: 8, step: 1, value: 0, list: 'shape-loudness-marks',
+    oninput: () => moved(), onchange: () => saveSoon(0) });
+  const whenEl = h('p', { class: 'shape-when small', role: 'status' });
+  const resetBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: reset }, 'Reset');
+  const replayBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: (e) => replay(e.currentTarget) }, icon('restart'), 'Replay this track');
+  const playBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: async (e) => { await flush(); startPlay({ album: name }, e.currentTarget); } }, icon('play'), 'Play the album');
+  const el = h('details', { class: 'card shape-card', hidden: true },
+    h('summary', { class: 'shape-summary' }, h('span', { class: 'card-title' }, 'Shape the sound'), pill),
+    intro,
+    h('div', { class: 'shape-row' },
+      h('label', { class: 'shape-label', for: 'shape-contrast' }, 'Contrast'), contrastVal, contrast,
+      h('p', { class: 'hint' }, 'Wider: the soft notes softer and the loud notes louder. Narrower: closer together. Around the album’s middle loudness.')),
+    h('div', { class: 'shape-row' },
+      h('label', { class: 'shape-label', for: 'shape-loudness' }, 'Loudness'), loudnessVal, loudness,
+      h('p', { class: 'hint' }, 'Everything louder or softer. Each step is one step of the volume.')),
+    h('datalist', { id: 'shape-contrast-marks' }, h('option', { value: 100 })),
+    h('datalist', { id: 'shape-loudness-marks' }, h('option', { value: 0 })),
+    whenEl,
+    h('div', { class: 'btn-row' }, resetBtn, replayBtn, playBtn));
+
+  async function load() {
+    try {
+      const d = await api('GET', path);
+      if (dirty) return; // a change is on its way: keep the sliders where they are
+      data = d;
+      render(true);
+    } catch {
+      el.hidden = true; // no such album, or the service is older
+    }
+  }
+
+  function render(fromServer) {
+    if (!data) return;
+    el.hidden = !(data.converted > 0);
+    if (el.hidden) return;
+    if (fromServer) {
+      contrast.min = data.limits.min_contrast;
+      contrast.max = data.limits.max_contrast;
+      contrast.step = data.limits.contrast_step;
+      loudness.min = data.limits.min_loudness;
+      loudness.max = data.limits.max_loudness;
+      contrast.value = data.contrast;
+      loudness.value = data.loudness;
+      if (data.shaped && !shown) el.open = true; // open at first while shaped
+      shown = true;
+    }
+    const n = data.converted;
+    setText(intro, `Like a photo’s contrast and exposure, for the ${n === 1 ? 'piece' : `${n} pieces`} on this album converted from a CD, YouTube or MIDI, wherever ${n === 1 ? 'it plays' : 'they play'}: alone, as the album, or in a play list.` +
+      (data.native > 0 ? ` Its ${data.native === 1 ? 'SE recording plays' : `${data.native} SE recordings play`} as recorded.` : '') +
+      ' The files never change, and nothing plays louder than this piano’s own recordings.');
+    update();
+  }
+
+  function shownValues() { return { contrast: Number(contrast.value), loudness: Number(loudness.value) }; }
+
+  // The values in words, the Shaped mark and the Reset button.
+  function update() {
+    if (!data || el.hidden) return;
+    const v = shownValues();
+    setText(contrastVal, v.contrast === 100 ? '100% (as it is)' : `${v.contrast}% (${v.contrast > 100 ? 'wider' : 'narrower'})`);
+    const steps = Math.abs(v.loudness);
+    setText(loudnessVal, v.loudness === 0 ? 'As it is' : `${steps} step${steps === 1 ? '' : 's'} ${v.loudness > 0 ? 'louder' : 'softer'}`);
+    const changed = v.contrast !== 100 || v.loudness !== 0;
+    pill.hidden = !changed;
+    resetBtn.disabled = !changed;
+    const here = playingHere();
+    setText(whenEl, here
+      ? 'Playing now: a change is heard within a few seconds, as the piano reads a little ahead. Replay plays this track again from its start.'
+      : 'A change is heard the next time a piece of this album plays.');
+    replayBtn.hidden = !here;
+    playBtn.hidden = here;
+  }
+
+  function moved() {
+    dirty = true;
+    update();
+    saveSoon(400);
+  }
+
+  function saveSoon(ms) {
+    if (!dirty) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, ms);
+  }
+
+  async function save() {
+    clearTimeout(saveTimer);
+    saveTimer = 0;
+    if (!dirty) return;
+    dirty = false;
+    const want = shownValues();
+    try {
+      const d = await api('PUT', path, want);
+      data = d;
+      const now = shownValues();
+      // Moved again while this was on its way: that change follows.
+      if (now.contrast !== want.contrast || now.loudness !== want.loudness) dirty = true;
+      render(!dirty);
+      if (dirty) saveSoon(0);
+    } catch (err) {
+      toast(err.message, 'error');
+      load();
+    }
+  }
+
+  // flush sends a change still waiting (leaving the page, playing).
+  function flush() { return saveTimer || dirty ? save() : Promise.resolve(); }
+
+  function reset() {
+    contrast.value = 100;
+    loudness.value = 0;
+    dirty = true;
+    update();
+    save();
+  }
+
+  // Replay plays the track playing again from its start (within what
+  // plays: nothing else is taken over).
+  async function replay(btn) {
+    btn.disabled = true;
+    try {
+      await flush();
+      const reply = await api('POST', '/deck/replay');
+      if (isStatus(reply)) applyReplyStatus(reply);
+      toast('Playing this track again from its start.');
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  return { el, update, reload: load, flush };
 }
 
 // =================================================================== Play list
