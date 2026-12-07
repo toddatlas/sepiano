@@ -43,6 +43,12 @@ func Subdue(v uint16, level int) uint16 {
 // change reaches everything not yet sent. A .kb that cannot be parsed is
 // sent as it is, and so are the pedal files.
 func (d *Deck) openPerf(i int, path string) (io.ReadCloser, error) {
+	return d.openShaped(i, path, nil)
+}
+
+// openShaped is openPerf with the job's shaping (shape.go; nil: none),
+// read for each note as it is sent, before the level.
+func (d *Deck) openShaped(i int, path string, shape Shaper) (io.ReadCloser, error) {
 	if i != 0 {
 		return os.Open(path)
 	}
@@ -57,7 +63,8 @@ func (d *Deck) openPerf(i int, path string) (io.ReadCloser, error) {
 	}
 	limits := d.strike.Load()
 	r, err := kb.Reader(true, func(e se.Event) uint16 {
-		v := Subdue(e.Vel, int(d.vol.Load()))
+		v := shapeVelocity(shape, e.Tick, e.Vel) // an album's shaping, as it is now
+		v = Subdue(v, int(d.vol.Load()))
 		// Never louder than the key can strike (SetStrikeLimits).
 		if limits != nil && v > 0 && v < silentVelocity && int(e.Key) < len(limits) {
 			if m := limits[e.Key]; m > 0 && v < m {

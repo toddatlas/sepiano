@@ -565,6 +565,92 @@ piece is measured, played, and the velocities the simulated piano
 receives are mapped and never louder than 24; with its map off, the guard
 alone; a native piece as recorded. Not yet heard at the piano.
 
+### Shaping an album (2026-12-07)
+
+**Why.** The owner's request of 2026-12-06: "simple controls, like a
+photo's contrast and exposure: dynamic range (wider or narrower) and
+overall loudness, for a whole album from a CD, YouTube or MIDI", to use
+while comparing transcriptions by ear at the piano (Zenph's 1955
+Goldberg against the transcription of the CD).
+
+**Where.** An album's page has **Shape the sound** when the album holds
+pieces converted from a CD, YouTube or MIDI: two sliders showing their
+values, **Reset**, and either **Replay this track** (a piece of the album
+is playing: the current track again from its start, nothing taken over)
+or **Play the album** (which asks first if anything else plays, as every
+play button does). A change is saved a moment after the slider stops.
+Now Playing shows **"Shaped: its album's contrast and loudness"**, a link
+to the album, while a shaped track plays.
+
+**The two controls** (`piano/shape.go`):
+- **Contrast**, 50% to 200% in steps of 5 (100% as it is): the dynamic
+  range around the album's middle loudness, wider (soft notes softer, loud
+  notes louder) or narrower.
+- **Loudness**, −8 to +8 steps (0 as it is): everything louder or softer.
+  A step is 6% hammer speed, the same as a step of the volume.
+
+They work on the loudness map's scale: an SE velocity is a time, the
+inverse of hammer speed, so on its logarithm equal ratios stay equal. A
+note at velocity *v* becomes
+
+    v' = m · (v / m)^(c / 100) / 1.06^L
+
+where *m* is the album's middle, *c* the contrast in % and *L* the
+loudness in steps. Then three limits, each keeping the notes' order:
+- no note is made softer than 400 (the softest this piano's calibration
+  covers, as with the volume), or than it was if softer already, so quiet
+  notes still sound;
+- the guard: no note louder than 24, the native recordings' loudest;
+- audible notes stay audible (1 to 639); silent presses (0, or 640 and
+  more) are never touched.
+
+At 100% and 0 nothing changes at all.
+
+**The album's middle** is the median velocity of the audible notes of
+its converted tracks (the renderings the album plays), measured from
+their files when a shape is first set (kept in `shapes.json`, measured
+again if the album's converted tracks change in number, such as a second
+disc added later). Each piece compares it on its own footing: through
+its collection's loudness map and fit, as its notes are (`piano.AsPlayed`).
+
+**Which pieces.** Every converted piece (grades performance,
+transcribed, roll, sequenced) whose album is shaped, wherever it plays:
+alone, as the album, in a play list, Up next, from the History page, and
+the editor's previews. Albums are known by their name (`library.Piece.Album`,
+the key `favorites.json` uses too). Native SE files (Zenph, Vienna,
+recordings made here) are never shaped, even in a shaped album; an album
+of SE recordings only has no panel, and the service refuses to shape it.
+
+**The order at playback**: the loudness map, the pedal map, the fit and
+the guard (in the files the piano reads; `api.fitLoudness`), software
+voicing, then, as each note is sent (`deck.openShaped`): the shaping and
+the guard again, the level (`deck.Subdue`) and the strike limits. Because
+the deck asks for each note's shape as it sends the key stream
+(`deck.Shaper`, as it does the level), **a change made while the album
+plays reaches the notes not yet sent**: heard within a few seconds, as the
+piano reads ahead. Otherwise it is heard the next time a piece of the
+album plays.
+
+**Stored** in `shapes.json` in the data folder: in the data backups
+(`GET /backup?part=data`), and restored only on a Pi that has none
+(docs/BACKUPS.md). The files never change.
+
+**API**: `GET` and `PUT /api/v1/albums/{name}/shape` (`contrast`,
+`loudness`; either may be left out; 100 and 0 remove the shape),
+`GET /api/v1/shapes` (the shaped albums). `Status.shaped` and
+`shaped_album` say whether the track playing now is shaped, and follow
+changes made while it plays (`deck.Reshape`).
+
+Tested: `piano/shape_test.go` (no change at 100% and 0, the order and the
+limits kept for every setting, silent presses untouched, the formula),
+`deck/shape_test.go` (a change reaches the notes not yet sent; the
+status), and against the simulator (`api/shape_test.go`): what the piano
+receives for the album, a track alone, the SE recording in it (as
+recorded), a play list, after a measured loudness map; a change while it
+plays; reset; refusals; `shapes.json` in the data backup and restored
+only when absent. Tried in the simulator's app on a computer and a phone
+layout. Not yet heard at the piano.
+
 ## How hard a piece works the piano (2026-11-26)
 
 Each key the player holds down is a solenoid kept powered, which makes

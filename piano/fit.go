@@ -78,7 +78,7 @@ func (f Fit) Apply(p *se.Performance) int {
 			if !e.On || e.Key == 0 || e.Filler() || e.Vel == 0 || e.Vel >= SilentVelocity {
 				continue
 			}
-			if v := clampVel(float64(e.Vel) * 100 / float64(100+f.Speed)); v != e.Vel {
+			if v := f.speedVelocity(e.Vel); v != e.Vel {
 				e.Vel = v
 				n++
 			}

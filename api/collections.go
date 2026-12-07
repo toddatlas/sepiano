@@ -172,6 +172,7 @@ func (s *Server) startQueue(ctx context.Context, ids []string, coll *deck.Collec
 		sel = sel[:1] // chosen from a list: that piece alone
 	}
 	var job deck.Job
+	var shapePieces []library.Piece // the tracks, for their albums' shaping (shape.go)
 	if len(sel) == 1 && fromMs <= 0 {
 		p, err := s.Lib.Get(sel[0])
 		if err != nil {
@@ -182,6 +183,7 @@ func (s *Server) startQueue(ctx context.Context, ids []string, coll *deck.Collec
 		if err := s.correct(&job, p); err != nil {
 			return fmt.Errorf("corrections: %w", err)
 		}
+		shapePieces = []library.Piece{p}
 	} else {
 		dir, err := s.playDir()
 		if err != nil {
@@ -229,7 +231,9 @@ func (s *Server) startQueue(ctx context.Context, ids []string, coll *deck.Collec
 		job.Piece, job.Dir, job.Name = job.Tracks[0].Piece, dir, "q"
 		s.markFixes(&job, played)
 		job.Duration = time.Duration(total) * time.Millisecond
+		shapePieces = played
 	}
+	s.shapeJob(&job, shapePieces)
 	if err := s.voice(&job, len(sel) > 1 || fromMs > 0 || job.Corrected || job.Fitted); err != nil {
 		return fmt.Errorf("voicing: %w", err)
 	}

@@ -105,6 +105,10 @@ type Server struct {
 
 	unMu   sync.Mutex
 	upNext []upNextItem
+
+	// Album shaping: contrast and loudness by album (shape.go).
+	shapeOnce sync.Once
+	shapeSt   *shapeState
 }
 
 func (s *Server) logf(format string, args ...any) {
@@ -195,6 +199,7 @@ func (s *Server) Handler() http.Handler {
 	s.toolRoutes(m)
 	s.fitRoutes(m)
 	s.loudnessRoutes(m)
+	s.shapeRoutes(m)
 	s.backupRoutes(m)
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { fail(w, 404, "no such API endpoint") })
 	m.HandleFunc("GET /apple-touch-icon.png", func(w http.ResponseWriter, r *http.Request) {
