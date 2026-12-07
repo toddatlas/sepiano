@@ -571,8 +571,13 @@ The owner listed several and asked to take them one at a time.
       17,850 Goldberg notes matched with Zenph's (it plays louder at the
       loud end and softer at the soft end), or a model taught on this
       piano's own recordings. To be weighed with the listening comparison.
-- [ ] **Then the other converted CDs** (WTC Book I, Ligeti, Köln, Paris)
-      and the YouTube pieces, from their kept recordings.
+- [x] **Then the other converted CDs** (WTC Book I, Ligeti, Köln, Paris)
+      and the YouTube pieces, from their kept recordings. Done
+      2026-12-07: 68 tracks transcribed again (82 minutes), then
+      `sepianod audio -replace` put them on the piano with the details
+      corrected there; the 69 earlier pieces are hidden in "… (old
+      conversion, through MIDI)" albums. Every converted album on the
+      piano is now straight to SE (100 pieces).
 - [ ] **Rework earlier work where it can be improved** (the owner's wish
       to revisit what was done, after this one).
 - [x] **Keep the CD rips, as FLAC** (the owner: "Go with FLAC - we can

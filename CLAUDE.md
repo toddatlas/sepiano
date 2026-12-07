@@ -1301,7 +1301,21 @@ the Goldberg again, and the other list items in parallel.
   it holds. `align/maestro_test.go` (`MAESTRO_ZIP`): 35 of 35 held pieces
   found on 13 sets, 0 of 32 not held offered, 2–12 ms an alignment on the
   PC. Tried in the simulator; not installed on the Pi.
-- **Re-transcribing the other converted recordings** straight to SE
-  (WTC I, Ligeti, Paris, Köln, two YouTube pieces; 68 tracks) started on
-  the PC 2026-12-07; their pieces on the Pi are not yet replaced.
+- **Every converted recording is now straight to SE on the Pi**: WTC I,
+  Ligeti, Paris, Köln and two YouTube pieces transcribed again (68
+  tracks, 82 minutes) and put on with `sepianod audio -replace` (the new
+  piece takes the earlier one's details as corrected on the Pi; the
+  earlier one moves to "ALBUM (old conversion, through MIDI)", hidden).
+  100 new pieces shown, 101 earlier ones hidden. The Musopen test piece
+  has no audio left and stays as it was.
+- **The rips are kept as FLAC** (the owner's choice): `sepianod audio`
+  compresses each transcribed WAV and removes it once both decode to the
+  same samples (`keepAsFLAC`); Convert-CD and Convert-YouTube count FLAC
+  as ripped. 4.7 GB of WAV became 1.7 GB. The PC's converter and scripts
+  were updated (12:58). Lesson: in a shell loop fed by `find`, FFmpeg
+  reads the list as keyboard commands; give it `-nostdin`.
+- Storage to-dos (ROADMAP, "Later: storage and working from any
+  computer"): the owner's Google Drive is a company account, so a
+  personal backup place is needed; and one synchronised cloud drive for
+  all AI work.
 

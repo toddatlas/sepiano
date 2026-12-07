@@ -425,7 +425,10 @@ and removes the WAV only after both decode to the very same samples
 (`keepAsFLAC`; `-flac=false` keeps WAVs). About 300 MB a CD instead of
 600. Convert-CD and Convert-YouTube count a track's FLAC as already
 there, so nothing is ripped or downloaded again. The set-aside reads of a
-damaged track are kept the same way.
+damaged track are kept the same way. Done for every rip on 2026-12-07:
+4.7 GB of WAV became 1.7 GB of FLAC (112 files, each checked); the
+Goldberg, a mono recording, went from 389 to 118 MB. The one WAV left is
+an untranscribed test download (`audio\test\YouTube`).
 
 **`sepianod audio -replace`** converts a recording already on the piano
 again: the new piece takes the earlier one's details as corrected on the
