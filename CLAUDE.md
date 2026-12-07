@@ -1362,5 +1362,7 @@ the Goldberg again, and the other list items in parallel.
 
   Tested: `TestPlayPart`; in the simulator with Helene Tysman's Op. 28
   (MAESTRO): Now Playing, a seek to the middle (25:05, ending at 28:28),
-  the History row, Up next. Not installed on the Pi yet.
+  the History row, Up next. **Installed on the Pi** (28e049c, 2026-12-07
+  17:18, with the owner's OK, the piano idle): started in 3.7 s, link
+  online. Not yet tried at the piano.
 
