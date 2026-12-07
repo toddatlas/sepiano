@@ -153,6 +153,35 @@ func TestFindTakesRepeats(t *testing.T) {
 	}
 }
 
+// The other pianist takes a repeat (A A B) that the set's did not (A B):
+// a third to half of the piece alone has no partner, and it is still found
+// where it is.
+func TestFindReferenceRepeats(t *testing.T) {
+	rng := rand.New(rand.NewPCG(7, 8))
+	for _, sizes := range [][2]int{{30, 90}, {50, 70}, {60, 60}} {
+		a, b := compose(rng, sizes[0]), compose(rng, sizes[1])
+		shift := func(ns []Note, by int32) []Note {
+			out := make([]Note, len(ns))
+			for i, n := range ns {
+				out[i] = Note{On: n.On + by, Off: n.Off + by, Key: n.Key}
+			}
+			return out
+		}
+		la := lastOnset(a) + 400
+		once := append(append([]Note{}, a...), shift(b, la)...)
+		twice := append(append(append([]Note{}, a...), shift(a, la)...), shift(b, 2*la)...)
+		before := perform(rng, compose(rng, 80), 1000, 1, 0.03)
+		p := perform(rng, once, lastOnset(before)+4000, 1.1, 0.03)
+		after := perform(rng, compose(rng, 80), lastOnset(p)+4000, 1, 0.03)
+		set := append(append(append([]Note{}, before...), p...), after...)
+		sortNotes(set)
+		m, ok := Find(piece(set), piece(perform(rng, twice, 500, 1, 0.03)))
+		if !ok || m.StartMs-p[0].On < -100 || m.StartMs-p[0].On > 100 || m.LastMs-lastOnset(p) < -300 || m.LastMs-lastOnset(p) > 300 {
+			t.Errorf("A of %d chords, B of %d: %v %+v; the piece is at %d-%d", sizes[0], sizes[1], ok, m, p[0].On, lastOnset(p))
+		}
+	}
+}
+
 // The end is where the last notes stop sounding: the keys up, then the
 // damper; never past the next piece's first note.
 func TestSoundEnd(t *testing.T) {
