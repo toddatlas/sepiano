@@ -1328,4 +1328,15 @@ the Goldberg again, and the other list items in parallel.
   it now says "could not find it" (`findInside` counts every reference),
   installed 13:24 (f983247): the excerpt now says not found. Not yet
   tried at the piano.
+- **Holiday pieces: keywords, not stars** (the owner: stars "make no
+  sense" out of season; find them by song name and "holiday",
+  "christmas"). `Piece.Keywords` (search text; "Also found by" on the
+  page; Edit details) installed 14e7ae6 (13:38, with the owner's OK, the
+  piano idle). The 141 holiday pieces got "holiday", "Christmas" (and
+  "Nutcracker" 25, "winter" 14); their stars and the four holiday play
+  lists' came off, recorded in
+  `~/sepiano-data/backups/holiday-stars-removed-20261207.tsv` on the Pi.
+  "holiday" now finds all 141 (139 rows: two pairs are one performance),
+  from 115; "christmas" all 141 too. `sepianod holiday` sets the keywords
+  and stars nothing.
 
