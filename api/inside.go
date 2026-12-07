@@ -92,8 +92,8 @@ func (s *Server) findInside(set library.Piece, workID string) (insideReply, bool
 		c.matches = map[string]insideMatch{}
 	}
 	for _, ref := range s.Lib.Alone(workID, insideRefs, set.ID) {
-		if ref.DurationMs > set.DurationMs {
-			continue // longer than the whole recording: not in it
+		if ref.DurationMs > 2*set.DurationMs {
+			continue // far longer than the whole recording: not in it
 		}
 		key := set.ID + "\x00" + ref.ID
 		r, done := c.matches[key]

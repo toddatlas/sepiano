@@ -2460,7 +2460,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     const wl = workLine(p.title, work);
     const box = selecting && h('input', { type: 'checkbox', 'aria-label': `Select ${p.title || 'Untitled'}`, checked: picked.has(p.id),
       onchange: (e) => { if (e.target.checked) picked.add(p.id); else picked.delete(p.id); renderSelect(); } });
-    return h('li', { class: 'row' + (selecting ? ' rec-row' : ''), 'data-id': p.id },
+    return h('li', { class: 'row' + (selecting ? ' rec-row' : '') + (inside ? ' row-holds' : ''), 'data-id': p.id },
       box && h('label', { class: 'rec-check' }, box),
       h('a', { class: 'row-main', href: pieceHref(p.id) },
         h('span', { class: 'row-title' }, p.title || 'Untitled'),
@@ -2481,7 +2481,8 @@ function libraryScreen(root, _params, ctx, opts = {}) {
         'aria-label': `Play ${p.title || 'this piece'}`,
         onclick: (e) => playPiece(p.id, e.currentTarget,
           listContext(favs ? 'Favorites' : st.q ? `Search: ${st.q}` : 'Library', (rows || []).map((r) => r.piece.id))),
-      }, icon('play')));
+      }, icon('play')),
+      inside && insidePlay(p, inside));
   }
 
   function markPlaying() {
@@ -2908,7 +2909,7 @@ function workRow(w, withComposer = true) {
 // Previous the list it was chosen from.
 function pieceListRow({ piece: p, count, work, inside }, context) {
   const wl = workLine(p.title, work);
-  return h('li', { class: 'row', 'data-id': p.id },
+  return h('li', { class: 'row' + (inside ? ' row-holds' : ''), 'data-id': p.id },
     h('a', { class: 'row-main', href: pieceHref(p.id) },
       h('span', { class: 'row-title' }, p.title || 'Untitled'),
       inside && h('span', { class: 'row-inside' }, 'Holds ', workLabel(inside)),
@@ -2922,7 +2923,63 @@ function pieceListRow({ piece: p, count, work, inside }, context) {
         count > 1 && h('span', { class: 'hint-pill' }, `${count} renderings`))),
     starButton('piece', p.id, p, `“${p.title || 'Untitled'}”`),
     h('button', { class: 'row-play', type: 'button', 'aria-label': `Play ${p.title || 'this piece'}`,
-      onclick: (e) => playPiece(p.id, e.currentTarget, context()) }, icon('play')));
+      onclick: (e) => playPiece(p.id, e.currentTarget, context()) }, icon('play')),
+    inside && insidePlay(p, inside));
+}
+
+// ------------------------------------------- a piece inside a set's recording
+
+// A recording of a whole set ("24 Preludes, Op. 28") holds works of their
+// own (No. 15, "Raindrop"); the Pi finds where each starts and ends in it
+// by comparing with a recording of that work alone (api/inside.go). Asked
+// one at a time, as the Pi works each out the first time; kept while the
+// page is open.
+const insideFound = new Map();
+let insideChain = Promise.resolve();
+function findInside(pieceId, workId) {
+  const key = pieceId + '\u0000' + workId;
+  if (!insideFound.has(key)) {
+    const p = insideChain
+      .then(() => api('GET', `${piecePath(pieceId)}/inside/${encodeURIComponent(workId)}`))
+      .then((r) => r, (err) => {
+        if (!(err instanceof ApiError) || err.status !== 404) insideFound.delete(key); // try again later
+        return null;
+      });
+    insideChain = p.then(() => {}, () => {});
+    insideFound.set(key, p);
+  }
+  return insideFound.get(key);
+}
+
+// A held work's short name: its nickname, else its number.
+function insideName(w) {
+  if (w.nickname) return `“${w.nickname}”`;
+  return (w.catalogue && w.catalogue[0]) || w.name || 'this piece';
+}
+
+// Under a set's recording that holds the work looked for: a button to play
+// just that work, once the Pi has found where it is.
+function insidePlay(p, w) {
+  const box = h('div', { class: 'row-inside-play muted small' }, 'Finding where it starts…');
+  findInside(p.id, w.id).then((r) => {
+    if (!r) {
+      setText(box, `Could not find ${insideName(w)} in this recording.`);
+      return;
+    }
+    box.classList.remove('muted', 'small');
+    fill(box, h('button', {
+      class: 'btn btn-small inside-play', type: 'button',
+      'aria-label': `Play only ${workLabel(w)}, ${fmtTime(r.start_ms)} to ${fmtTime(r.end_ms)} of ${p.title || 'this recording'}`,
+      onclick: (e) => playInside(p, w, r, e.currentTarget),
+    }, icon('play'), `Play only ${insideName(w)}`, h('span', { class: 'inside-times' }, `${fmtTime(r.start_ms)} to ${fmtTime(r.end_ms)}`)));
+  });
+  return box;
+}
+
+// Plays the stretch of the recording that is the work (from its first note
+// to where it stops sounding), asking first while the piano plays.
+function playInside(p, w, r, btn) {
+  return startPlay({ piece: p.id, from_ms: r.start_ms, to_ms: r.end_ms, title: workLabel(w) }, btn);
 }
 
 // A list of pieces fetched a page at a time from /pieces?view=rows&… (the
@@ -3377,6 +3434,8 @@ function pieceScreen(root, [id]) {
   let seq = 0;
 
   const renderingsSection = h('section', { class: 'card', hidden: true });
+  // For a recording of a whole set: the works it holds, where each starts.
+  const insideSection = h('section', { class: 'card', hidden: true });
   // How hard the piece works the piano's key solenoids (GET …/work).
   const workEl = h('span', { class: 'work' }, '…');
   let work = null;
@@ -3391,6 +3450,7 @@ function pieceScreen(root, [id]) {
       piece = p;
       if (!editing) render();
       loadRenderings();
+      loadInside();
       api('GET', piecePath(id) + '/work').then((w) => { if (alive) { work = w; showWork(); } }, () => setText(workEl, ''));
     } catch (err) {
       if (!alive || my !== seq) return;
@@ -3442,6 +3502,7 @@ function pieceScreen(root, [id]) {
         ['Added', fmtDateTime(p.added_at)],
         ['Changed', p.updated_at ? fmtDateTime(p.updated_at) : ''],
       ]),
+      insideSection,
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Download')),
         h('div', { class: 'btn-row' },
@@ -3519,6 +3580,44 @@ function pieceScreen(root, [id]) {
       `: ${parts.join('; ')}.`,
       w.too_loud > 0 && h('span', { class: 'work-hint' }, ` ${w.too_loud === 1 ? '1 note is' : `${w.too_loud} notes are`} louder than this piano can strike; ${w.too_loud === 1 ? 'it plays' : 'they play'} at the key’s loudest.`),
       h('span', { class: 'hint work-hint' }, ' How hard it works the keys’ solenoids (heat and wear), against this piano’s own Zenph recordings.'));
+  }
+
+  // loadInside lists, for a recording of a whole set, the works it holds
+  // that the library knows, each with where it starts and ends (asked one
+  // at a time) and a button to play just that one.
+  async function loadInside() {
+    let r;
+    try {
+      r = await api('GET', piecePath(id) + '/inside');
+    } catch { return; }
+    const works = (r && r.works) || [];
+    if (!alive) return;
+    insideSection.hidden = !works.length;
+    if (!works.length) return;
+    fill(insideSection,
+      h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Pieces in this recording')),
+      h('p', { class: 'hint' }, 'Where each starts was found by comparing with a recording of that piece alone. The play button plays only that piece.'),
+      h('ul', { class: 'list list-compact', role: 'list' }, works.map((w) => {
+        const when = h('span', { class: 'row-meta' }, 'Finding where it starts…');
+        const play = h('button', { class: 'row-play', type: 'button', disabled: true, 'aria-label': `Play only ${workLabel(w)}` }, icon('play'));
+        findInside(id, w.id).then((f) => {
+          if (!alive) return;
+          if (!f) {
+            setText(when, 'Could not find it in this recording');
+            play.hidden = true;
+            return;
+          }
+          setText(when, `${fmtTime(f.start_ms)} to ${fmtTime(f.end_ms)}`);
+          play.disabled = false;
+          play.onclick = (e) => playInside(piece, w, f, e.currentTarget);
+        });
+        return h('li', { class: 'row' },
+          h('a', { class: 'row-main', href: workHref(w.id) },
+            h('span', { class: 'row-title' }, w.name || w.nickname),
+            w.nickname && w.name && h('span', { class: 'row-work' }, `“${w.nickname}”`),
+            when),
+          play);
+      })));
   }
 
   // loadRenderings shows the other renderings; fresh asks the Pi again
