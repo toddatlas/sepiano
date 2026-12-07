@@ -26,6 +26,10 @@ type upNextItem struct {
 	// Start is the track an album or play list plays from (0, the first):
 	// a track's own Play button queues the rest from there.
 	Start int `json:"start,omitempty"`
+	// FromMs and ToMs: a stretch of a piece (a work a set's recording
+	// holds), as for /deck/play.
+	FromMs int64 `json:"from_ms,omitempty"`
+	ToMs   int64 `json:"to_ms,omitempty"`
 }
 
 func (it upNextItem) request() playRequest {
@@ -35,7 +39,7 @@ func (it upNextItem) request() playRequest {
 	case "playlist":
 		return playRequest{Playlist: it.ID, Start: it.Start}
 	}
-	return playRequest{Piece: it.ID}
+	return playRequest{Piece: it.ID, FromMs: it.FromMs, ToMs: it.ToMs}
 }
 
 // tracksDetail is a queued album's or play list's detail line: how many
@@ -86,6 +90,9 @@ func (s *Server) addUpNext(w http.ResponseWriter, r *http.Request) {
 	}
 	req.Context = nil // a queued piece plays on its own
 	ids, _, err := s.resolve(req)
+	if err == nil {
+		err = s.checkRange(req)
+	}
 	if err != nil {
 		playError(w, err)
 		return
@@ -102,6 +109,18 @@ func (s *Server) addUpNext(w http.ResponseWriter, r *http.Request) {
 	case req.Piece != "":
 		p, _ := s.Lib.Get(req.Piece)
 		it = upNextItem{Kind: "piece", ID: p.ID, Title: p.Title, Detail: strings.Join(nonEmpty(p.Composer, p.Performer), " · ")}
+		if req.FromMs > 0 || req.ToMs > 0 {
+			// A stretch: what it is (the app's title), and where.
+			it.FromMs, it.ToMs = req.FromMs, req.ToMs
+			if req.Title != "" {
+				it.Title = req.Title
+			}
+			where := "From " + clock(req.FromMs)
+			if req.ToMs > 0 {
+				where += " to " + clock(req.ToMs)
+			}
+			it.Detail = strings.Join(nonEmpty(where+" of “"+p.Title+"”", p.Performer), " · ")
+		}
 	case req.Album != "":
 		it = upNextItem{Kind: "album", ID: req.Album, Title: req.Album, Detail: s.tracksDetail(ids, req.Start), Start: req.Start}
 	default:
@@ -113,7 +132,7 @@ func (s *Server) addUpNext(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := cmdContext(r)
 		defer cancel()
 		ids, coll, _ := s.resolve(req)
-		if err := s.startQueue(ctx, ids, coll, req.Start, 0); err != nil {
+		if err := s.startQueueRange(ctx, ids, coll, req.Start, req.FromMs, req.ToMs); err != nil {
 			playError(w, err)
 			return
 		}
@@ -183,7 +202,7 @@ func (s *Server) playUpNextAt(ctx context.Context, n int, kind, id string) error
 	s.upNextChanged()
 	ids, coll, err := s.resolve(it.request())
 	if err == nil {
-		err = s.startQueue(ctx, ids, coll, it.startIn(ids), 0)
+		err = s.startQueueRange(ctx, ids, coll, it.startIn(ids), it.FromMs, it.ToMs)
 	}
 	return err
 }
@@ -235,7 +254,7 @@ func (s *Server) playUpNext() {
 		ids, coll, err := s.resolve(it.request())
 		if err == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			err = s.startQueue(ctx, ids, coll, it.startIn(ids), 0)
+			err = s.startQueueRange(ctx, ids, coll, it.startIn(ids), it.FromMs, it.ToMs)
 			cancel()
 		}
 		if err == nil {

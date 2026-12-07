@@ -100,6 +100,21 @@ paths:
                     kind: { type: string, enum: [history, list] }
                     title: { type: string }
                     pieces: { type: array, items: { type: string } }
+                from_ms:
+                  type: integer
+                  minimum: 0
+                  description: |
+                    With `piece`: play from this point in it (a work a set's
+                    recording holds: GET /pieces/{id}/inside/{work}), after a
+                    second's lead-in for the pedals, as /deck/seek. The
+                    track's `from_ms` then says where.
+                to_ms:
+                  type: integer
+                  minimum: 0
+                  description: |
+                    With `piece`: stop at this point in it (after `from_ms`),
+                    the notes let go there and a second to ring off, the
+                    pedals let up gently. Left out: on to its end.
       responses:
         "202": { $ref: "#/components/responses/Status" }
         "400": { $ref: "#/components/responses/Error" }
@@ -187,6 +202,9 @@ paths:
                 album: { type: string }
                 playlist: { type: string }
                 start: { type: integer, minimum: 0, description: "An album or play list from this track (0-based): a track's own Play button" }
+                from_ms: { type: integer, minimum: 0, description: "With `piece`: a stretch of it, as for /deck/play" }
+                to_ms: { type: integer, minimum: 0, description: "With `piece`: a stretch of it, as for /deck/play" }
+                title: { type: string, description: "With `from_ms` or `to_ms`: the item's title (what the stretch is)" }
       responses:
         "200": { description: "Queued: {items, started: false}" }
         "202": { description: "The piano was idle, so it plays now: {items, started: true}" }
@@ -1127,6 +1145,60 @@ paths:
       responses:
         "200": { description: The figures (piano.Work) }
         "404": { $ref: "#/components/responses/Error" }
+  /pieces/{id}/inside:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: The works a recording of a whole set holds, in the set's order
+      description: |
+        For a recording of a set ("24 Preludes, Op. 28" as one file, or
+        "Nos. 15 and 24"), the works of the set it holds that the library
+        knows (Row.inside marks such a recording in lists). Empty for a
+        recording of one work. Where each starts: GET
+        /pieces/{id}/inside/{work}, one at a time.
+      responses:
+        "200":
+          description: The works
+          content:
+            application/json:
+              schema: { type: object, properties: { works: { type: array, items: { $ref: "#/components/schemas/Work" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /pieces/{id}/inside/{work}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: work, in: path, required: true, schema: { type: string }, description: "Work.id, escaped (\"chopin%7Cop28.15\")" }
+    get:
+      summary: Where a work starts and ends inside this recording of a whole set
+      description: |
+        The work's notes, as the best performance of it alone in the
+        library plays them (Best first; up to three are tried), are aligned
+        with the recording's (package align): different tempi, rubato and a
+        few wrong or missed notes are allowed for. `start_ms` is its first
+        note; `end_ms` is where its last notes stop sounding (the keys and
+        the damper up), never past the next piece's first note.
+        `confidence` (0 to 1) is the share of notes found both ways; under
+        0.6 nothing is offered (404). Play the stretch with /deck/play
+        {piece, from_ms, to_ms}.
+
+        Worked out when first asked for (a few hundredths of a second on
+        the Pi), then kept in memory; nothing is written to the data
+        folder.
+      responses:
+        "200":
+          description: Where it plays
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  work_id: { type: string }
+                  start_ms: { type: integer, description: "Its first note, in ms from the recording's start" }
+                  end_ms: { type: integer, description: "Where its last notes stop sounding" }
+                  confidence: { type: number, description: "0 to 1: the F-score of the notes found both ways" }
+                  reference_id: { type: string, description: "The performance of the work alone it was found by" }
+                  reference_title: { type: string }
+                  reference_performer: { type: string }
+        "404": { description: "No such piece; the recording does not hold that work; or where it starts could not be found", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /pieces/{id}/keys:
     get:
       summary: How each key plays in a piece (for a recording, what its sensors measured)
@@ -1815,8 +1887,10 @@ components:
         kind: { type: string, enum: [piece, album, playlist] }
         id: { type: string, description: "The piece or play list id, or the album name" }
         title: { type: string }
-        detail: { type: string, description: "composer · performer, or \"12 tracks\" (\"From track 2, “…” · 11 tracks\")" }
+        detail: { type: string, description: "composer · performer, or \"12 tracks\" (\"From track 2, “…” · 11 tracks\"), or for a stretch \"From 19:31 to 24:57 of “…” · performer\"" }
         start: { type: integer, description: "An album or play list plays from this track (0-based; left out: the first)" }
+        from_ms: { type: integer, description: "A piece played from this point (left out: its beginning)" }
+        to_ms: { type: integer, description: "A piece played up to this point (left out: its end)" }
 
     PlaylistSummary:
       type: object

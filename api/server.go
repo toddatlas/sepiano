@@ -105,6 +105,9 @@ type Server struct {
 
 	unMu   sync.Mutex
 	upNext []upNextItem
+
+	// inside: where works a set's recording holds start in it (inside.go).
+	inside insideCache
 }
 
 func (s *Server) logf(format string, args ...any) {
@@ -167,6 +170,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/v1/pieces/{id}/download", s.download)
 	m.HandleFunc("GET /api/v1/pieces/{id}/keys", s.pieceKeys)
 	m.HandleFunc("GET /api/v1/pieces/{id}/work", s.pieceWork)
+	m.HandleFunc("GET /api/v1/pieces/{id}/inside", s.listInside)
+	m.HandleFunc("GET /api/v1/pieces/{id}/inside/{work}", s.getInside)
 	m.HandleFunc("GET /api/v1/keycheck", s.keyCheckMany)
 	m.HandleFunc("GET /api/v1/pieces/{id}/performance", s.getPerformance)
 	m.HandleFunc("POST /api/v1/pieces/{id}/edits", s.saveEdit)
