@@ -1326,6 +1326,6 @@ the Goldberg again, and the other list items in parallel.
   time in 19–84 ms. The sixth, a 2-minute MAESTRO excerpt, cannot hold
   the 5-minute piece but was answered "no recording of the piece alone";
   it now says "could not find it" (`findInside` counts every reference),
-  committed after the install, not yet installed. Not yet tried at the
-  piano.
+  installed 13:24 (f983247): the excerpt now says not found. Not yet
+  tried at the piano.
 
