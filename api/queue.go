@@ -30,6 +30,8 @@ type upNextItem struct {
 	// holds), as for /deck/play.
 	FromMs int64 `json:"from_ms,omitempty"`
 	ToMs   int64 `json:"to_ms,omitempty"`
+	// PartTitle names the stretch (the app's title for it), for Now Playing.
+	PartTitle string `json:"part_title,omitempty"`
 }
 
 func (it upNextItem) request() playRequest {
@@ -39,7 +41,7 @@ func (it upNextItem) request() playRequest {
 	case "playlist":
 		return playRequest{Playlist: it.ID, Start: it.Start}
 	}
-	return playRequest{Piece: it.ID, FromMs: it.FromMs, ToMs: it.ToMs}
+	return playRequest{Piece: it.ID, FromMs: it.FromMs, ToMs: it.ToMs, Title: it.PartTitle}
 }
 
 // tracksDetail is a queued album's or play list's detail line: how many
@@ -111,7 +113,7 @@ func (s *Server) addUpNext(w http.ResponseWriter, r *http.Request) {
 		it = upNextItem{Kind: "piece", ID: p.ID, Title: p.Title, Detail: strings.Join(nonEmpty(p.Composer, p.Performer), " · ")}
 		if req.FromMs > 0 || req.ToMs > 0 {
 			// A stretch: what it is (the app's title), and where.
-			it.FromMs, it.ToMs = req.FromMs, req.ToMs
+			it.FromMs, it.ToMs, it.PartTitle = req.FromMs, req.ToMs, req.Title
 			if req.Title != "" {
 				it.Title = req.Title
 			}
@@ -132,7 +134,7 @@ func (s *Server) addUpNext(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := cmdContext(r)
 		defer cancel()
 		ids, coll, _ := s.resolve(req)
-		if err := s.startQueueRange(ctx, ids, coll, req.Start, req.FromMs, req.ToMs); err != nil {
+		if err := s.startQueueRange(ctx, ids, coll, req.Start, 0, req.part()); err != nil {
 			playError(w, err)
 			return
 		}
@@ -202,7 +204,7 @@ func (s *Server) playUpNextAt(ctx context.Context, n int, kind, id string) error
 	s.upNextChanged()
 	ids, coll, err := s.resolve(it.request())
 	if err == nil {
-		err = s.startQueueRange(ctx, ids, coll, it.startIn(ids), it.FromMs, it.ToMs)
+		err = s.startQueueRange(ctx, ids, coll, it.startIn(ids), 0, it.request().part())
 	}
 	return err
 }
@@ -254,7 +256,7 @@ func (s *Server) playUpNext() {
 		ids, coll, err := s.resolve(it.request())
 		if err == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			err = s.startQueueRange(ctx, ids, coll, it.startIn(ids), it.FromMs, it.ToMs)
+			err = s.startQueueRange(ctx, ids, coll, it.startIn(ids), 0, it.request().part())
 			cancel()
 		}
 		if err == nil {

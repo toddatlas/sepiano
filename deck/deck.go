@@ -138,6 +138,26 @@ type TrackRef struct {
 	// FromMs: the track starts this far into its piece (playing from a
 	// point chosen on the progress bar); the app shows times in the piece.
 	FromMs int64 `json:"from_ms,omitempty"`
+	// Part: the track plays only a stretch of its piece ("Play only" a
+	// work a set's recording holds); the app shows the part, its name and
+	// its times, and a seek stays inside it.
+	Part *Part `json:"part,omitempty"`
+}
+
+// Part is a stretch of a piece played on its own: what it is, and where it
+// lies in the piece (ToMs 0: to the piece's end).
+type Part struct {
+	Title  string `json:"title,omitempty"`
+	FromMs int64  `json:"from_ms"`
+	ToMs   int64  `json:"to_ms,omitempty"`
+}
+
+// Track is the track playing now, or nil.
+func (s Status) Track() *TrackRef {
+	if s.TrackIndex < 0 || s.TrackIndex >= len(s.Tracks) {
+		return nil
+	}
+	return &s.Tracks[s.TrackIndex]
 }
 
 // Event is something to tell clients: Type is "status", "console", "library"

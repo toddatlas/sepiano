@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -47,6 +48,17 @@ type historyEntry struct {
 	// Group: plays of one album or play list in a row share it (the id of
 	// the first), so the history can show them as one row.
 	Group string `json:"group,omitempty"`
+	// Part: only this stretch of the piece played ("Play only" a work a
+	// set's recording holds); Title stays the piece's.
+	Part *deck.Part `json:"part,omitempty"`
+}
+
+// what is the thing played: the piece, or the part of it.
+func (e historyEntry) what() string {
+	if e.Part == nil {
+		return e.Piece
+	}
+	return fmt.Sprintf("%s|%d-%d", e.Piece, e.Part.FromMs, e.Part.ToMs)
 }
 
 type history struct {
@@ -114,10 +126,10 @@ func latestOnly(es []historyEntry) []historyEntry {
 	for i := len(es) - 1; i >= 0; i-- { // newest first
 		e := es[i]
 		if e.FromKind == "" {
-			if single[e.Piece] {
+			if single[e.what()] {
 				continue
 			}
-			single[e.Piece] = true
+			single[e.what()] = true
 		} else {
 			from := e.FromKind + "|" + e.FromID
 			g := e.Group
@@ -194,7 +206,7 @@ func (h *history) add(e historyEntry) (bool, error) {
 	h.load()
 	if n := len(h.entries); n > 0 {
 		last := h.entries[n-1]
-		if last.Piece == e.Piece && e.At.Sub(last.At) < historyRepeat {
+		if last.what() == e.what() && e.At.Sub(last.At) < historyRepeat {
 			return false, nil
 		}
 	}
@@ -317,12 +329,16 @@ func (s *Server) watchHistory() {
 				}
 				continue
 			}
-			if st.Piece.ID == last {
-				continue
-			}
-			last = st.Piece.ID
 			e := historyEntry{At: time.Now().UTC().Truncate(time.Second), Piece: st.Piece.ID, Title: st.Piece.Title,
 				Composer: st.Piece.Composer, Performer: st.Piece.Performer}
+			if t := st.Track(); t != nil && t.Piece.ID == st.Piece.ID && t.Part != nil {
+				pt := *t.Part
+				e.Part = &pt
+			}
+			if e.what() == last {
+				continue
+			}
+			last = e.what()
 			if c := st.Collection; c != nil && (c.Kind == "album" || c.Kind == "playlist") {
 				e.FromKind, e.FromID, e.FromTitle = c.Kind, c.ID, c.Title
 			}

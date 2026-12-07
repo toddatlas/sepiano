@@ -1350,4 +1350,17 @@ the Goldberg again, and the other list items in parallel.
 
   Record of the change: `~/sepiano-data/backups/earl-wild-stars-20261207.tsv`
   on the Pi. Wayne's other series wait for the owner.
+- **"Play only" a held piece, finished** (the three gaps left; ROADMAP): a
+  stretch played is a `deck.Part` on its track (title, from, to), from
+  `/deck/play`'s `title` with `from_ms`/`to_ms`, kept through Up next
+  (`part_title`) and seeks. `startQueueRange` takes the part:
+  - Now Playing shows the part's name, "In “set” · 21:43 to 28:28", and a
+    bar over the part alone (`trackSpan` `base`);
+  - a seek stays inside the part and stops at its end;
+  - the history records it as its own entry (`historyEntry.Part`,
+    `what()`), which plays the part again.
+
+  Tested: `TestPlayPart`; in the simulator with Helene Tysman's Op. 28
+  (MAESTRO): Now Playing, a seek to the middle (25:05, ending at 28:28),
+  the History row, Up next. Not installed on the Pi yet.
 

@@ -435,7 +435,13 @@ With the works known, the Library has a way in by composer and work:
   recording alone (a second's pause for the pedals, its first note, and on
   until it stops sounding, the pedals let up gently), asking first while
   the piano plays (Play now, next, or Up next). A set's own piece page lists the pieces it holds, each with its
-  times and a play button. The Pi finds the place by comparing the notes
+  times and a play button. While it plays, Now Playing names the piece
+  ("Prelude in D-flat major, Op. 28 No. 15 · “Raindrop”", then "In
+  “Preludes, Op. 28” · 21:43 to 28:28"), its bar runs over the piece alone
+  (0:00 to 6:44), and a seek stays inside it and stops at its end. The
+  History page keeps it as its own row ("In “…” · 21:43 to 28:28"), apart
+  from plays of the whole recording, and its play button plays the piece
+  again (`TrackRef.Part`, `historyEntry.Part`; `TestPlayPart`). The Pi finds the place by comparing the notes
   with the best recording of the piece alone (Best first; `package align`,
   `GET /pieces/{id}/inside/{work}`): pitch classes over the whole set first
   (subsequence DTW), then the chords around the likely place; the share of

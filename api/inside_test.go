@@ -8,7 +8,10 @@ import (
 	"time"
 
 	"sepiano/deck"
+	"sepiano/library"
+	"sepiano/piano"
 	"sepiano/se"
+	"sepiano/sim"
 )
 
 // tone is a note of made-up music, in ms.
@@ -229,4 +232,86 @@ func TestPlayRange(t *testing.T) {
 	if ev := part.KB.Events[0]; ev.Tick != se.TicksPerSecond || len(part.KB.Events) != 6 {
 		t.Errorf("from 0 to 3.5 s: %v", part.KB.Events)
 	}
+}
+
+// "Play only" a part of a recording: the track carries the part (its name
+// and where it lies), a seek stays inside it and plays on only to its end,
+// and the history records the part, apart from the whole recording.
+func TestPlayPart(t *testing.T) {
+	e := newEnv(t)
+	kb, lp, sp, _ := sim.Phrase(30 * se.TicksPerSecond).Encode()
+	p, _, err := e.lib.AddSet("set", kb, lp, sp, library.OriginUpload, "24 Preludes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	part := func(s deck.Status) *deck.Part {
+		if tr := s.Track(); tr != nil {
+			return tr.Part
+		}
+		return nil
+	}
+	if code, b := e.do("POST", "/api/v1/deck/play", map[string]any{"piece": p.ID, "from_ms": 10000, "to_ms": 20000, "title": "Raindrop"}); code != 202 {
+		t.Fatalf("play the part: %d %s", code, b)
+	}
+	waitFor(t, e, func(s deck.Status) bool {
+		pt := part(s)
+		return s.State == "playing" && pt != nil && pt.Title == "Raindrop" && pt.FromMs == 10000 && pt.ToMs == 20000 && s.Tracks[0].FromMs == 9000
+	})
+	for _, at := range []int64{5000, 20000, 25000} {
+		if code, b := e.do("POST", "/api/v1/deck/seek", map[string]any{"piece": p.ID, "position_ms": at}); code != 400 {
+			t.Errorf("seek to %d, outside the part: %d %s", at, code, b)
+		}
+	}
+	if code, b := e.do("POST", "/api/v1/deck/seek", map[string]any{"piece": p.ID, "position_ms": 15000}); code != 202 {
+		t.Fatalf("seek inside the part: %d %s", code, b)
+	}
+	waitFor(t, e, func(s deck.Status) bool {
+		pt := part(s)
+		return s.State == "playing" && pt != nil && pt.Title == "Raindrop" && pt.FromMs == 10000 && s.Tracks[0].FromMs == 14000
+	})
+	// A second of lead-in, 5 s to the part's end, a second to ring off (and
+	// a gentle pedal release): not on to the recording's end.
+	if d := e.status().Tracks[0].DurationMs; d < 6500 || d > 7500+int64(piano.EndingRelease*1000)+200 {
+		t.Errorf("after the seek the track lasts %d ms", d)
+	}
+	// Under a second into the part: from its start.
+	if code, b := e.do("POST", "/api/v1/deck/seek", map[string]any{"piece": p.ID, "position_ms": 10400}); code != 202 {
+		t.Fatalf("seek to the part's start: %d %s", code, b)
+	}
+	waitFor(t, e, func(s deck.Status) bool { return s.State == "playing" && part(s) != nil && s.Tracks[0].FromMs == 9000 })
+
+	// The whole recording, then: two entries, the part named as such.
+	if code, b := e.do("POST", "/api/v1/deck/play", map[string]any{"piece": p.ID, "interrupt": true}); code != 202 {
+		t.Fatalf("play the whole: %d %s", code, b)
+	}
+	waitFor(t, e, func(s deck.Status) bool {
+		return s.State == "playing" && part(s) == nil && s.Piece != nil && s.Piece.ID == p.ID
+	})
+	var h struct {
+		Entries []historyEntry `json:"entries"`
+	}
+	for range 50 {
+		_, b := e.do("GET", "/api/v1/history", nil)
+		json.Unmarshal(b, &h)
+		if len(h.Entries) == 2 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if len(h.Entries) != 2 || h.Entries[0].Part != nil || h.Entries[1].Part == nil || h.Entries[1].Part.Title != "Raindrop" ||
+		h.Entries[1].Part.FromMs != 10000 || h.Entries[1].Title != "24 Preludes" {
+		t.Fatalf("history: %+v", h.Entries)
+	}
+
+	// Up next keeps the part's name for Now Playing.
+	if code, b := e.do("POST", "/api/v1/queue", map[string]any{"piece": p.ID, "from_ms": 10000, "to_ms": 20000, "title": "Raindrop"}); code != 200 {
+		t.Fatalf("queue the part: %d %s", code, b)
+	}
+	if code, b := e.do("POST", "/api/v1/queue/0/play?interrupt=1", nil); code != 202 {
+		t.Fatalf("play it from up next: %d %s", code, b)
+	}
+	waitFor(t, e, func(s deck.Status) bool {
+		pt := part(s)
+		return s.State == "playing" && pt != nil && pt.Title == "Raindrop"
+	})
 }

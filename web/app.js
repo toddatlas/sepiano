@@ -543,7 +543,7 @@ function isPlayingError(err) { return err instanceof ApiError && err.status === 
 // null (keep listening).
 function askPlay() {
   const s = app.status;
-  const playing = s && s.piece ? `“${s.piece.title || 'Untitled'}” is playing.` : '';
+  const playing = s && s.piece ? `“${playingTitle(s)}” is playing.` : '';
   return pickDialog({
     title: 'The piano is playing',
     text: playing,
@@ -559,7 +559,7 @@ function askPlay() {
 // only play now (an Up next item, an editor preview).
 function askInterrupt(what) {
   const s = app.status;
-  const playing = s && s.piece ? `“${s.piece.title || 'Untitled'}” is playing.` : 'The piano is playing.';
+  const playing = s && s.piece ? `“${playingTitle(s)}” is playing.` : 'The piano is playing.';
   return confirmDialog({ title: 'The piano is playing', text: `${playing} Stop it and play ${what} now?`, ok: 'Play now' });
 }
 
@@ -752,15 +752,42 @@ function stateWords(s) {
 // track lies in it. The main progress bar shows the current track's stretch
 // of it, or the whole performance for a single piece.
 // A track started from a point on the bar (from_ms) still shows times in its
-// whole piece: the span reaches back to the piece's beginning.
+// whole piece: the span reaches back to the piece's beginning. A track that
+// plays only a part of its piece ("Play only" a held work) shows the part:
+// the span is the part, and `base` is where it starts in the piece (a seek
+// sends base + the point chosen).
 function trackSpan(s) {
-  const tracks = s && Array.isArray(s.tracks) ? s.tracks : null;
-  const t = tracks && (s.collection ? tracks[s.track_index] : tracks.length === 1 ? tracks[0] : null);
+  const t = spanTrack(s);
   if (t) {
     const from = Math.max(0, num0(t.from_ms));
-    return { start: num0(t.start_ms) - from, dur: Math.max(0, num0(t.duration_ms)) + from };
+    if (t.part) {
+      const lo = num0(t.part.from_ms);
+      const hi = num0(t.part.to_ms) > lo ? num0(t.part.to_ms) : from + num0(t.duration_ms);
+      return { start: num0(t.start_ms) - from + lo, dur: Math.max(0, hi - lo), base: lo };
+    }
+    return { start: num0(t.start_ms) - from, dur: Math.max(0, num0(t.duration_ms)) + from, base: 0 };
   }
-  return { start: 0, dur: s && s.duration_ms > 0 ? s.duration_ms : 0 };
+  return { start: 0, dur: s && s.duration_ms > 0 ? s.duration_ms : 0, base: 0 };
+}
+
+// The track the bar shows: the one playing in an album or play list, or a
+// single piece's only track.
+function spanTrack(s) {
+  const tracks = s && Array.isArray(s.tracks) ? s.tracks : null;
+  return (tracks && (s.collection ? tracks[s.track_index] : tracks.length === 1 ? tracks[0] : null)) || null;
+}
+
+// The part of its piece the track playing now plays, or null.
+function playingPart(s) {
+  const t = spanTrack(s);
+  return t && t.part && s.piece && t.piece && t.piece.id === s.piece.id ? t.part : null;
+}
+
+// What is playing, by name: the part's ("Play only" a held work) or the
+// piece's title.
+function playingTitle(s) {
+  const part = playingPart(s);
+  return (part && part.title) || (s && s.piece && s.piece.title) || 'Untitled';
 }
 
 // Position within a span. Between status events the extrapolated position
@@ -992,7 +1019,7 @@ function renderMini() {
     const paused = s.state === 'paused';
     const c = s.collection;
     mini.link.href = '#/';
-    setText(mini.title, (s.piece && s.piece.title) || 'Untitled');
+    setText(mini.title, playingTitle(s));
     setText(mini.sub, [stateWords(s), c && (c.title || c.id)].filter(Boolean).join(' · '));
     mini.btn.hidden = false;
     const name = paused ? 'play' : 'pause';
@@ -1477,6 +1504,11 @@ function nowPlayingScreen(root) {
   const trackEl = h('p', { class: 'np-track', hidden: true });
   const titleLink = h('a');
   const titleEl = h('h1', { class: 'np-title' }, titleLink);
+  // Playing only a part of a recording ("Play only" a held work): the
+  // recording it is in, and where.
+  const partLink = h('a');
+  const partTimes = h('span', { class: 'np-part-times' });
+  const partEl = h('p', { class: 'np-part', hidden: true }, 'In ', partLink, partTimes);
   const composerEl = h('p', { class: 'np-composer' });
   const performerEl = h('p', { class: 'np-performer' });
   const fileEl = h('p', { class: 'np-file' }); // the file playing, to check what is what
@@ -1521,7 +1553,7 @@ function nowPlayingScreen(root) {
     tick(currentPosition());
     if (play && at !== null && app.status && app.status.piece) {
       toast(`Playing from ${fmtTime(at)}: the piano takes a few seconds.`);
-      run('seek', '/deck/seek', { piece: app.status.piece.id, position_ms: at });
+      run('seek', '/deck/seek', { piece: app.status.piece.id, position_ms: trackSpan(app.status).base + at });
     }
   };
   progress.addEventListener('pointerdown', (e) => {
@@ -1649,7 +1681,7 @@ function nowPlayingScreen(root) {
   }
 
   const playPanel = h('section', { class: 'np' },
-    stateEl, collEl, trackEl, titleEl, composerEl, performerEl, fileEl, voicedEl, correctedEl, fittedEl, editLinkEl, skipEl, hintEl, messageEl,
+    stateEl, collEl, trackEl, titleEl, partEl, composerEl, performerEl, fileEl, voicedEl, correctedEl, fittedEl, editLinkEl, skipEl, hintEl, messageEl,
     h('div', { class: 'np-progress' }, progress, h('div', { class: 'times' }, elapsedEl, totalEl), allEl),
     transport);
   fittedEl.after(shapedEl);
@@ -1736,9 +1768,16 @@ function nowPlayingScreen(root) {
     const p = s.piece || {};
     stateEl.dataset.state = s.state;
     setText(stateEl, stateWords(s));
-    setText(titleLink, p.title || 'Untitled');
+    setText(titleLink, playingTitle(s));
     if (p.id) titleLink.href = pieceHref(p.id);
     else titleLink.removeAttribute('href');
+    const part = playingPart(s);
+    partEl.hidden = !part;
+    if (part) {
+      setText(partLink, `“${p.title || 'Untitled'}”`);
+      if (p.id) partLink.href = pieceHref(p.id);
+      setText(partTimes, ` · ${fmtTime(num0(part.from_ms))}${num0(part.to_ms) > 0 ? ' to ' + fmtTime(num0(part.to_ms)) : ' on'}`);
+    }
     setText(composerEl, p.composer);
     composerEl.hidden = !p.composer;
     setText(performerEl, p.performer);
@@ -2022,17 +2061,26 @@ function historyScreen(root) {
 
   function row(en) {
     const when = clock(en);
-    const from = en.from_kind && `${en.from_kind === 'album' ? 'From the album' : 'From the play list'} ${en.from_title || ''}`;
+    // Only a part of a recording played ("Play only" a held work): named as
+    // the part, in its recording, and played again as that part.
+    const part = en.part;
+    const title = (part && part.title) || en.title || 'Untitled';
+    const from = part
+      ? `In “${en.title || 'Untitled'}” · ${fmtTime(num0(part.from_ms))}${num0(part.to_ms) > 0 ? ' to ' + fmtTime(num0(part.to_ms)) : ' on'}`
+      : en.from_kind && `${en.from_kind === 'album' ? 'From the album' : 'From the play list'} ${en.from_title || ''}`;
+    const play = part
+      ? (btn) => startPlay({ piece: en.piece, from_ms: num0(part.from_ms), to_ms: num0(part.to_ms), title: part.title || '', context: { kind: 'history' } }, btn)
+      : (btn) => playPiece(en.piece, btn, { kind: 'history' });
     return h('li', { class: 'row', 'data-key': 'e:' + en.id },
       h('span', { class: 'row-num history-time' }, when),
       h('a', { class: 'row-main', href: pieceHref(en.piece) },
-        h('span', { class: 'row-title' }, en.title || 'Untitled'),
+        h('span', { class: 'row-title' }, title),
         byline(en) && h('span', { class: 'row-sub' }, byline(en)),
         from && h('span', { class: 'row-file' }, from)),
-      h('button', { class: 'row-star', type: 'button', 'aria-label': `Take ${en.title || 'this'} out of the history`, title: 'Take it out of the history',
+      h('button', { class: 'row-star', type: 'button', 'aria-label': `Take ${title} out of the history`, title: 'Take it out of the history',
         onclick: () => remove(en) }, icon('close')),
-      h('button', { class: 'row-play', type: 'button', 'aria-label': `Play ${en.title || 'this piece'}`,
-        onclick: (e) => playPiece(en.piece, e.currentTarget, { kind: 'history' }) }, icon('play')));
+      h('button', { class: 'row-play', type: 'button', 'aria-label': part ? `Play only ${title}` : `Play ${title}`,
+        onclick: (e) => play(e.currentTarget) }, icon('play')));
   }
 
   async function remove(en) {

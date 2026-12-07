@@ -44,6 +44,15 @@ type playRequest struct {
 	ToMs   int64 `json:"to_ms,omitempty"`
 }
 
+// part is the stretch a request plays (from_ms, to_ms, named by title), or
+// nil for the whole piece.
+func (req playRequest) part() *deck.Part {
+	if req.Piece == "" || req.FromMs <= 0 && req.ToMs <= 0 {
+		return nil
+	}
+	return &deck.Part{Title: req.Title, FromMs: req.FromMs, ToMs: req.ToMs}
+}
+
 // playContext is the list a piece was chosen from: the play history
 // (kind "history"; the service knows it) or a list the app shows (kind
 // "list": its pieces, in the order shown, and a title). The piece plays on
@@ -169,12 +178,20 @@ func ref(p library.Piece) deck.PieceRef {
 // startQueue plays ids[start:] as one continuous performance, the first of
 // them from fromMs into it (0: from the beginning).
 func (s *Server) startQueue(ctx context.Context, ids []string, coll *deck.Collection, start int, fromMs int64) error {
-	return s.startQueueRange(ctx, ids, coll, start, fromMs, 0)
+	return s.startQueueRange(ctx, ids, coll, start, fromMs, nil)
 }
 
-// startQueueRange is startQueue, the first piece stopping at toMs into it
-// (0: at its end).
-func (s *Server) startQueueRange(ctx context.Context, ids []string, coll *deck.Collection, start int, fromMs, toMs int64) error {
+// startQueueRange is startQueue, the first piece playing only part of it:
+// from fromMs (within the part) to the part's end. A nil part is the whole
+// piece.
+func (s *Server) startQueueRange(ctx context.Context, ids []string, coll *deck.Collection, start int, fromMs int64, part *deck.Part) error {
+	var toMs int64
+	if part != nil {
+		toMs = part.ToMs
+		if fromMs <= 0 {
+			fromMs = part.FromMs
+		}
+	}
 	if start < 0 || start >= len(ids) {
 		return httpError{400, fmt.Sprintf("start must be between 0 and %d", len(ids)-1)}
 	}
@@ -221,6 +238,8 @@ func (s *Server) startQueueRange(ctx context.Context, ids []string, coll *deck.C
 		title := ""
 		if coll != nil {
 			title = coll.Title
+		} else if part != nil && part.Title != "" {
+			title = part.Title
 		} else if p, err := s.Lib.Get(sel[0]); err == nil {
 			title = p.Title
 		}
@@ -230,15 +249,19 @@ func (s *Server) startQueueRange(ctx context.Context, ids []string, coll *deck.C
 		}
 		var total int64
 		var played []library.Piece
-		for i, part := range parts {
-			p, _ := s.Lib.Get(part.ID)
+		for i, jp := range parts {
+			p, _ := s.Lib.Get(jp.ID)
 			played = append(played, p)
-			t := deck.TrackRef{Piece: ref(p), StartMs: part.StartMs, DurationMs: part.DurationMs}
+			t := deck.TrackRef{Piece: ref(p), StartMs: jp.StartMs, DurationMs: jp.DurationMs}
 			if i == 0 {
 				t.FromMs = fromTrack
+				if part != nil {
+					pt := *part
+					t.Part = &pt
+				}
 			}
 			job.Tracks = append(job.Tracks, t)
-			total = part.StartMs + part.DurationMs
+			total = jp.StartMs + jp.DurationMs
 		}
 		job.Piece, job.Dir, job.Name = job.Tracks[0].Piece, dir, "q"
 		s.markFixes(&job, played)
@@ -311,7 +334,7 @@ func (s *Server) play(w http.ResponseWriter, r *http.Request) {
 		}
 		ctx, cancel := cmdContext(r)
 		defer cancel()
-		err = s.startQueueRange(ctx, ids, coll, start, req.FromMs, req.ToMs)
+		err = s.startQueueRange(ctx, ids, coll, start, 0, req.part())
 	}
 	if err != nil {
 		playError(w, err)

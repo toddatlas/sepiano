@@ -115,6 +115,13 @@ paths:
                     With `piece`: stop at this point in it (after `from_ms`),
                     the notes let go there and a second to ring off, the
                     pedals let up gently. Left out: on to its end.
+                title:
+                  type: string
+                  description: |
+                    With `piece` and `from_ms` or `to_ms`: what the stretch
+                    is (a held work's name). The track's `part` carries it,
+                    with the stretch: Now Playing shows the part, a seek
+                    stays inside it, and the history records it.
       responses:
         "202": { $ref: "#/components/responses/Status" }
         "400": { $ref: "#/components/responses/Error" }
@@ -157,7 +164,10 @@ paths:
         second's lead-in for the pedals, and the rest of its album or play list
         after it. The piano takes the player again (a few seconds). The track's
         `from_ms` then says where in its piece it starts. Under a second: from
-        the beginning.
+        the beginning. A track playing only a `part` of its piece stays inside
+        it: `position_ms` must lie within the part (400 otherwise), under a
+        second into it plays from the part's start, and it plays on to the
+        part's end.
       requestBody:
         required: true
         content:
@@ -260,6 +270,7 @@ paths:
                         from_id: { type: string }
                         from_title: { type: string }
                         group: { type: string, description: "Plays of one album or play list in a row share it (the first entry's id); the History page shows them as one row" }
+                        part: { $ref: "#/components/schemas/Part" }
     delete:
       summary: Clear the play history (the pieces stay in the library)
       responses:
@@ -1763,6 +1774,7 @@ components:
               start_ms: { type: integer }
               duration_ms: { type: integer }
               from_ms: { type: integer, description: "The track starts this far into its piece (POST /deck/seek); absent from the beginning" }
+              part: { $ref: "#/components/schemas/Part" }
         track_index: { type: integer, description: Index in `tracks` of the track playing now }
         position_ms: { type: integer, description: "Position in the whole performance, from the piano's own 800 Hz clock" }
         duration_ms: { type: integer, description: Length of the whole performance }
@@ -1986,6 +1998,18 @@ components:
         start: { type: integer, description: "An album or play list plays from this track (0-based; left out: the first)" }
         from_ms: { type: integer, description: "A piece played from this point (left out: its beginning)" }
         to_ms: { type: integer, description: "A piece played up to this point (left out: its end)" }
+        part_title: { type: string, description: "With from_ms or to_ms: what the stretch is, as given when queued" }
+
+    Part:
+      type: object
+      description: |
+        Only a stretch of a piece plays ("Play only" a work a set's recording
+        holds): what it is, and where it lies in the piece. Present on a
+        track, and on a history entry, only then.
+      properties:
+        title: { type: string, description: "What the stretch is (left out: not named)" }
+        from_ms: { type: integer, description: Where it starts in the piece }
+        to_ms: { type: integer, description: "Where it ends in the piece (left out: the piece's end)" }
 
     PlaylistSummary:
       type: object

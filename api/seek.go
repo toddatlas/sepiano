@@ -41,7 +41,22 @@ func (s *Server) seek(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, "nothing from the library is playing")
 		return
 	}
-	if req.PositionMs < 0 || req.PositionMs >= p.DurationMs {
+	// Playing only part of the piece ("Play only" a held work): a seek stays
+	// inside the part, which plays on to the part's end, not the piece's.
+	var part *deck.Part
+	lo, hi := int64(0), p.DurationMs
+	if t := st.Track(); t != nil && t.Piece.ID == p.ID && t.Part != nil {
+		part = t.Part
+		lo = part.FromMs
+		if part.ToMs > 0 && part.ToMs < hi {
+			hi = part.ToMs
+		}
+	}
+	if req.PositionMs < lo || req.PositionMs >= hi {
+		if part != nil {
+			fail(w, 400, "the position is outside the part playing")
+			return
+		}
 		fail(w, 400, "the position is outside the piece")
 		return
 	}
@@ -56,14 +71,15 @@ func (s *Server) seek(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Less than a second in: from the beginning, with no lead-in.
+	// Less than a second in: from the beginning (of the part), with no
+	// lead-in for a whole piece.
 	from := req.PositionMs
-	if from < int64(PreviewLead)*1000/se.TicksPerSecond {
-		from = 0
+	if from-lo < int64(PreviewLead)*1000/se.TicksPerSecond {
+		from = lo
 	}
 	ctx, cancel := cmdContext(r)
 	defer cancel()
-	if err := s.startQueue(ctx, ids, coll, start, from); err != nil {
+	if err := s.startQueueRange(ctx, ids, coll, start, from, part); err != nil {
 		playError(w, err)
 		return
 	}

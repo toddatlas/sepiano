@@ -524,9 +524,12 @@ The owner listed several and asked to take them one at a time.
       “Raindrop” · 21:43 to 28:28" under the "Holds …" tag plays just that
       stretch. On 13 MAESTRO sets: 35 of 35 held pieces found, none
       offered that a set does not hold. Installed on the Pi 2026-12-07 13:01.
-- [ ] Small gaps left from it: Now Playing shows the set's title, not the
+- [x] Small gaps left from it: Now Playing shows the set's title, not the
       piece's; seeking during such a stretch plays on to the set's end;
-      the History page records the whole set.
+      the History page records the whole set. Fixed 2026-12-07: Now
+      Playing names the piece, with the recording it is in and its times;
+      the bar is the piece's own; a seek stays inside it; the History page
+      keeps it as its own row and plays it again as that piece.
 - [x] **Search by common names**, with the catalogues cross-referenced
       and each piece's common name shown (docs/LIBRARIES.md, "Finding a
       work by any of its names"). Asking Claude from the app was not
