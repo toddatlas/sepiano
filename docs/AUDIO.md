@@ -395,6 +395,35 @@ Transkun's own Python; `se.FromFound`):
 
 The note finding is Transkun's own, unchanged: the same notes are found.
 
+**Gould 1955 converted again this way** (2026-12-07, from the rip kept on
+the PC; 22 minutes for the 32 tracks), measured against Zenph's
+re-performance as before (`sepianod compare`'s measures):
+
+| | through MIDI (2026-11-29) | straight to SE |
+|---|---|---|
+| notes found / invented | 99.7% / 0.6% | the same notes |
+| onset error, median per track | 4 ms | 4 ms |
+| loudness correlation with Zenph, median per track | 0.67 | 0.68 |
+| loudness levels in the Aria (SE values used) | 57 | 177 |
+| the same note's time, the two versions | | within 0.26 ms |
+| the same note's loudness, weighted against likeliest | | 0.32 of a level on average, at most 1.8 |
+
+So Transkun is rarely unsure between levels: its weighted estimate lies
+close to its likeliest level, and the loudness steps are now fine, but
+the agreement with Zenph's loudness hardly changes. The "a little
+erratic" loudness the owner heard is Transkun's own estimate, not the
+rounding. Nothing is thrown away any more, so any better estimate of
+loudness (a better model, or one taught on this piano's own recordings)
+reaches the piano whole.
+
+On the Pi: the new version is the album "Johann Sebastian Bach: Goldberg
+Variationen" (collection "My CDs (transcribed)"); the 32 pieces made
+through MIDI were moved to "… (old conversion, through MIDI)" and hidden,
+not deleted (Library → Pieces → Hidden shows them). Their `.mid` files
+are still beside the rip on the PC; the new `.notes.json` files sit with
+them. `album.json` there now names Glenn Gould and Bach, as the pieces on
+the Pi were corrected by hand.
+
 ## Later, if wanted
 
 - Upload audio in the app, transcribed by the PC (the PC would need to

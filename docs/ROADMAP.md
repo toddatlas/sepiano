@@ -538,7 +538,7 @@ The owner listed several and asked to take them one at a time.
 
 ## The owner's requests of 2026-12-07
 
-- [ ] **Audio straight to SE, no MIDI.** The owner: "We absolutely need to
+- [x] **Audio straight to SE, no MIDI.** The owner: "We absolutely need to
       skip MIDI and go directly to SE … if we have the capability of
       capturing the results earlier in the process and creating SE files
       directly before it's become MIDI, then that is a much superior
@@ -546,10 +546,22 @@ The owner listed several and asked to take them one at a time.
       grid; for loudness it weighed every one of 128 levels and MIDI kept
       only the likeliest, which the conversion to the SE scale rounded a
       second time. Take its results before MIDI: exact times, the
-      in-between loudness, converted to SE once. No MIDI files kept.
-- [ ] **Convert Gould's 1955 Goldberg again** that way (the rip on the PC
+      in-between loudness, converted to SE once. No MIDI files kept. Done
+      (e83d0fa; docs/AUDIO.md, "Straight to SE, no MIDI"); the converter on
+      the PC was updated (the old one kept as
+      `sepianod.before-20261207.exe`).
+- [x] **Convert Gould's 1955 Goldberg again** that way (the rip on the PC
       is kept, so the CD need not be read again), and measure it against
-      Zenph's and the MIDI-path version.
+      Zenph's and the MIDI-path version. Done: the same notes, timing
+      within 0.26 ms, finer loudness (177 levels in the Aria, from 57),
+      agreement with Zenph's loudness 0.67 → 0.68. On the Pi; the old
+      version hidden in an album of its own.
+- [ ] **Better loudness from audio**: the measure above shows the
+      transcriber's loudness estimate, not the rounding, is what differs
+      from Zenph's. Possible: fit Transkun's scale to this piano from the
+      17,850 Goldberg notes matched with Zenph's (it plays louder at the
+      loud end and softer at the soft end), or a model taught on this
+      piano's own recordings. To be weighed with the listening comparison.
 - [ ] **Then the other converted CDs** (WTC Book I, Ligeti, Köln, Paris)
       and the YouTube pieces, from their kept recordings.
 - [ ] **Rework earlier work where it can be improved** (the owner's wish

@@ -1261,3 +1261,23 @@ should be found by a piece in them, highlighted.
   7ddd8fa (17:00, with the owner's OK, the piano idle): Busoni's roll now
   holds the Raindrop, and the "Nos. l C; 2 a" roll is off its page.
 
+## Status (2026-12-07: audio straight to SE)
+
+The owner: "We absolutely need to skip MIDI and go directly to SE"; then
+the Goldberg again, and the other list items in parallel.
+- **Straight to SE** (e83d0fa; docs/AUDIO.md, "Straight to SE, no MIDI"):
+  `sepianod audio` runs `cmd/sepianod/transkun_notes.py` (embedded) with
+  Transkun's Python (`-python`, default its venv's `python.exe`): notes
+  as Transkun finds them, loudness its weighted estimate ("mse") with
+  fractions, kept as `NAME.notes.json` beside the recording; `se.FromFound`
+  rounds each time and loudness once, to the SE scales. No MIDI written.
+  The PC's `%USERPROFILE%\sepiano\sepianod.exe` was rebuilt (the old one
+  kept as `sepianod.before-20261207.exe`).
+- **Gould 1955 again**: the same notes, timing within 0.26 ms, 177 loudness
+  levels in the Aria (57 before), loudness agreement with Zenph 0.67 →
+  0.68: the transcriber's estimate, not the rounding, is what differs. On
+  the Pi as "Johann Sebastian Bach: Goldberg Variationen"; the old 32
+  pieces moved to "… (old conversion, through MIDI)" and hidden.
+- **Albums leave hidden pieces out** (`albumIndex`), so a hidden older
+  conversion never plays in its album. Not installed on the Pi yet.
+
