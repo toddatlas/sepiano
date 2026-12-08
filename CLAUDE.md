@@ -1381,7 +1381,10 @@ the Goldberg again, and the other list items in parallel.
   - every converted piece starts its pedals from rest (`GentleStart`), and
     any piece played from a point does (that start is the app's): before,
     a held pedal was pressed from rest in one 10 ms step on a seek;
-  - `sepianod compare`'s jitter, `sepianod pedals -mapped -check`.
+  - `sepianod compare`'s jitter, `sepianod pedals -mapped -check`: all
+    41,484 transcriptions and 10,690 other converted files (ASAP,
+    e-Competition, rolls) within the limits as they play; all 1,938 SE
+    files on the Desktop too (`SE_CORPUS`).
   Not installed on the Pi yet. Still to check at the piano: what the
   pedals do on Pause, Resume and Restart (the player's own handling), and
   Tools' MIDI players, which send pedals as the file has them.
