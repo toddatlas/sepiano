@@ -193,11 +193,14 @@ func (s *FitStore) Save(fs Fits) (Fits, error) {
 // vintage acoustic piano, not a MIDI instrument: a sudden full press or
 // release is a hard knock for its pedal mechanism.
 const (
-	// PedalStep: no pedal moves more than this per sample (10 ms for the
-	// damper, 20 ms for the soft pedal). It is the fastest move in native
-	// SE recordings: the owner's 350 Zenph files never exceed it, so they
-	// play exactly as recorded.
-	PedalStep = 60
+	// PedalStep: no converted pedal moves more than this per sample (10 ms
+	// for the damper, 20 ms for the soft pedal). It is how fast Wayne
+	// Stahnke's own SE recordings move the damper (the owner, 2026-12-07:
+	// the designer's speeds are the reference): 99.99% of their moves are
+	// 115 or less (99.9%: 90; the Zenph files never pass 60). A few of his
+	// moves are faster still, a full stroke in one sample at most; native
+	// SE files are never limited (they play exactly as recorded).
+	PedalStep = 115
 	// OnOffPedalStep: a pedal that is only ever fully up or fully down (an
 	// on/off MIDI pedal: rolls, transcriptions) carries no speed at all, so
 	// it moves more gently, a full stroke over about 80 ms (damper) or
@@ -205,27 +208,139 @@ const (
 	OnOffPedalStep = 32
 )
 
-// SafePedals slows a performance's pedals to those limits, gives them a
-// gentle ending (GentleEnding; it may make the piece longer), and returns how
-// many samples it changed. Every piece goes through it as it plays.
-func SafePedals(p *se.Performance) int {
-	// The step depends on the pedal as recorded (an on/off pedal moves more
-	// gently), so it is chosen before the ending adds a slow release.
-	steps := map[*se.Pedal]int{}
-	for _, ped := range []*se.Pedal{p.Damper, p.Soft} {
-		if ped == nil {
-			continue
-		}
-		steps[ped] = PedalStep
-		if ped.OnOff() {
-			steps[ped] = OnOffPedalStep
+// gentleReach: around a jump no foot makes (more than PedalStep in one
+// sample), this many samples each side move at the gentle rate: enough for
+// a full stroke at OnOffPedalStep, centred on the jump.
+const gentleReach = (255/OnOffPedalStep)/2 + 2
+
+// pedalSteps is how fast each sample of a converted pedal may move: an
+// on/off pedal at the gentle rate throughout; any other at PedalStep,
+// except around a jump of more than PedalStep in one sample (the owner,
+// 2026-12-07: "not binary in all circumstances at all times"), which moves
+// at the gentle rate like an on/off pedal's. Moves within Wayne's own
+// speeds are left as recorded.
+func pedalSteps(ped *se.Pedal) func(int) int {
+	if ped.OnOff() {
+		return func(int) int { return OnOffPedalStep }
+	}
+	s := ped.Samples
+	var gentle []bool
+	for i := 1; i < len(s); i++ {
+		if d := int(s[i]) - int(s[i-1]); d > PedalStep || d < -PedalStep {
+			if gentle == nil {
+				gentle = make([]bool, len(s))
+			}
+			for k := max(0, i-gentleReach); k <= min(len(s)-1, i+gentleReach); k++ {
+				gentle[k] = true
+			}
 		}
 	}
+	if gentle == nil {
+		return func(int) int { return PedalStep }
+	}
+	return func(i int) int {
+		// Past the recorded samples: the gentle ending's slow release.
+		if i < len(gentle) && gentle[i] {
+			return OnOffPedalStep
+		}
+		return PedalStep
+	}
+}
+
+// SafePedals slows a converted performance's pedals to those limits, gives
+// them a gentle ending (GentleEnding; it may make the piece longer) and a
+// gentle start (GentleStart: from rest), and returns how many samples it
+// changed. Every converted piece goes through it as it plays. Native SE
+// files (Wayne's, Zenph's, recordings made here) never do: they play
+// exactly as recorded (api.safePedals).
+func SafePedals(p *se.Performance) int { return SafeMappedPedals(p, false, false) }
+
+// MappedPedalStep: a pedal the pedal map redrew (MapPedals: a transcription
+// drawn in steps, ATEPP's) moves at most this per sample, without the
+// gentle rate at its jumps. The map's lifts (MinLiftMs, 80 ms) are made for
+// it: at the gentle rate the ramps would eat them, and the dampers would
+// never reach the strings. The owner heard ATEPP so mapped and approved it
+// (2026-11-29: "dramatically improved").
+const MappedPedalStep = 60
+
+// SafeMappedPedals is SafePedals for a piece whose damper or soft pedal
+// the pedal map redrew (those move at MappedPedalStep).
+func SafeMappedPedals(p *se.Performance, damperMapped, softMapped bool) int {
+	// The steps depend on the pedal as recorded (an on/off pedal, or a jump
+	// no foot makes, moves more gently), so they are chosen before the
+	// ending adds a slow release.
+	steps := stepsOf(p, damperMapped, softMapped)
 	n := GentleEnding(p)
+	return n + limitWith(p, steps)
+}
+
+// LimitPedals is SafeMappedPedals without the gentle ending, which needs
+// the notes: for measuring pedals as they play (sepianod pedals -mapped).
+func LimitPedals(p *se.Performance, damperMapped, softMapped bool) int {
+	return limitWith(p, stepsOf(p, damperMapped, softMapped))
+}
+
+func stepsOf(p *se.Performance, damperMapped, softMapped bool) map[*se.Pedal]func(int) int {
+	steps := map[*se.Pedal]func(int) int{}
+	for _, x := range []struct {
+		ped    *se.Pedal
+		mapped bool
+	}{{p.Damper, damperMapped}, {p.Soft, softMapped}} {
+		switch {
+		case x.ped == nil:
+		case x.mapped:
+			steps[x.ped] = func(int) int { return MappedPedalStep }
+		default:
+			steps[x.ped] = pedalSteps(x.ped)
+		}
+	}
+	return steps
+}
+
+// limitWith applies the steps, then the gentle start (after the limit,
+// which keeps the first sample as it is).
+func limitWith(p *se.Performance, steps map[*se.Pedal]func(int) int) int {
+	n := 0
 	for _, ped := range []*se.Pedal{p.Damper, p.Soft} {
 		if ped != nil {
-			n += ped.Limit(steps[ped])
+			n += ped.LimitSteps(steps[ped])
 		}
 	}
-	return n
+	return n + GentleStart(p)
+}
+
+// CheckPlayedPedal checks a converted pedal as it plays (played) against
+// the pedal the speed limit was given (given): it starts from rest; it
+// moves no faster than PedalStep anywhere, and no faster than
+// OnOffPedalStep where the given pedal jumps more than PedalStep in one
+// sample (or is on/off throughout); one the pedal map redrew (mapped) no
+// faster than MappedPedalStep anywhere; with ended, it ends up. It returns
+// what is wrong, or "".
+func CheckPlayedPedal(given, played []byte, mapped, ended bool) string {
+	if len(played) == 0 {
+		return ""
+	}
+	if played[0] > OnOffPedalStep {
+		return fmt.Sprintf("starts at %d, not from rest", played[0])
+	}
+	if ended && played[len(played)-1] > pedalUp {
+		return "left down at the end"
+	}
+	onOff := (&se.Pedal{Samples: given}).OnOff()
+	for i := 1; i < len(played); i++ {
+		d := int(played[i]) - int(played[i-1])
+		if d < 0 {
+			d = -d
+		}
+		if d > PedalStep || mapped && d > MappedPedalStep {
+			return fmt.Sprintf("moves %d in one sample at sample %d", d, i)
+		}
+		if i < len(given) && !mapped {
+			r := int(given[i]) - int(given[i-1])
+			if (onOff || r > PedalStep || r < -PedalStep) && d > OnOffPedalStep {
+				return fmt.Sprintf("a jump of %d moves %d in one sample at sample %d", r, d, i)
+			}
+		}
+	}
+	return ""
 }

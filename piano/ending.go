@@ -23,10 +23,9 @@ const (
 	endingWindow = 0.25 // seconds
 	// pedalUp: at or below this a pedal counts as up.
 	pedalUp = 10
-	// abruptFall: a fall of more than this in one sample is a jump no foot
-	// makes: the Zenph files never move a pedal more than PedalStep (60)
-	// per sample. Only an ending with such a jump, or with a pedal left
-	// down, is changed, so the Zenph endings stay as made.
+	// abruptFall: a fall of more than this in one sample is faster than
+	// Wayne Stahnke's own recordings move a pedal (PedalStep). Only an
+	// ending with such a jump, or with a pedal left down, is changed.
 	abruptFall = PedalStep
 )
 
@@ -121,4 +120,45 @@ func gentle(ped *se.Pedal, period uint32, from int64) (int, uint32) {
 	}
 	ped.Samples = s
 	return changed, uint32(len(s)) * period
+}
+
+// A gentle start for the pedals (the owner, 2026-12-07: "smooth ramp ups
+// and ramp downs, not sudden binary on-off pedals"). The piano's pedals are
+// at rest when a performance begins. A file whose pedal is already down at
+// its first sample, or a piece played from a point in it (a seek, "Play
+// only", the editor's "Play from cursor"), where the pedals take the
+// positions they have there, would press them from rest to that depth in
+// one sample. None of the owner's Zenph files begins with a pedal down;
+// their full presses take 90 ms (the median; 50 ms for the quickest tenth).
+//
+// So from the first sample a pedal rises no faster than OnOffPedalStep a
+// sample, as if from a sample at rest before it: a full press in about
+// 80 ms (damper) or 160 ms (soft). A piece played from a point has a
+// second's lead before its first note (api.PreviewLead), so the pedals are
+// in place before it sounds. A native SE file's own start is never changed
+// (it plays as recorded); a point chosen in it is a start the app makes,
+// and starts this way.
+
+// GentleStart makes p's pedals start from rest, where needed, and returns
+// how many pedal samples it changed.
+func GentleStart(p *se.Performance) int {
+	if p == nil {
+		return 0
+	}
+	n := 0
+	for _, ped := range []*se.Pedal{p.Damper, p.Soft} {
+		if ped == nil {
+			continue
+		}
+		prev := 0
+		for i, v := range ped.Samples {
+			if int(v) <= prev+OnOffPedalStep {
+				break // from here on the pedal is as it was
+			}
+			prev += OnOffPedalStep
+			ped.Samples[i] = byte(prev)
+			n++
+		}
+	}
+	return n
 }

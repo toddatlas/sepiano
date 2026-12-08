@@ -114,8 +114,17 @@ func (p *Pedal) At(t uint32, period uint32) byte {
 // press or release (an on/off MIDI pedal) is a hard knock for a vintage
 // mechanism (docs/LIBRARIES.md, "Pedals").
 func (p *Pedal) Limit(step int) int {
+	if step <= 0 {
+		return 0
+	}
+	return p.LimitSteps(func(int) int { return step })
+}
+
+// LimitSteps is Limit with a step for each sample (step(i) for sample i):
+// a move can be slower in one place than another.
+func (p *Pedal) LimitSteps(step func(i int) int) int {
 	s := p.Samples
-	if step <= 0 || len(s) < 2 {
+	if len(s) < 2 {
 		return 0
 	}
 	n := len(s)
@@ -126,18 +135,20 @@ func (p *Pedal) Limit(step int) int {
 	bwd := make([]int, n)
 	fwd[0] = int(s[0])
 	for i := 1; i < n; i++ {
-		fwd[i] = clamp(int(s[i]), fwd[i-1]-2*step, fwd[i-1]+2*step)
+		st := 2 * step(i)
+		fwd[i] = clamp(int(s[i]), fwd[i-1]-st, fwd[i-1]+st)
 	}
 	bwd[n-1] = int(s[n-1])
 	for i := n - 2; i >= 0; i-- {
-		bwd[i] = clamp(int(s[i]), bwd[i+1]-2*step, bwd[i+1]+2*step)
+		st := 2 * step(i+1)
+		bwd[i] = clamp(int(s[i]), bwd[i+1]-st, bwd[i+1]+st)
 	}
 	changed := 0
 	prev := (fwd[0] + bwd[0] + 1) / 2
 	for i := 0; i < n; i++ {
 		v := (fwd[i] + bwd[i] + 1) / 2
 		if i > 0 {
-			v = clamp(v, prev-step, prev+step) // and never faster than step
+			v = clamp(v, prev-step(i), prev+step(i)) // and never faster than step
 		}
 		prev = v
 		if byte(v) != s[i] {

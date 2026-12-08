@@ -46,6 +46,7 @@ func pedalsCmd(args []string) int {
 	byPerformer := fl.Bool("by-performer", false, "group by collection and performer")
 	csvOut := fl.String("csv", "", "write each piece's figures to this CSV file")
 	mapped := fl.Bool("mapped", false, "measure converted pieces as they play: after the pedal map (piano.MapPedals) and the speed limit")
+	check := fl.Bool("check", false, "with -mapped: check every converted pedal as it plays: from rest, no move faster than Wayne Stahnke's own (115 a sample), a jump faster than that slowed to a full stroke in about 80 ms (piano.CheckPlayedPedal)")
 	curve := fl.String("curve", "disklavier", "velocity curve for MIDI files (disklavier, bosendorfer)")
 	fl.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: sepianod pedals -library DIR | -manifest CSV [-root DIR] [-collection NAME] [-performer NAME] [-composer NAME] [-by-performer] [-csv FILE]\n       sepianod pedals [-curve NAME] FILE.kb|FILE.mid ...")
@@ -142,6 +143,7 @@ func pedalsCmd(args []string) int {
 		d, s piano.PedalStats
 		min  float64
 		err  error
+		bad  []string // -check: what is wrong as it plays
 	}
 	results := make([]result, len(items))
 	var wg sync.WaitGroup
@@ -156,11 +158,31 @@ func pedalsCmd(args []string) int {
 				if err != nil {
 					r.err = err
 				} else {
+					// As playback does: the pedal map and the speed limit for
+					// converted pieces only; native SE files as recorded.
+					var redrawn [2]bool
 					if *mapped && items[i].converted {
-						piano.MapPedals(perf)
+						m := piano.MapPedals(perf)
+						redrawn = [2]bool{m.Damper.Samples > 0, m.Soft.Samples > 0}
 					}
-					if *mapped {
-						limitPedals(perf)
+					var given [2][]byte
+					for k, ped := range []*se.Pedal{perf.Damper, perf.Soft} {
+						if ped != nil {
+							given[k] = append([]byte(nil), ped.Samples...)
+						}
+					}
+					if *mapped && items[i].converted {
+						piano.LimitPedals(perf, redrawn[0], redrawn[1])
+					}
+					if *check && items[i].converted {
+						for k, ped := range []*se.Pedal{perf.Damper, perf.Soft} {
+							if ped == nil {
+								continue
+							}
+							if msg := piano.CheckPlayedPedal(given[k], ped.Samples, redrawn[k], false); msg != "" {
+								r.bad = append(r.bad, []string{"damper", "soft pedal"}[k]+": "+msg)
+							}
+						}
 					}
 					r.d, r.s = piano.PieceDamper(perf), piano.PieceSoft(perf)
 					if perf.Damper != nil {
@@ -231,6 +253,19 @@ func pedalsCmd(args []string) int {
 		}
 	}
 	fmt.Printf("%d pieces measured, %d failed\n", len(items)-failed, failed)
+	if *check {
+		bad := 0
+		for _, r := range results {
+			if len(r.bad) > 0 {
+				bad++
+				if bad <= 20 {
+					fmt.Printf("  not within the limits: %s %s: %s\n", r.it.id, r.it.title, strings.Join(r.bad, "; "))
+				}
+			}
+		}
+		fmt.Printf("pedals as they play: %d of %d pieces within the limits\n", len(items)-failed-bad, len(items)-failed)
+		failed += bad
+	}
 	printPools(pools)
 	if failed > 0 {
 		return 1
@@ -310,21 +345,6 @@ func shortShare(s piano.PedalStats) float64 {
 		return 0
 	}
 	return 100 * float64(s.ShortLifts) / float64(s.Lifts)
-}
-
-// limitPedals applies the speed limit as playback does (piano.SafePedals,
-// without its gentle ending, which needs the notes).
-func limitPedals(p *se.Performance) {
-	for _, ped := range []*se.Pedal{p.Damper, p.Soft} {
-		if ped == nil {
-			continue
-		}
-		step := piano.PedalStep
-		if ped.OnOff() {
-			step = piano.OnOffPedalStep
-		}
-		ped.Limit(step)
-	}
 }
 
 func isMIDI(f string) bool {

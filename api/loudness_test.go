@@ -232,3 +232,69 @@ func TestPedalMapAtPlayback(t *testing.T) {
 		t.Fatalf("native: rests at %d", st.DownRest())
 	}
 }
+
+// A native SE file's pedals reach the piano exactly as recorded, even a
+// pedal down at the first sample and jumps faster than any limit (the
+// owner, 2026-12-07: Wayne Stahnke's files are not to be changed); the same
+// pedal in converted MIDI starts from rest and moves in ramps. A point
+// chosen in a native file starts its pedals from rest: that start is the
+// app's, not the file's.
+func TestNativePedalsAsRecorded(t *testing.T) {
+	e := newEnv(t)
+	type pedals struct{ damper, soft *se.Pedal }
+	played := make(chan pedals, 4)
+	e.in.PlayedPedals = func(d, s *se.Pedal) { played <- pedals{d, s} }
+
+	perf := sim.Phrase(20 * se.TicksPerSecond)
+	n := int(perf.KB.End/se.DamperPeriod) + 1
+	damper := make([]byte, n)
+	for i := range damper {
+		if i < 300 || i >= 600 && i < 900 {
+			damper[i] = 255 // down from the first sample; up and down in one sample
+		}
+	}
+	perf.Damper = &se.Pedal{Samples: damper}
+	kb, lp, sp, err := perf.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(name, grade string) string {
+		p, _, err := e.lib.AddSet(name, kb, lp, sp, library.OriginUpload, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.lib.Update(p.ID, library.Patch{Grade: &grade}); err != nil {
+			t.Fatal(err)
+		}
+		return p.ID
+	}
+	play := func(req map[string]any) []byte {
+		t.Helper()
+		req["interrupt"] = true
+		if code, b := e.do("POST", "/api/v1/deck/play", req); code != 202 {
+			t.Fatalf("play: %d %s", code, b)
+		}
+		var got pedals
+		select {
+		case got = <-played:
+		case <-time.After(10 * time.Second):
+			t.Fatal("nothing played")
+		}
+		e.do("POST", "/api/v1/deck/stop", nil)
+		e.waitState("idle")
+		return got.damper.Samples
+	}
+	native := add("native", library.GradeNative)
+	if got := play(map[string]any{"piece": native}); string(got[:len(damper)]) != string(damper) {
+		t.Errorf("a native file's damper changed: starts %v, at 300 %v", got[:4], got[298:304])
+	}
+	// The same pedal as converted MIDI: ramps.
+	conv := add("converted", library.GradePerformance)
+	if got := play(map[string]any{"piece": conv}); got[0] > piano.OnOffPedalStep || got[300] == 0 || got[299] == 255 {
+		t.Errorf("a converted damper: starts %v, at 300 %v", got[:4], got[298:304])
+	}
+	// From 5 s into the native file, its pedal held down there: from rest.
+	if got := play(map[string]any{"piece": native, "from_ms": 5000}); got[0] > piano.OnOffPedalStep {
+		t.Errorf("played from a point: the damper starts at %d", got[0])
+	}
+}

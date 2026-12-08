@@ -52,7 +52,7 @@ func TestMapPedalsStepped(t *testing.T) {
 			t.Errorf("a lift of %d ms", (l[1]-l[0])*10)
 		}
 	}
-	ped.Limit(PedalStep)
+	LimitPedals(&se.Performance{Damper: ped}, true, false)
 	for _, l := range lifts(ped.Samples) {
 		low := 255
 		for _, v := range ped.Samples[l[0]-3 : l[1]+3] {
@@ -68,7 +68,7 @@ func TestMapPedalsStepped(t *testing.T) {
 // the reason for widening them.
 func TestOneSampleLiftIsLostToTheSpeedLimit(t *testing.T) {
 	ped := stepped([2]int{158, 100}, [2]int{122, 100})
-	ped.Limit(PedalStep)
+	LimitPedals(&se.Performance{Damper: ped}, false, false)
 	if low := int(ped.Samples[100]); low <= PedalUp {
 		t.Fatalf("the drop reached %d; expected it to stay up", low)
 	}

@@ -109,21 +109,45 @@ func (s *Server) playFix() library.Fix {
 			}
 			perf, changed = out, ch
 		}
-		if fitLoudness(perf, p, fs, ls) {
+		fitted, mapped := fitPiece(perf, p, fs, ls)
+		if fitted {
 			changed = true
 		}
-		if piano.SafePedals(perf) > 0 {
+		if safePedals(perf, p, mapped) > 0 {
 			changed = true
 		}
 		return perf, changed, nil
 	}
 }
 
+// safePedals gives a piece's pedals what playback does to them: converted
+// MIDI is slowed to safe speeds, with a gentle start and ending
+// (piano.SafePedals). Native SE files (Wayne Stahnke's, Zenph's, the
+// recordings made here) play exactly as recorded: "we don't want to
+// manipulate Wayne's files since they were designed and encoded SE native"
+// (the owner, 2026-12-07).
+// mapped says which pedals the pedal map redrew (damper, soft): they move
+// at the speed its lifts were made for (piano.SafeMappedPedals).
+func safePedals(perf *se.Performance, p library.Piece, mapped [2]bool) int {
+	if !piano.Converted(p.Grade) {
+		return 0
+	}
+	return piano.SafeMappedPedals(perf, mapped[0], mapped[1])
+}
+
 // fitLoudness gives perf, a piece of p, its loudness for this piano: the
 // collection's loudness map (converted MIDI), its fit, then the guard
 // (converted MIDI). It reports whether any note changed.
 func fitLoudness(perf *se.Performance, p library.Piece, fs piano.Fits, ls piano.Loudness) bool {
+	fitted, _ := fitPiece(perf, p, fs, ls)
+	return fitted
+}
+
+// fitPiece is fitLoudness, also saying which pedals the pedal map redrew
+// (damper, soft), for their speed (safePedals).
+func fitPiece(perf *se.Performance, p library.Piece, fs piano.Fits, ls piano.Loudness) (bool, [2]bool) {
 	n := 0
+	var mapped [2]bool
 	if m, ok := ls.For(p.Collection, p.Grade); ok {
 		n += m.Apply(perf)
 	}
@@ -131,6 +155,7 @@ func fitLoudness(perf *se.Performance, p library.Piece, fs piano.Fits, ls piano.
 	if ls.MapsPedals(p.Collection, p.Grade) {
 		r := piano.MapPedals(perf)
 		n += r.Damper.Samples + r.Soft.Samples
+		mapped = [2]bool{r.Damper.Samples > 0, r.Soft.Samples > 0}
 	}
 	if f, ok := fs.For(p.Collection); ok {
 		n += f.Apply(perf)
@@ -138,7 +163,7 @@ func fitLoudness(perf *se.Performance, p library.Piece, fs piano.Fits, ls piano.
 	if piano.Converted(p.Grade) {
 		n += piano.GuardConverted(perf)
 	}
-	return n > 0
+	return n > 0, mapped
 }
 
 // markFixes sets a job's Corrected and Fitted from the pieces it plays.

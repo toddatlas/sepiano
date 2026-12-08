@@ -88,30 +88,68 @@ This is a 1909 acoustic piano with a retrofitted pedal actuator, not a
 MIDI instrument. A source whose sustain pedal is only ever "on" or "off"
 asks the pedal to go from fully up to fully down in one 10 ms step, and
 to drop back just as suddenly. That is a hard knock for the mechanism
-(the owner, 2026-11-26). So **every piece is slowed to safe pedal speeds
-as it plays** (`piano.SafePedals`):
+(the owner, 2026-11-26). So **every converted piece is slowed to safe
+pedal speeds as it plays** (`piano.SafePedals`, `api.safePedals`).
 
-- **No pedal moves more than 60 (of 255) per sample**: 10 ms for the
-  damper, 20 ms for the soft pedal. That is the fastest move in native SE
-  recordings: none of the owner's 350 Zenph files goes faster, so they
-  play exactly as recorded (`TestSafePedalsLeaveNativeAlone`).
-- **An on/off pedal moves more gently still: 32 per sample**, so a full
-  stroke takes about 80 ms (damper) or 160 ms (soft pedal), about a
-  pianist's usual pace.
-- The move is spread evenly around the moment it was recorded (half
-  before, half after), so the pedal is half down when the file says
-  "down", and the dampers' timing against the notes stays as recorded
-  (`se.Pedal.Limit`).
-- It applies everywhere the app plays: single pieces, albums, play
-  lists and the editor's previews. The files never change.
+**Native SE files play exactly as recorded** (the owner, 2026-12-07: "we
+don't want to manipulate Wayne's files since they were designed and
+encoded SE native ... real human performances"): Wayne Stahnke's own
+recordings, Zenph's, Vienna's and the recordings made on this piano go to
+the piano with their pedals untouched: no speed limit, no gentle start or
+ending. Only a start or end the app makes itself (playing from a point,
+"Play only", the editor's "Play from cursor") eases the pedals in or out
+(`piano.GentleStart`, `piano.GentleEnding`), as those cuts are not in the
+file. Tested: `TestNativePedalsAsRecorded`.
+
+**The speeds come from Wayne's own recordings**, the SE system's designer
+(the owner: "look at the fastest of all of Wayne's SE files"). Measured
+on his 486 recordings in the owner's folder (Zenph's files there left
+out), damper:
+
+| | Wayne Stahnke (486) | Zenph (296) |
+|---|--:|--:|
+| largest move in one 10 ms sample | 255 (twice: "African Ripples", d'Albert's Scherzo); next 196 | 60 |
+| 99.9% / 99.99% of moves at most | 90 / 115 | 60 |
+| a full release (down to up), quickest 10% / median | 60 / 110 ms | 50 / 80 ms |
+| a full press, quickest 10% / median | 70 / 100 ms | 50 / 90 ms |
+| files beginning with the damper down | some (47 of the folder's files, a pedal of either kind) | none |
+
+For converted pieces (MIDI performances, transcriptions, rolls):
+- **No pedal moves more than 115 (of 255) per sample** (`PedalStep`;
+  10 ms for the damper, 20 ms for the soft pedal): as fast as 99.99% of
+  Wayne's moves. (His very fastest, a full stroke in one sample, would be
+  no limit at all.) A pedal moving within that plays as recorded.
+- **A binary pedal, or any faster jump, moves at 32 per sample**
+  (`OnOffPedalStep`): a full stroke in about 80 ms (damper) or 160 ms
+  (soft pedal), between Wayne's quickest tenth and his median.
+- **The ramp lands on time.** It is centred on the moment the file gives:
+  it begins 30 ms before and ends 40 ms after, half-way (128 of 255) at
+  that moment, which is the middle of the band where the dampers leave
+  and meet the strings (about 96 to 159). So the dampers lift and land
+  when the binary pedal says, and the sound is that of the binary
+  pedal, without the solenoid's knock (`se.Pedal.LimitSteps`;
+  `TestPedalRampsLandOnTime`).
+- **A pedal the pedal map redrew** (ATEPP's, below) moves at most 60 a
+  sample, as the owner heard and approved it: its 80 ms lifts are made
+  for that speed, and the 80 ms ramps would eat them (`MappedPedalStep`).
+- **It starts from rest** (`GentleStart`): a pedal down at a piece's first
+  sample rises at the gentle rate. **And ends gently** (below).
+- It applies everywhere the app plays converted pieces: single pieces,
+  albums, play lists, Up next, playing from a point, and the editor's
+  previews. The files never change.
+
+`sepianod pedals -mapped -check` plays every piece of a library or import
+manifest through the same steps and checks the result
+(`piano.CheckPlayedPedal`).
 
 What the sources hold (largest move in one sample):
 
 | Source | Pedal | Largest step | Slowed? |
 |---|---|---|---|
-| The owner's Zenph SE files (350) | depth | 60 | never |
-| Vienna 4x22 (SE, from a Bösendorfer) | depth | 127 | a few moves |
-| MAESTRO (Disklavier) | depth, often on/off | 255 (about 4,200 moves of 200 or more) | yes |
+| Zenph's SE files | depth | 60 | never (native) |
+| Wayne Stahnke's SE recordings | depth | 255 (rarely; 99.99% at most 115) | never (native) |
+| Vienna 4x22 (SE, from a Bösendorfer) | depth | 127 | never (native) |
+| MAESTRO (Disklavier) | depth, often on/off | 255 (about 4,200 moves of 200 or more) | its jumps, at the gentle rate |
 | SUPRA Welte-Mignon rolls | on/off only | 255, every change | yes, the gentle rate |
 | PiJAMA jazz transcriptions | on/off only | 255 | yes, the gentle rate |
 
@@ -134,19 +172,20 @@ recordings:
   MAESTRO's pieces end with the damper down; 5 of the owner's 350 files
   do.
 
-So every piece now gets a gentle ending (`piano.GentleEnding`, part of
-`SafePedals`):
+So every converted piece now gets a gentle ending (`piano.GentleEnding`,
+part of `SafePedals`; since 2026-12-07 native SE files end as recorded):
 - from a quarter of a second before the last note's release, a pedal
   comes up no faster than a full stroke in 1.5 s;
 - no pedal is left down: the piece is made longer by what the release
   needs (at most about 1.5 s; that MAESTRO piece by 2.5 s for both
   pedals).
 
-It acts only on an ending with a jump no foot makes (more than 60 in one
-sample, faster than any Zenph pedal move) or with a pedal left down. The
-Zenph files' own endings stay exactly as made. About 990 MAESTRO pieces
-get a gentler ending, and so do 5 files in the owner's folder (one Zenph
-file, which ends with its pedal down).
+It acts only on an ending with a jump faster than Wayne Stahnke's own
+recordings make (more than 115 in one sample; it was 60, Zenph's fastest,
+until 2026-12-07) or with a pedal left down. About 990 MAESTRO pieces get
+a gentler ending. Native SE files never do, even the few that end with a
+pedal down or drop one in a single step (Oscar Peterson's "Who Can I Turn
+To", Zenph): the piano lets those go as the original player would.
 
 
 ### A gentle stop (2026-11-29)

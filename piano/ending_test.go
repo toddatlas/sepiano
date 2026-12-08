@@ -80,3 +80,37 @@ func TestGentleEnding(t *testing.T) {
 		t.Fatalf("a foot's ending was changed (%d samples)", n)
 	}
 }
+
+// A pedal already down at the first sample rises from rest at the gentle
+// rate; one at rest, or rising slowly enough, is left as it is.
+func TestGentleStart(t *testing.T) {
+	down := make([]byte, 100)
+	for i := range down {
+		down[i] = 255
+	}
+	soft := make([]byte, 50)
+	for i := range soft {
+		soft[i] = 200
+	}
+	p := &se.Performance{KB: &se.KB{End: 1000}, Damper: &se.Pedal{Samples: down}, Soft: &se.Pedal{Samples: soft}}
+	if n := GentleStart(p); n != 7+6 {
+		t.Errorf("changed %d samples, want 13", n)
+	}
+	for i, want := range []byte{32, 64, 96, 128, 160, 192, 224, 255, 255} {
+		if got := p.Damper.Samples[i]; got != want {
+			t.Errorf("damper sample %d: %d, want %d", i, got, want)
+		}
+	}
+	if s := p.Soft.Samples; s[0] != 32 || s[5] != 192 || s[6] != 200 {
+		t.Errorf("soft pedal starts %v", s[:8])
+	}
+	// From rest, or a slow rise: unchanged.
+	q := &se.Performance{KB: &se.KB{End: 100}, Damper: &se.Pedal{Samples: []byte{0, 30, 60, 90, 255}}}
+	if n := GentleStart(q); n != 0 {
+		t.Errorf("a pedal starting from rest changed %d samples", n)
+	}
+	r := &se.Performance{KB: &se.KB{End: 100}, Damper: &se.Pedal{Samples: []byte{40, 50, 60}}}
+	if GentleStart(r); r.Damper.Samples[0] != 32 || r.Damper.Samples[1] != 50 {
+		t.Errorf("a pedal resting at 40: %v", r.Damper.Samples)
+	}
+}

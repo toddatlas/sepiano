@@ -264,8 +264,17 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 	}
 	// The collection's loudness map and fit, and the guard, as playback
 	// gives them.
-	fitted := fitLoudness(perf, p, s.fits(), s.loudness())
-	piano.SafePedals(perf) // and never a sudden full pedal move
+	fitted, mapped := fitPiece(perf, p, s.fits(), s.loudness())
+	// Converted MIDI's pedals slowed as playback slows them; a start or end
+	// the preview makes, eased for any piece (a native file's own pedals
+	// play as recorded).
+	safePedals(perf, p, mapped)
+	if req.From > 0 {
+		piano.GentleStart(perf)
+	}
+	if req.To > req.From && req.To < int64(d.End) {
+		piano.GentleEnding(perf)
+	}
 	dir, err := s.playDir()
 	if err != nil {
 		fail(w, 500, err.Error())

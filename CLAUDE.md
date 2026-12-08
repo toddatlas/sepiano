@@ -1365,4 +1365,24 @@ the Goldberg again, and the other list items in parallel.
   the History row, Up next. **Installed on the Pi** (28e049c, 2026-12-07
   17:18, with the owner's OK, the piano idle): started in 3.7 s, link
   online. Not yet tried at the piano.
+- **Pedals: safe ramps for MIDI, native SE untouched** (the owner: ramps
+  that "land at the correct moment", "not binary in all circumstances",
+  and "we don't want to manipulate Wayne's files"; docs/LIBRARIES.md,
+  "Pedal speed"):
+  - native SE files (Wayne's, Zenph's, Vienna, recordings made here) now
+    play with no pedal change at all (`api.safePedals` gates
+    `piano.SafePedals` on `piano.Converted`); before, the limit of 60 a
+    sample changed some 300 of Wayne's files;
+  - the limit for converted pedals is Wayne's own speed, 115 a sample
+    (99.99% of his moves; Zenph's fastest is 60); a binary pedal, or any
+    faster jump, ramps at 32 a sample (80 ms a full stroke), centred so
+    the dampers lift and land at the recorded moment; a pedal the pedal
+    map redrew keeps 60 (`MappedPedalStep`, its lifts need it);
+  - every converted piece starts its pedals from rest (`GentleStart`), and
+    any piece played from a point does (that start is the app's): before,
+    a held pedal was pressed from rest in one 10 ms step on a seek;
+  - `sepianod compare`'s jitter, `sepianod pedals -mapped -check`.
+  Not installed on the Pi yet. Still to check at the piano: what the
+  pedals do on Pause, Resume and Restart (the player's own handling), and
+  Tools' MIDI players, which send pedals as the file has them.
 

@@ -6,6 +6,7 @@ import (
 
 	"sepiano/deck"
 	"sepiano/edit"
+	"sepiano/piano"
 	"sepiano/se"
 )
 
@@ -87,12 +88,22 @@ func (s *Server) seek(w http.ResponseWriter, r *http.Request) {
 }
 
 // playFrom cuts a performance to start at fromMs, after PreviewLead of
-// silence in which the pedals take their places.
+// silence in which the pedals take their places: from rest, never in one
+// step (piano.GentleStart, after the cut; a start the app makes, so native
+// files too). From the beginning (fromMs 0) it is the piece as it is.
 func playFrom(perf *se.Performance, fromMs int64) (*se.Performance, error) {
+	if fromMs <= 0 {
+		return perf, nil
+	}
 	d := edit.FromPerformance(perf)
 	tick := uint32(fromMs * se.TicksPerSecond / 1000)
 	if tick >= d.End {
 		return nil, errors.New("the position is past the end of the piece")
 	}
-	return d.From(tick, PreviewLead).Performance()
+	out, err := d.From(tick, PreviewLead).Performance()
+	if err != nil {
+		return nil, err
+	}
+	piano.GentleStart(out)
+	return out, nil
 }

@@ -198,7 +198,8 @@ func clock(ms int64) string {
 
 // playRange cuts a performance to fromMs..toMs: from fromMs as playFrom
 // does (0: from its beginning), then up to toMs and a second to ring off,
-// the pedals let up gently (piano.SafePedals). toMs 0 plays to the end.
+// the pedals let up gently (piano.GentleEnding: an ending the app makes, so
+// native files too). toMs 0 plays to the end, as recorded.
 func playRange(perf *se.Performance, fromMs, toMs int64) (*se.Performance, error) {
 	part, err := playFrom(perf, fromMs)
 	if err != nil || toMs <= 0 {
@@ -217,6 +218,6 @@ func playRange(perf *se.Performance, fromMs, toMs int64) (*se.Performance, error
 	if err != nil {
 		return nil, err
 	}
-	piano.SafePedals(out)
+	piano.GentleEnding(out)
 	return out, nil
 }

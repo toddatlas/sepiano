@@ -1297,6 +1297,12 @@ func TestSafePedals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Converted MIDI (a native SE file plays as recorded:
+	// TestNativePedalsAsRecorded).
+	grade := library.GradePerformance
+	if _, err := e.lib.Update(p.ID, library.Patch{Grade: &grade}); err != nil {
+		t.Fatal(err)
+	}
 	if code, b := e.do("POST", "/api/v1/deck/play", map[string]any{"piece": p.ID}); code != 202 {
 		t.Fatalf("play: %d %s", code, b)
 	}
