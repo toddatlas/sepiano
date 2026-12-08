@@ -596,7 +596,17 @@ The owner listed several and asked to take them one at a time.
 - [ ] **Listening and audio analysis with iPhone recordings** (the owner,
       2026-12-07: "simply audio analysis"): record the piano playing a
       converted piece and its Zenph original, and compare the sound.
-      After the Jarrett evening; one thing at a time.
+      Prepared 2026-12-08: the starred play list "Listening test: Zenph
+      original, then transcription (Rachmaninoff)" (seven pairs, 38 min)
+      and the PC tool (docs/AUDIO.md, "Listening tests"). Waits for the
+      owner's recording.
+- [ ] **Audio analysis in the app** (the owner, 2026-12-08: "critical to
+      this project ... seamless, repeatable, and regular"): a Listen tab;
+      recordings checked against the file that played, note by note and
+      key by key (loudness, strike and release timing, pedals); upload
+      first, then a USB measurement microphone on the Pi, a calibration
+      test with trends, and audio with SE recordings. Plan in
+      docs/LISTEN.md; the owner to choose the steps and the microphone.
 - [ ] Zenph's 2007 Goldberg (official uploads, stereo and binaural):
       transcribing, a third comparison.
 - [x] **Then the other converted CDs** (WTC Book I, Ligeti, Köln, Paris)

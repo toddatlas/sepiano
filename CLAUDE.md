@@ -26,6 +26,8 @@ Stahnke SE reproducing piano. The piano is a Steinway with the SE system
   there as they are done.
 - `docs/AUDIO.md` is the CD and recordings converter (on the PC: rip,
   Transkun, add to the piano).
+- `docs/LISTEN.md` is the plan for audio analysis in the app (a Listen
+  tab; recordings checked against the file that played); not built yet.
 - `docs/LIBRARY-SCALE.md` is the library at 50,000 pieces: what was
   measured, the index and the paged lists. `docs/BACKUPS.md` has the two
   backup parts; `docs/LIBRARIES.md` the loudness map for converted MIDI.
