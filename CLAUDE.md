@@ -1434,6 +1434,8 @@ the Goldberg again, and the other list items in parallel.
   `web/listen.js` (Listen tab: add, result, compare);
   `sepianod listen-check` on the PC. The listening play list was created
   on the Pi and starred (pl12c7d02d0f4c). Tried in the simulator with the
-  CD's recordings of this piano (and on a phone layout). Not installed
-  on the Pi yet.
+  CD's recordings of this piano (and on a phone layout). **Installed on
+  the Pi** (69c3cb1, 2026-12-08 15:15, with the owner's OK, the piano
+  idle): a test upload of the CD's Liebesleid (46 MB in 5 s) was analysed
+  in 3.2 s (88% heard, loudness 0.76), then deleted.
 

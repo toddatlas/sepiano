@@ -181,6 +181,10 @@ a piece played twice: each found and flagged; a recording of another tune
 not found); `api/listen_test.go` (upload, analysis, list, compare,
 audio, delete); `backup` (the audio left out).
 
+**Installed on the Pi** 2026-12-08 15:15 (69c3cb1): a test upload of the
+CD's Liebesleid (46 MB) took 5 s, its analysis 3.2 s, with the same
+figures as on the PC; then deleted.
+
 **Not yet:** pedal lifts heard (only landings), the soft pedal, the
 microphone on the Pi (step B), the calibration test (C), audio with SE
 recordings (D).
