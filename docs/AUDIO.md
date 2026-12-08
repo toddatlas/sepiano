@@ -532,6 +532,72 @@ the study folder only) is being transcribed for a third comparison.
 Nothing in this study was added to the piano; everything lives in
 `%USERPROFILE%\sepiano\audio\_study`.
 
+## Listening tests: the piano recorded with an iPhone (prepared 2026-12-08)
+
+The owner: "doing some audio (iPhone) recording and comparisons could
+prove useful - simply audio analysis". The best pair to compare: a Zenph
+original for this piano, and our transcription of Zenph's own CD of it,
+recorded on this piano. The CD's sound came from those files on this
+piano, so the two should sound the same; whatever differs is what the
+converter loses.
+
+**On the piano** (added 2026-12-08, with the owner's OK; nothing
+replaced): the album "Listening test: Rachmaninoff Plays Rachmaninoff
+(transcribed from Zenph's CD)", collection "Listening tests", 13 tracks:
+Transkun's transcription of the CD's first recording of each piece (the
+same notes measured above, 0.95 against Zenph's). The originals are the
+album "Rachmaninoff" (Zenph's `…Steinway_SED133291` files, rendered for
+this piano). Good pieces to start with: the Prelude in C-sharp minor
+(3:45, from a whisper to the loudest chords), Daisies (2:16, delicate),
+Liebesleid (4:23, singing).
+
+**Recording, for each piece both versions, one after the other:**
+1. The same volume for both (Now Playing's level "As recorded"; leave it).
+2. The iPhone on a stand or a chair about 2 m from the piano, at ear
+   height, its bottom edge (the microphone) toward the piano; it stays
+   exactly there for both takes, and so does the lid.
+3. Voice Memos, with Settings → Voice Memos → Audio Quality: Lossless.
+4. Start recording, wait two seconds, start the piece in the app, let it
+   finish and ring out, stop. A quiet room; no talking.
+5. Name them, e.g. "Prelude original" and "Prelude transcribed", and put
+   them on the PC (Voice Memos → Share → Save to Files → OneDrive, e.g.
+   Desktop\Listening tests).
+
+The converted piece plays as any converted CD does: with its
+collection's loudness map (measured once the album was added) and the
+pedal ramps. For a second round, the map can be switched off for
+"Listening tests" (Piano → Fit by collection) to hear the transcription
+as it is.
+
+**The comparison** (`%USERPROFILE%\sepiano\tools\amt-compare\scripts\listen_compare.py`,
+run with that folder's Python):
+`python listen_compare.py "Prelude original.m4a" "Prelude transcribed.m4a"`
+lines the two recordings up by their attacks (and checks they keep the
+same speed), then reports loudness over time in 100 ms windows (how alike
+the curves are, the overall level difference, each one's dynamic range,
+the 5-second stretches that differ most), the tone in each octave band,
+and, note by note, both recordings transcribed by Transkun and compared
+as above (notes, timing, loudness agreement, the damper pedal); a chart
+(`loudness.png`) and the report go in a `comparison` folder beside the
+recordings.
+
+**A baseline, from the CD itself:** its two recordings of the same
+Liebesleid performance (tracks 1 and 14, two microphone set-ups) compared
+with the tool. Lined up 0.26 s apart, no drift; loudness curves agree at
+0.914, 2.1 dB apart overall, dynamic ranges 19.6 and 21.4 dB; the tone up
+to 6 dB different by octave band (63 Hz, 2 to 8 kHz): the microphones
+alone. Note by note: 99.2% of the notes found, loudness agreement 0.979,
+95% of the damper changes within 17 ms typically. So between the original
+and the transcription, recorded from one fixed place, differences beyond
+these are the converter's. (Checked first on a copy shifted 3.2 s and
+6 dB quieter: −3.20 s, −6.0 dB, 0.999, the tone identical; a copy 0.1%
+faster is flagged as drifting.)
+
+The study's scripts (the two other transcribers' runners, the averaging
+analysis, this comparison, and the batch scripts) are kept in
+`deploy/windows/study/`; on the PC they run from
+`%USERPROFILE%\sepiano\tools\amt-compare\scripts`.
+
 ## Later, if wanted
 
 - Upload audio in the app, transcribed by the PC (the PC would need to

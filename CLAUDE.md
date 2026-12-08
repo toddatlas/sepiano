@@ -1407,5 +1407,18 @@ the Goldberg again, and the other list items in parallel.
   the 1955 Goldberg. Transkun best (0.946; Kong 0.918, hFT 0.886; no
   average better): the converter stays. Evening out loudness dropped (the
   owner). Study files in `%USERPROFILE%\sepiano\audio\_study`; nothing
-  added to the piano.
+  added to the piano. The damper's timing too: on the Rachmaninoff,
+  Transkun's pedal agrees 94% of the time, invents 3% of its changes,
+  releases about 30 ms late (`sepianod compare` reports it).
+- **Listening tests prepared** (2026-12-08; docs/AUDIO.md, "Listening
+  tests"): the album "Listening test: Rachmaninoff Plays Rachmaninoff
+  (transcribed from Zenph's CD)" added to the Pi (collection "Listening
+  tests", 13 pieces, with the owner's OK; nothing replaced), to play
+  against the album "Rachmaninoff" (Zenph's `SED133291` originals) and
+  record with an iPhone. `listen_compare.py` (deploy/windows/study/; on
+  the PC in `%USERPROFILE%\sepiano\tools\amt-compare\scripts`) compares
+  two recordings; baseline from the CD's two recordings of one
+  performance: loudness curves 0.914, notes 0.979. The PC is kept awake
+  for long background runs with the app's keep-awake (it slept 01:00 to
+  08:00 on 2026-12-08 and paused the runs).
 
