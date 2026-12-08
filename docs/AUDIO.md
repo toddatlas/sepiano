@@ -477,18 +477,24 @@ notes (as the converter would make them) with SE files on the PC:
 - **Gould's 1955 Goldberg** (the owner's CD) against Zenph's re-performance
   of it: Zenph's file is itself a reading of the 1955 tape.
 
-| | Rachmaninoff (exact) | Goldberg 1955 |
-|---|--:|--:|
-| Transkun: loudness agreement, note by note (median track) | **0.946** | 0.674 |
-| Kong | 0.918 | 0.653 |
-| Sony hFT | 0.886 | 0.638 |
-| Transkun + Kong, averaged | 0.944 | 0.670 |
-| all three, averaged / middle value | 0.934 / 0.934 | 0.665 / 0.659 |
-| the transcribers with each other | 0.94–0.96 | 0.92–0.93 |
-| notes found / invented: Transkun, Kong, hFT | 96% / 0.3%, 94% / 3.2%, 94% / 1.2% | |
-| notes an octave off: Transkun, Kong, hFT | 16, 116, 73 | |
-| release error, median: Transkun, Kong, hFT | 19, 131, 109 ms | |
-| loudness jumps note to note: the reference, Transkun | 17%, 19% | 8%, 13% |
+| | Rachmaninoff (exact) | Goldberg 2007 (stereo) | Goldberg 1955 |
+|---|--:|--:|--:|
+| Transkun: loudness agreement, note by note (median track) | **0.946** | **0.866** | 0.674 |
+| Kong | 0.918 | 0.821 | 0.653 |
+| Sony hFT | 0.886 | 0.830 | 0.638 |
+| Transkun + Kong, averaged | 0.944 | 0.863 | 0.670 |
+| all three, averaged / middle value | 0.934 / 0.934 | 0.863 / 0.860 | 0.665 / 0.659 |
+| the transcribers with each other | 0.94–0.96 | 0.92–0.93 | 0.92–0.93 |
+| notes found / invented: Transkun, Kong, hFT | 96% / 0.3%, 94% / 3.2%, 94% / 1.2% | 99.7% / 0.1%, 99.4% / 0.7%, 99.6% / 0.7% | |
+| notes an octave off: Transkun, Kong, hFT | 16, 116, 73 | 0, 4, 0 | |
+| release error, median: Transkun, Kong, hFT | 19, 131, 109 ms | 6, 8, 7 ms | |
+| loudness jumps note to note: the reference, Transkun | 17%, 19% | 8%, 11% | 8%, 13% |
+
+The 2007 Goldberg is Zenph's re-performance (the same files as the 1955
+column's reference) played on another piano in Toronto's Glenn Gould
+Studio and recorded well: Sony Classical's official upload, compressed
+for YouTube, against Zenph's Steinway rendering. With a good modern
+recording the same notes agree at 0.87 instead of 0.67.
 
 What it says:
 - **Transkun is the best of the three on every measure**, and averaging it
