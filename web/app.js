@@ -20,6 +20,7 @@
 //   boot
 
 import { editorScreen, editHref } from './editor.js';
+import { listenScreen, listenResultScreen, listenCompareScreen } from './listen.js';
 
 const API = '/api/v1';
 const MINUS = '−';
@@ -86,6 +87,7 @@ const ICONS = {
   },
   dot: { fill: ['M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z'] },
   status: { stroke: ['M3 12h4l3-7 4 14 3-7h4'] },
+  listen: { stroke: ['M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3'] },
   piano: {
     stroke: ['M3.5 5h17v14h-17z', 'M7.75 13v6M12 13v6M16.25 13v6'],
     fill: ['M6.6 5h2.3v8H6.6zM10.85 5h2.3v8h-2.3zM15.1 5h2.3v8h-2.3z'],
@@ -925,6 +927,7 @@ function connectEvents() {
     if (current.onQueue) current.onQueue();
   });
   source.addEventListener('history', () => { if (current.onHistory) current.onHistory(); });
+  source.addEventListener('listen', () => { if (current.onListen) current.onListen(); });
   source.addEventListener('notice', (e) => {
     const d = parseData(e);
     if (d && d.text) toast(d.text, d.level);
@@ -1298,7 +1301,8 @@ function frame() {
 // ====================================================================== router
 
 // What the editor (editor.js) uses from this file.
-const UI = { h, fill, setText, icon, api, command, toast, noteName, isBlackKey, app, isStatus, applyReplyStatus, pieceHref, interruptible };
+const UI = { h, fill, setText, icon, api, command, toast, noteName, isBlackKey, app, isStatus, applyReplyStatus, pieceHref, interruptible,
+  API, albumHref, playlistHref, fmtTime, fmtDateTime, loadFailed, confirmDialog };
 
 // `back: true` goes to the library section last shown; an object names its own.
 const ROUTES = [
@@ -1322,6 +1326,9 @@ const ROUTES = [
   { name: 'corrections', re: /^\/record\/corrections$/, tab: 'record', title: 'Corrections', back: { href: '#/record', label: 'Record' }, screen: correctionsScreen },
   { name: 'sensor-test', re: /^\/record\/test$/, tab: 'record', title: 'Sensor test', back: { href: '#/record', label: 'Record' }, screen: sensorTestScreen },
   { name: 'keys-many', re: /^\/keys\/([^/]+)$/, tab: 'record', title: 'Key check', back: { href: '#/record/test', label: 'Sensor test' }, screen: keysManyScreen },
+  { name: 'listen', re: /^\/listen$/, tab: 'listen', title: 'Listen', screen: (root, params) => listenScreen(root, params, UI) },
+  { name: 'listen-compare', re: /^\/listen\/compare\/([^/]+)\/(\d+)\/([^/]+)\/(\d+)$/, tab: 'listen', title: 'Compare', back: { href: '#/listen', label: 'Listen' }, screen: (root, params) => listenCompareScreen(root, params, UI) },
+  { name: 'listen-result', re: /^\/listen\/([^/]+)$/, tab: 'listen', title: 'Recording', back: { href: '#/listen', label: 'Listen' }, screen: (root, params) => listenResultScreen(root, params, UI) },
   { name: 'piano', re: /^\/piano$/, tab: 'piano', title: 'Piano', screen: pianoScreen },
   { name: 'piano-key', re: /^\/piano\/key\/(\d+)$/, tab: 'piano', title: 'Key', back: { href: '#/piano', label: 'Piano' }, screen: pianoKeyScreen },
   { name: 'piano-fits', re: /^\/piano\/fits$/, tab: 'piano', title: 'Fit by collection', back: { href: '#/piano', label: 'Piano' }, screen: fitsScreen },

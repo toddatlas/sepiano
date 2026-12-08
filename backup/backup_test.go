@@ -63,3 +63,19 @@ func TestWriteAndOpen(t *testing.T) {
 		t.Errorf("empty zip: %v", err)
 	}
 }
+
+// The audio of the recordings made for listening stays out of backups;
+// their details and results go in.
+func TestSkipListenAudio(t *testing.T) {
+	for rel, want := range map[string]bool{
+		"listen/ls12/audio.m4a":      true,
+		"listen/ls12/audio.wav":      true,
+		"listen/ls12/recording.json": false,
+		"listen/ls12/result.json":    false,
+		"library/abcd.kb":            false,
+	} {
+		if got := Skip(rel, false); got != want {
+			t.Errorf("Skip(%q) = %v, want %v", rel, got, want)
+		}
+	}
+}

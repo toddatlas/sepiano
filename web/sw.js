@@ -9,7 +9,7 @@
 const VERSION = 'v56';
 const PREFIX = 'piano-shell-';
 const CACHE = PREFIX + VERSION;
-const SHELL = ['/', '/app.js', '/editor.js', '/edittools.js', '/style.css', '/icon.svg', '/manifest.webmanifest'];
+const SHELL = ['/', '/app.js', '/editor.js', '/edittools.js', '/listen.js', '/style.css', '/icon.svg', '/manifest.webmanifest'];
 const NETWORK_TIMEOUT_MS = 4000;
 
 self.addEventListener('install', (event) => {

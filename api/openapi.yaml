@@ -237,6 +237,63 @@ paths:
         "202": { $ref: "#/components/responses/Status" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Playing" }
+  /listen:
+    get:
+      summary: Recordings of the piano for listening, newest first (docs/LISTEN.md)
+      responses:
+        "200":
+          description: "{recordings: [ListenRecording]}"
+    post:
+      summary: Add a recording of the piano, to be checked against what played
+      description: |
+        multipart/form-data: the fields label (optional), kind (piece, album
+        or playlist), id (the piece or play list id, or the album name),
+        start (the album's or play list's first track played, 0-based), then
+        the file (any audio or video FFmpeg reads: Voice Memos .m4a, .wav,
+        .flac, .mov …; at most 2 GB). It is analysed on the Pi, one at a time,
+        while the piano is idle; an event "listen" tells the apps when one is
+        done. The audio is left out of backups; its details and result are not.
+      responses:
+        "201": { description: "{recording: ListenRecording}, queued" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /listen/compare:
+    get:
+      summary: Two tracks of recordings compared note by note (a=ID&at=N&b=ID&bt=M; the same recording twice is allowed)
+      responses:
+        "200": { description: "{compare: ListenCompare, a: {recording, track, title}, b: {…}}" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "Not analysed yet", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /listen/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: A recording and its result (null until analysed)
+      responses:
+        "200": { description: "{recording: ListenRecording, result: ListenResult|null}" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete a recording (its audio and result) from the piano
+      responses:
+        "200": { description: "{recordings: [ListenRecording]}" }
+        "404": { $ref: "#/components/responses/Error" }
+  /listen/{id}/audio:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: The recording's audio, as uploaded
+      responses:
+        "200": { description: The file }
+        "404": { $ref: "#/components/responses/Error" }
+  /listen/{id}/analyse:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Analyse the recording again (queued; while the piano is idle)
+      responses:
+        "202": { description: "{recording: ListenRecording}" }
+        "404": { $ref: "#/components/responses/Error" }
   /history:
     get:
       summary: The play history, newest first
@@ -2011,6 +2068,48 @@ components:
         from_ms: { type: integer, description: Where it starts in the piece }
         to_ms: { type: integer, description: "Where it ends in the piece (left out: the piece's end)" }
 
+    ListenRecording:
+      type: object
+      properties:
+        id: { type: string }
+        label: { type: string, description: "The owner's note: where and how it was recorded" }
+        file: { type: string, description: The name it was uploaded as }
+        size: { type: integer }
+        added: { type: string, format: date-time }
+        what: { type: object, properties: { kind: { type: string, enum: [piece, album, playlist] }, id: { type: string }, title: { type: string }, start: { type: integer } } }
+        status: { type: string, enum: [queued, analysing, done, failed] }
+        error: { type: string }
+        seconds: { type: number }
+        heard: { type: number, description: Share of the notes heard }
+        loudness: { type: number, description: "How the notes' levels follow the files' loudness (correlation within keys), median over the tracks" }
+        tracks: { type: integer }
+        found: { type: integer, description: Tracks found in the recording }
+        pairs: { type: integer, description: Pairs of tracks found to be the same piece }
+    ListenResult:
+      type: object
+      description: |
+        A recording checked against what played (package listen): tracks (each
+        found or not, where, heard share, loudness agreement, strike, release
+        and pedal-landing medians), keys (88: notes, heard, level, strike and
+        release, each also against the neighbours, flags), notes (each: track
+        t, key k, on (s from its track's start), velocity v, level l (dB),
+        rise r, strike s and release re (ms; -1000 not measured), heard h),
+        curve ([recording seconds, dB]), pairs ([{a, b, compare}]), heard,
+        loudness.
+    ListenCompare:
+      type: object
+      properties:
+        notes_a: { type: integer }
+        notes_b: { type: integer }
+        matched: { type: integer }
+        shift_s: { type: number }
+        files_alike: { type: number, description: "How alike the two files' loudness is (correlation over the matched notes)" }
+        level: { type: number, description: How alike they sounded, note by note (correlation of the levels heard) }
+        level_diff_db: { type: number }
+        spread_db: { type: number }
+        range_a_db: { type: number }
+        range_b_db: { type: number }
+        keys: { type: array, items: { type: object, properties: { key: { type: integer }, n: { type: integer }, diff_db: { type: number } } } }
     PlaylistSummary:
       type: object
       properties:

@@ -26,8 +26,8 @@ Stahnke SE reproducing piano. The piano is a Steinway with the SE system
   there as they are done.
 - `docs/AUDIO.md` is the CD and recordings converter (on the PC: rip,
   Transkun, add to the piano).
-- `docs/LISTEN.md` is the plan for audio analysis in the app (a Listen
-  tab; recordings checked against the file that played); not built yet.
+- `docs/LISTEN.md` is audio analysis in the app (the Listen tab;
+  recordings checked against the file that played); step A is built.
 - `docs/LIBRARY-SCALE.md` is the library at 50,000 pieces: what was
   measured, the index and the paged lists. `docs/BACKUPS.md` has the two
   backup parts; `docs/LIBRARIES.md` the loudness map for converted MIDI.
@@ -117,6 +117,7 @@ and a file server (channel 2: the Z80 asks for blocks of `.kb/.lp/.sp`).
 | `z80/` | Z80 decoder and tracer, for studying the suite's programs (and later the firmware) |
 | `lut/` | the instrument's EEPROM lookup table: header, settings, sections (`selut` prints and compares) |
 | `edit/` | a performance as notes and pedal curves for the piano-roll editor, and back; "play from here" |
+| `listen/` | recordings of the piano checked against the file that played: spectrum, lining up, each note, keys, pairs (docs/LISTEN.md) |
 | `cmd/` | `sedump`, `se2mid`, `mid2se`, `sehost`, `sesniff`, `sepianod`, `sesuite` (survey of the suite's programs and the firmware), `selut` (lookup tables), `semon` (memory dumps through the monitor) |
 | `deploy/` | systemd unit, udev rule, avahi file, `install.sh` (on the Pi), `deploy.sh` (from here) |
 
@@ -1423,4 +1424,16 @@ the Goldberg again, and the other list items in parallel.
   performance: loudness curves 0.914, notes 0.979. The PC is kept awake
   for long background runs with the app's keep-awake (it slept 01:00 to
   08:00 on 2026-12-08 and paused the runs).
+- **The Listen tab, step A** (docs/LISTEN.md, "Step A, as built"; the
+  owner: "Yes, build step A"): recordings uploaded in the app
+  (`POST /listen`, multipart), kept in `listen/` (audio out of backups),
+  analysed on the Pi while idle (`api/listen.go`, package `listen`: FFmpeg
+  decodes, Go analyses): lined up piece by piece, each note heard or not,
+  its level, strike and release, the damper's landings, key by key against
+  the neighbours, pairs of the same performance found and compared;
+  `web/listen.js` (Listen tab: add, result, compare);
+  `sepianod listen-check` on the PC. The listening play list was created
+  on the Pi and starred (pl12c7d02d0f4c). Tried in the simulator with the
+  CD's recordings of this piano (and on a phone layout). Not installed
+  on the Pi yet.
 

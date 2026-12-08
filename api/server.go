@@ -112,6 +112,9 @@ type Server struct {
 
 	// inside: where works a set's recording holds start in it (inside.go).
 	inside insideCache
+
+	// listen: recordings of the piano and their analysis (listen.go).
+	listen listenState
 }
 
 func (s *Server) logf(format string, args ...any) {
@@ -126,6 +129,7 @@ func (s *Server) Handler() http.Handler {
 	s.loadStrikeLimits()
 	s.watchHistory()
 	s.watchLoudness()
+	s.watchListen()
 	if s.DataDir != "" {
 		go s.measureSizes() // the Backups card's sizes, ready before it is opened
 	}
@@ -204,6 +208,7 @@ func (s *Server) Handler() http.Handler {
 	s.toolRoutes(m)
 	s.fitRoutes(m)
 	s.loudnessRoutes(m)
+	s.listenRoutes(m)
 	s.shapeRoutes(m)
 	s.backupRoutes(m)
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { fail(w, 404, "no such API endpoint") })

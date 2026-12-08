@@ -69,6 +69,8 @@ func run(args []string) int {
 			return audioCmd(args[1:])
 		case "compare":
 			return compareCmd(args[1:])
+		case "listen-check":
+			return listenCheckCmd(args[1:])
 		case "version", "-version", "--version":
 			fmt.Println("sepianod", version)
 			return 0

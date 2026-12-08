@@ -1,0 +1,407 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"sepiano/deck"
+	"sepiano/listen"
+	"sepiano/se"
+)
+
+// Listening: recordings of the piano, uploaded from a phone or the PC,
+// checked against the file that played (package listen; docs/LISTEN.md).
+// Each is analysed on the Pi, one at a time, only while the piano is idle,
+// as the loudness measuring is: the piano's playing comes first.
+
+func (s *Server) listenRoutes(m *http.ServeMux) {
+	m.HandleFunc("GET /api/v1/listen", s.listListen)
+	m.HandleFunc("POST /api/v1/listen", s.addListen)
+	m.HandleFunc("GET /api/v1/listen/compare", s.compareListen)
+	m.HandleFunc("GET /api/v1/listen/{id}", s.getListen)
+	m.HandleFunc("GET /api/v1/listen/{id}/audio", s.listenAudio)
+	m.HandleFunc("POST /api/v1/listen/{id}/analyse", s.reanalyseListen)
+	m.HandleFunc("DELETE /api/v1/listen/{id}", s.deleteListen)
+}
+
+// listenState is the analysis worker's: a wake-up channel, and the
+// recording being analysed.
+type listenState struct {
+	once  sync.Once
+	store *listen.Store
+	wake  chan struct{}
+	mu    sync.Mutex
+	now   string
+}
+
+func (s *Server) listening() *listenState {
+	s.listen.once.Do(func() {
+		dir := filepath.Join(s.DataDir, "listen")
+		if s.DataDir == "" {
+			dir = filepath.Join(os.TempDir(), "sepiano-listen")
+		}
+		s.listen.store = &listen.Store{Dir: dir}
+		s.listen.wake = make(chan struct{}, 1)
+	})
+	return &s.listen
+}
+
+func (ls *listenState) nudge() {
+	select {
+	case ls.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (s *Server) listListen(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, map[string]any{"recordings": s.listening().store.List()})
+}
+
+func (s *Server) getListen(w http.ResponseWriter, r *http.Request) {
+	ls := s.listening()
+	rec, err := ls.store.Get(r.PathValue("id"))
+	if err != nil {
+		listenError(w, err)
+		return
+	}
+	res, err := ls.store.Result(rec.ID)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"recording": rec, "result": res})
+}
+
+func listenError(w http.ResponseWriter, err error) {
+	if errors.Is(err, listen.ErrNotFound) {
+		fail(w, 404, err.Error())
+		return
+	}
+	fail(w, 500, err.Error())
+}
+
+// addListen takes a recording (multipart: the fields label, kind, id,
+// start, then the file) and queues it for analysis.
+func (s *Server) addListen(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, listen.MaxUpload+1<<20)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		fail(w, 400, "expected multipart/form-data: label, kind, id, start, then the file")
+		return
+	}
+	var rec listen.Recording
+	ls := s.listening()
+	for {
+		part, err := mr.NextPart()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			fail(w, 400, "upload interrupted: "+err.Error())
+			return
+		}
+		field := func() string {
+			b, _ := io.ReadAll(io.LimitReader(part, 1000))
+			return strings.TrimSpace(string(b))
+		}
+		switch part.FormName() {
+		case "label":
+			rec.Label = field()
+		case "kind":
+			rec.What.Kind = field()
+		case "id":
+			rec.What.ID = field()
+		case "start":
+			rec.What.Start, _ = strconv.Atoi(field())
+		case "file":
+			if err := s.checkWhat(&rec.What); err != nil {
+				part.Close()
+				playError(w, err)
+				return
+			}
+			rec.File = filepath.Base(part.FileName())
+			added, err := ls.store.Add(rec, part)
+			part.Close()
+			if err != nil {
+				fail(w, 400, err.Error())
+				return
+			}
+			ls.nudge()
+			s.logf("listen: %s added (%s, %d bytes), a recording of %s %q", added.ID, added.File, added.Size, added.What.Kind, added.What.Title)
+			writeJSON(w, 201, map[string]any{"recording": added})
+			return
+		}
+		part.Close()
+	}
+	fail(w, 400, "no file in the upload (it must come after label, kind and id)")
+}
+
+// checkWhat checks what was playing exists, and fills in its title.
+func (s *Server) checkWhat(w *listen.What) error {
+	ids, title, err := s.whatIDs(*w)
+	if err != nil {
+		return err
+	}
+	if w.Start < 0 || w.Start >= len(ids) {
+		return httpError{400, "the starting track is outside the album or play list"}
+	}
+	w.Title = title
+	return nil
+}
+
+// whatIDs lists the pieces of what was playing, from its first track.
+func (s *Server) whatIDs(w listen.What) ([]string, string, error) {
+	switch w.Kind {
+	case "piece":
+		p, err := s.Lib.Get(w.ID)
+		if err != nil {
+			return nil, "", httpError{404, "no such piece"}
+		}
+		return []string{p.ID}, p.Title, nil
+	case "album":
+		a, err := s.Lib.Album(w.ID)
+		if err != nil {
+			return nil, "", httpError{404, "no such album"}
+		}
+		ids := make([]string, len(a.Tracks))
+		for i, t := range a.Tracks {
+			ids[i] = t.Piece.ID
+		}
+		return ids, a.Name, nil
+	case "playlist":
+		pl, pieces, err := s.Lib.GetPlaylist(w.ID)
+		if err != nil {
+			return nil, "", httpError{404, "no such play list"}
+		}
+		ids := make([]string, len(pieces))
+		for i, p := range pieces {
+			ids[i] = p.ID
+		}
+		return ids, pl.Name, nil
+	}
+	return nil, "", httpError{400, "say what was playing: kind piece, album or playlist, and its id"}
+}
+
+// expected builds what the piano was told to play: the pieces joined as
+// they play (with playback's corrections, fits and pedal limits), and
+// their places.
+func (s *Server) expected(w listen.What) (listen.Expected, error) {
+	ids, title, err := s.whatIDs(w)
+	if err != nil {
+		return listen.Expected{}, err
+	}
+	if w.Start > 0 && w.Start < len(ids) {
+		ids = ids[w.Start:]
+	}
+	base := s.DataDir
+	if base == "" {
+		base = os.TempDir()
+	}
+	work := filepath.Join(base, "work")
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		return listen.Expected{}, err
+	}
+	dir, err := os.MkdirTemp(work, "listen-")
+	if err != nil {
+		return listen.Expected{}, err
+	}
+	defer os.RemoveAll(dir)
+	parts, _, err := s.Lib.Join(ids, dir, "q", title, s.playFix())
+	if err != nil {
+		return listen.Expected{}, err
+	}
+	perf, err := se.Load(filepath.Join(dir, "q"))
+	if err != nil {
+		return listen.Expected{}, err
+	}
+	tracks := make([]listen.Track, len(parts))
+	for i, p := range parts {
+		t := listen.Track{PieceID: p.ID, Start: float64(p.StartMs) / 1000, End: float64(p.StartMs+p.DurationMs) / 1000}
+		if piece, err := s.Lib.Get(p.ID); err == nil {
+			t.Title = piece.Title
+		}
+		tracks[i] = t
+	}
+	return listen.FromPerformance(perf, tracks), nil
+}
+
+func (s *Server) reanalyseListen(w http.ResponseWriter, r *http.Request) {
+	ls := s.listening()
+	rec, err := ls.store.Update(r.PathValue("id"), func(rec *listen.Recording) { rec.Status, rec.Error = listen.Queued, "" })
+	if err != nil {
+		listenError(w, err)
+		return
+	}
+	ls.nudge()
+	writeJSON(w, 202, map[string]any{"recording": rec})
+}
+
+func (s *Server) deleteListen(w http.ResponseWriter, r *http.Request) {
+	if err := s.listening().store.Delete(r.PathValue("id")); err != nil {
+		listenError(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"recordings": s.listening().store.List()})
+}
+
+// listenAudio serves a recording's audio, to listen to it in the app.
+func (s *Server) listenAudio(w http.ResponseWriter, r *http.Request) {
+	path, err := s.listening().store.Audio(r.PathValue("id"))
+	if err != nil {
+		listenError(w, err)
+		return
+	}
+	http.ServeFile(w, r, path)
+}
+
+// compareListen compares two tracks (a=ID, at=track, b=ID, bt=track; the
+// same recording twice is allowed).
+func (s *Server) compareListen(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	ls := s.listening()
+	side := func(idKey, trackKey string) (*listen.Result, listen.Recording, int, error) {
+		rec, err := ls.store.Get(q.Get(idKey))
+		if err != nil {
+			return nil, rec, 0, err
+		}
+		res, err := ls.store.Result(rec.ID)
+		if err != nil {
+			return nil, rec, 0, err
+		}
+		if res == nil {
+			return nil, rec, 0, httpError{409, "“" + rec.File + "” is not analysed yet"}
+		}
+		t, _ := strconv.Atoi(q.Get(trackKey))
+		if t < 0 || t >= len(res.Tracks) {
+			return nil, rec, 0, httpError{400, "no such track"}
+		}
+		return res, rec, t, nil
+	}
+	ra, reca, ta, err := side("a", "at")
+	if err == nil {
+		var rb *listen.Result
+		var recb listen.Recording
+		var tb int
+		rb, recb, tb, err = side("b", "bt")
+		if err == nil {
+			c := listen.Compare(ra.TrackNotes(ta), rb.TrackNotes(tb))
+			writeJSON(w, 200, map[string]any{"compare": c,
+				"a": map[string]any{"recording": reca, "track": ta, "title": ra.Tracks[ta].Title},
+				"b": map[string]any{"recording": recb, "track": tb, "title": rb.Tracks[tb].Title}})
+			return
+		}
+	}
+	if errors.Is(err, listen.ErrNotFound) {
+		fail(w, 404, err.Error())
+		return
+	}
+	playError(w, err)
+}
+
+// watchListen analyses queued recordings, one at a time, while the piano
+// is idle. A recording left analysing (the service stopped) starts again.
+func (s *Server) watchListen() {
+	ls := s.listening()
+	for _, rec := range ls.store.List() {
+		if rec.Status == listen.Analysing {
+			ls.store.Update(rec.ID, func(r *listen.Recording) { r.Status = listen.Queued })
+		}
+	}
+	go func() {
+		tick := time.NewTicker(time.Minute)
+		defer tick.Stop()
+		for {
+			s.analyseQueued()
+			select {
+			case <-ls.wake:
+			case <-tick.C:
+			}
+		}
+	}()
+}
+
+// analyseQueued analyses every queued recording, oldest first.
+func (s *Server) analyseQueued() {
+	ls := s.listening()
+	for {
+		recs := ls.store.List()
+		next := ""
+		for i := len(recs) - 1; i >= 0; i-- {
+			if recs[i].Status == listen.Queued {
+				next = recs[i].ID
+				break
+			}
+		}
+		if next == "" {
+			return
+		}
+		for busy(s.Deck.Status().State) {
+			time.Sleep(2 * time.Second)
+		}
+		s.analyseOne(next)
+	}
+}
+
+func (s *Server) analyseOne(id string) {
+	ls := s.listening()
+	rec, err := ls.store.Update(id, func(r *listen.Recording) { r.Status = listen.Analysing })
+	if err != nil {
+		return
+	}
+	ls.mu.Lock()
+	ls.now = id
+	ls.mu.Unlock()
+	defer func() {
+		ls.mu.Lock()
+		ls.now = ""
+		ls.mu.Unlock()
+	}()
+	failWith := func(err error) {
+		s.logf("listen: %s: %v", id, err)
+		ls.store.Update(id, func(r *listen.Recording) { r.Status, r.Error = listen.Failed, err.Error() })
+	}
+	t0 := time.Now()
+	ex, err := s.expected(rec.What)
+	if err != nil {
+		failWith(err)
+		return
+	}
+	path, err := ls.store.Audio(id)
+	if err != nil {
+		failWith(err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
+	samples, err := listen.Decode(ctx, path)
+	cancel()
+	if err != nil {
+		failWith(err)
+		return
+	}
+	res := listen.Analyze(samples, ex)
+	if _, err := ls.store.SaveResult(id, res); err != nil {
+		failWith(err)
+		return
+	}
+	s.logf("listen: %s analysed in %.1f s: %.0f s of recording, %d of %d tracks found, %.0f%% of the notes heard",
+		id, time.Since(t0).Seconds(), res.Seconds, countFound(res), len(res.Tracks), 100*res.Heard)
+	s.Deck.Publish(deck.Event{Type: "listen", Data: map[string]string{"id": id}})
+}
+
+func countFound(res listen.Result) int {
+	n := 0
+	for _, t := range res.Tracks {
+		if t.Found {
+			n++
+		}
+	}
+	return n
+}

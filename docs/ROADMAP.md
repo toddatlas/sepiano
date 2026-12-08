@@ -606,7 +606,8 @@ The owner listed several and asked to take them one at a time.
       key by key (loudness, strike and release timing, pedals); upload
       first, then a USB measurement microphone on the Pi, a calibration
       test with trends, and audio with SE recordings. Plan in
-      docs/LISTEN.md; the owner to choose the steps and the microphone.
+      docs/LISTEN.md. Step A built 2026-12-08 (upload, the analysis on the
+      Pi, the Listen tab); the microphone (B) and the rest to choose.
 - [ ] Zenph's 2007 Goldberg (official uploads, stereo and binaural):
       transcribing, a third comparison.
 - [x] **Then the other converted CDs** (WTC Book I, Ligeti, Köln, Paris)

@@ -74,13 +74,17 @@ type File struct {
 
 // Skip says whether a path in the data folder (slash-separated, relative)
 // is left out: joined albums (play/, made again when played), scratch
-// folders (work/), and temporary or hidden files.
+// folders (work/), temporary or hidden files, and the audio of the
+// recordings made for listening (listen/ID/audio.*: large, and the owner
+// keeps the originals; their details and results are kept).
 func Skip(rel string, dir bool) bool {
 	base := path.Base(rel)
 	switch {
 	case strings.HasPrefix(base, "."), strings.HasSuffix(base, ".tmp"), strings.HasSuffix(base, ".part"):
 		return true
 	case strings.SplitN(rel, "/", 2)[0] == "play":
+		return true
+	case !dir && strings.HasPrefix(rel, "listen/") && strings.HasPrefix(base, "audio."):
 		return true
 	case dir && base == "work":
 		return true

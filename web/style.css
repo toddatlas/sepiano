@@ -1759,3 +1759,30 @@ body.editor-focus .ed-bar .ed-size { min-height: 30px; font-size: 13px; }
 .shape-range { grid-column: 1 / -1; width: 100%; height: 32px; margin: 4px 0 0; accent-color: var(--accent); cursor: pointer; }
 .shape-row .hint { grid-column: 1 / -1; margin: 0; }
 .shape-when { margin: 12px 0; color: var(--ink-2); }
+
+/* ---------- Listen (listen.js) ---------- */
+
+.listen-audio { width: 100%; margin: 4px 0 14px; }
+.warn-text { color: var(--warn-ink); }
+.input-small { padding: 4px 28px 4px 8px; font-size: 13px; min-height: 0; width: auto; max-width: 180px; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.listen-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.listen-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.listen-table td { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.listen-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.listen-chart { display: block; width: 100%; height: 160px; }
+.keystrip-wrap { margin: 12px 0 6px; overflow-x: auto; }
+.keystrip { display: grid; grid-template-columns: repeat(88, minmax(5px, 1fr)); gap: 1px; min-width: 440px; height: 56px; }
+.ks-key { background: #faf8f3; border: 1px solid var(--line-strong); border-radius: 0 0 2px 2px; }
+.ks-key.ks-black { height: 62%; border-color: #333; box-shadow: inset 0 -3px 0 #333; }
+.ks-key.ks-none { background: repeating-linear-gradient(135deg, transparent 0 3px, var(--line) 3px 4px); }
+.ks-key.ks-flag { outline: 2px solid var(--ink); outline-offset: -1px; }
+.flag-list { margin: 4px 0; padding-left: 18px; }
+.flag-list li { margin: 2px 0; }
+.listen-metrics { display: flex; max-width: 100%; overflow-x: auto; }
+.listen-metrics button { flex: 1 1 auto; white-space: nowrap; }
+@media (max-width: 520px) {
+  .listen-table { font-size: 13px; }
+  .listen-table th, .listen-table td { padding: 5px 4px; }
+  .listen-table td:nth-child(2) { min-width: 8.5em; }
+}

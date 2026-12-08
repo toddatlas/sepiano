@@ -8,8 +8,8 @@ the app ... so that it is a seamless, repeatable, and regular process."
 Ideally: record on the iPhone and send it to the Pi, or record on the Pi
 itself; a new tab in the app.
 
-This is a plan for the owner to decide on. Nothing here is built yet,
-except the PC tool it grows from (docs/AUDIO.md, "Listening tests").
+Step A is built (2026-12-08, the owner: "Yes, build step A"); the rest
+is the plan. See "Step A, as built" below.
 
 ## The idea it rests on: the piano knows what it was told
 
@@ -112,3 +112,76 @@ original for this piano then our transcription of Zenph's CD of it, 38
 minutes) can be recorded on the iPhone in one go with Voice Memos and
 put on the PC; the PC tool (`listen_compare.py`) compares the pairs, and
 step A will take the same recording.
+
+## Step A, as built (2026-12-08)
+
+**The Listen tab** (`web/listen.js`), between Record and Piano:
+- **Add a recording**: what was playing (the starred play lists, what
+  played lately, the starred albums; an album or play list from track N),
+  the file (any audio or video FFmpeg reads: Voice Memos' `.m4a`, `.wav`,
+  `.flac`, a phone video), a note on where and how it was recorded. It
+  uploads with a progress bar; the Pi analyses it once the piano is idle,
+  in seconds, and the page updates by itself.
+- **A recording's result**: the audio to listen to; in short (notes heard,
+  how the loudness follows the files, pieces found); **pairs** (two tracks
+  of the same performance, an original and its conversion, compared at
+  once); piece by piece (where found, heard, loudness, strike, release,
+  pedal landing; "Compare with…"); **key by key** (an 88-key strip:
+  loudness, strike, release or heard, each against the key's neighbours,
+  keys out of line outlined and listed in words); the loudness over the
+  recording with each piece's start marked. Analyse again; Delete.
+- **Compare**: any two tracks (of one recording or two), note by note.
+
+**On the Pi** (`listen/`, `api/listen.go`): recordings in
+`/var/lib/sepiano/listen/ID/` (`audio.*` as uploaded, `recording.json`,
+`result.json`); the audio left out of backups (large; the owner keeps the
+originals), the rest in the data backups. FFmpeg (already on the Pi)
+decodes; the analysis is Go:
+- the recording's spectrum (2048-point frames every 11.6 ms at
+  22.05 kHz), each key's energy at its first six partials;
+- **lining up**: the attacks against the file's notes, the whole first,
+  then piece by piece from where the last one ended (a pause between
+  pieces does not matter), then any drift; a piece is found when its
+  place stands out, or (music that repeats itself) when most of its notes
+  land on attacks;
+- **each note**: the energy it adds at its harmonics over what was
+  sounding (its level), heard or not, the strike (the steepest rise,
+  against the recording's median), and where it can be heard cleanly (a
+  key with dampers, the pedal up, nothing sharing its partials) the
+  release: from the file's let-go to the sound dropping 12 dB;
+- **the damper pedal**: from its lift in the file to the ringing of the
+  notes it held dropping 10 dB, where nothing new hides it;
+- **key by key**: each key's notes against the recording's loudness fit,
+  then against its neighbours (four either side); flagged when 3 dB, 15 ms
+  of strike or 40 ms of release out of line, or heard far less often;
+- **pairs and comparisons**: notes matched one to one (the same key at the
+  same moment once the files are lined up), their levels compared.
+
+`sepianod listen-check RECORDING FILE.kb|FILE.notes.json …` does the same
+on the PC.
+
+**Checked on real recordings of this piano** (Zenph's CD, recorded on it
+playing Zenph's `SED133291` files): Liebesleid found 0.13 s in (strength
+21.5), 88% of 3,151 notes heard, loudness following the file at 0.76
+within keys; the Prelude in C-sharp minor at 0.90 and Daisies at 0.81,
+each found in a recording of both played one after the other; the CD's
+two recordings of the Prelude back to back found as a pair (1,664 of
+1,708 notes matched, heard alike 0.83, 0.7 dB apart). Some keys stood out
+the same way in three different pieces (A4 and A5 about 5 dB softer than
+their neighbours, F♯5 7 to 8 dB louder): the piano's voicing as recorded
+in 2009, or the microphones; the owner's own recordings will tell.
+Seven and a half minutes of recording take about a second to analyse on
+the PC, and 5.7 s on the Pi with the decoding (measured 2026-12-08,
+outside the service): the 38-minute listening play list, about half a
+minute.
+
+**Tests:** `listen/listen_test.go` (synthetic recordings with a key that
+strikes 30 ms late, one 6 dB loud, one whose damper lands 80 ms late, and
+a piece played twice: each found and flagged; a recording of another tune
+not found); `api/listen_test.go` (upload, analysis, list, compare,
+audio, delete); `backup` (the audio left out).
+
+**Not yet:** pedal lifts heard (only landings), the soft pedal, the
+microphone on the Pi (step B), the calibration test (C), audio with SE
+recordings (D).
+
