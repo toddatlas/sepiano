@@ -1382,8 +1382,9 @@ the Goldberg again, and the other list items in parallel.
     any piece played from a point does (that start is the app's): before,
     a held pedal was pressed from rest in one 10 ms step on a seek;
   - `sepianod compare`'s jitter, `sepianod pedals -mapped -check`: all
-    41,484 transcriptions and 10,690 other converted files (ASAP,
-    e-Competition, rolls) within the limits as they play; all 1,938 SE
+    41,484 transcriptions, 10,690 other converted files (ASAP,
+    e-Competition, rolls) and MAESTRO's 1,276 within the limits as they
+    play; all 1,938 SE
     files on the Desktop too (`SE_CORPUS`).
   **Installed on the Pi** (7c29cdd, 2026-12-07 20:16, with the owner's OK,
   the piano idle). Still to check at the piano: what the pedals do on

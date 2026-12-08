@@ -143,9 +143,8 @@ manifest through the same steps and checks the result
 (`piano.CheckPlayedPedal`). Run on 2026-12-07 over the import's 41,484
 transcriptions (ATEPP, Aria-MIDI, GiantMIDI, PiJAMA, PERiScoPe) and 10,690
 other converted files (ASAP, the e-Competition originals, SUPRA's and
-Terry Smythe's rolls; MAESTRO is still zipped on the PC, its competition
-originals are in): every one within the limits as it plays (28 of the
-rolls' files could not be read at all).
+Terry Smythe's rolls) and MAESTRO's 1,276: every one within the limits
+as it plays (28 of the rolls' files could not be read at all).
 
 What the sources hold (largest move in one sample):
 
