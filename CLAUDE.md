@@ -1385,7 +1385,8 @@ the Goldberg again, and the other list items in parallel.
     41,484 transcriptions and 10,690 other converted files (ASAP,
     e-Competition, rolls) within the limits as they play; all 1,938 SE
     files on the Desktop too (`SE_CORPUS`).
-  Not installed on the Pi yet. Still to check at the piano: what the
+  **Installed on the Pi** (7c29cdd, 2026-12-07 20:16, with the owner's OK,
+  the piano idle). Still to check at the piano: what the
   pedals do on Pause, Resume and Restart (the player's own handling), and
   Tools' MIDI players, which send pedals as the file has them.
 
