@@ -608,8 +608,9 @@ The owner listed several and asked to take them one at a time.
       test with trends, and audio with SE recordings. Plan in
       docs/LISTEN.md. Step A built 2026-12-08 (upload, the analysis on the
       Pi, the Listen tab); the microphone (B) and the rest to choose.
-- [ ] Zenph's 2007 Goldberg (official uploads, stereo and binaural):
-      transcribing, a third comparison.
+- [x] Zenph's 2007 Goldberg (official uploads, stereo and binaural): a
+      third comparison. Transkun first again (0.866 stereo, 0.849
+      binaural; Kong and Sony's 0.78 to 0.83), no average better.
 - [x] **Then the other converted CDs** (WTC Book I, Ligeti, Köln, Paris)
       and the YouTube pieces, from their kept recordings. Done
       2026-12-07: 68 tracks transcribed again (82 minutes), then
