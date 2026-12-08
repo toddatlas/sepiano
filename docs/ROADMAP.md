@@ -582,12 +582,23 @@ The owner listed several and asked to take them one at a time.
       within 0.26 ms, finer loudness (177 levels in the Aria, from 57),
       agreement with Zenph's loudness 0.67 → 0.68. On the Pi; the old
       version hidden in an album of its own.
-- [ ] **Better loudness from audio**: the measure above shows the
+- [x] **Better loudness from audio**: the measure above shows the
       transcriber's loudness estimate, not the rounding, is what differs
-      from Zenph's. Possible: fit Transkun's scale to this piano from the
-      17,850 Goldberg notes matched with Zenph's (it plays louder at the
-      loud end and softer at the soft end), or a model taught on this
-      piano's own recordings. To be weighed with the listening comparison.
+      from Zenph's. Studied 2026-12-07 (docs/AUDIO.md, "Better loudness
+      from audio: three transcribers"): Transkun, Kong's and Sony's
+      transcribers against two answer keys, Zenph's Rachmaninoff CD
+      recorded on this piano (exact) and the 1955 Goldberg. Transkun is
+      the best (0.95 note by note on the Rachmaninoff); no other and no
+      average does better, so the converter stays as it is. Evening out
+      loudness was dropped (the owner: the sudden changes can be the
+      interpretation; Rachmaninoff's playing jumps 17% note to note).
+      The Goldberg's 0.68 is mostly Zenph's reading of the 1955 tape.
+- [ ] **Listening and audio analysis with iPhone recordings** (the owner,
+      2026-12-07: "simply audio analysis"): record the piano playing a
+      converted piece and its Zenph original, and compare the sound.
+      After the Jarrett evening; one thing at a time.
+- [ ] Zenph's 2007 Goldberg (official uploads, stereo and binaural):
+      transcribing, a third comparison.
 - [x] **Then the other converted CDs** (WTC Book I, Ligeti, Köln, Paris)
       and the YouTube pieces, from their kept recordings. Done
       2026-12-07: 68 tracks transcribed again (82 minutes), then

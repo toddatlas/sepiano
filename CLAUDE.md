@@ -1386,7 +1386,17 @@ the Goldberg again, and the other list items in parallel.
     e-Competition, rolls) within the limits as they play; all 1,938 SE
     files on the Desktop too (`SE_CORPUS`).
   **Installed on the Pi** (7c29cdd, 2026-12-07 20:16, with the owner's OK,
-  the piano idle). Still to check at the piano: what the
+  the piano idle).
+- **Better loudness from audio, studied** (docs/AUDIO.md, "Better loudness
+  from audio: three transcribers"): Transkun, Kong's (ByteDance) and
+  Sony's hFT-Transformer, installed apart in
+  `%USERPROFILE%\sepiano	oolsmt-compare`; against Zenph's
+  Rachmaninoff CD recorded on this piano (the owner's CD, ripped with
+  Convert-CD `-RipOnly`; answer key the owner's 13 `SED133291` files) and
+  the 1955 Goldberg. Transkun best (0.946; Kong 0.918, hFT 0.886; no
+  average better): the converter stays. Evening out loudness dropped (the
+  owner). Study files in `%USERPROFILE%\sepianoudio\_study`; nothing
+  added to the piano. Still to check at the piano: what the
   pedals do on Pause, Resume and Restart (the player's own handling), and
   Tools' MIDI players, which send pedals as the file has them.
 

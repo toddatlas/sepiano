@@ -446,6 +446,72 @@ are still beside the rip on the PC; the new `.notes.json` files sit with
 them. `album.json` there now names Glenn Gould and Bach, as the pieces on
 the Pi were corrected by hand.
 
+## Better loudness from audio: three transcribers, two answer keys (2026-12-07)
+
+The owner asked whether the converter's loudness could be better ("as
+good as it can be out of the gate"), and approved trying two more
+transcribers. A first idea, evening each note's loudness 30% toward the
+notes around it, was dropped: "this is classical piano for the most part
+... these sudden changes or tonality differences could be an important
+part of the interpretation." It cannot tell an accent from an error, and
+it would pull a melody toward its accompaniment. It survives only as a
+measure (`sepianod compare -even`).
+
+**The transcribers** (on the PC, in `%USERPROFILE%\sepiano\tools\amt-compare`,
+apart from the converter; scripts there):
+- Transkun 2.0 (the converter's);
+- Kong et al.'s high-resolution transcription (ByteDance, 2021; the model
+  behind ATEPP and GiantMIDI; `piano_transcription_inference`, its 172 MB
+  model from Zenodo), its loudness kept with fractions;
+- Sony's hFT-Transformer (ISMIR 2023, the best published loudness scores
+  on MAESTRO; its 20 MB model from Sony's GitHub, loaded through a
+  restricted unpickler), loudness its weighted estimate as Transkun's.
+  Aria-AMT was left out: it needs an NVIDIA graphics card.
+
+**The answer keys.** `sepianod compare -pairs` compares a transcription's
+notes (as the converter would make them) with SE files on the PC:
+- **Zenph's Rachmaninoff Plays Rachmaninoff** (the owner's CD, 26 tracks:
+  the 13 pieces twice, two recordings of the same playing), recorded on
+  the owner's own piano playing Zenph's files; the owner's 13
+  `…Steinway_SED133291.kb` files are what played. The exact answer.
+- **Gould's 1955 Goldberg** (the owner's CD) against Zenph's re-performance
+  of it: Zenph's file is itself a reading of the 1955 tape.
+
+| | Rachmaninoff (exact) | Goldberg 1955 |
+|---|--:|--:|
+| Transkun: loudness agreement, note by note (median track) | **0.946** | 0.674 |
+| Kong | 0.918 | 0.653 |
+| Sony hFT | 0.886 | 0.638 |
+| Transkun + Kong, averaged | 0.944 | 0.670 |
+| all three, averaged / middle value | 0.934 / 0.934 | 0.665 / 0.659 |
+| the transcribers with each other | 0.94–0.96 | 0.92–0.93 |
+| notes found / invented: Transkun, Kong, hFT | 96% / 0.3%, 94% / 3.2%, 94% / 1.2% | |
+| notes an octave off: Transkun, Kong, hFT | 16, 116, 73 | |
+| release error, median: Transkun, Kong, hFT | 19, 131, 109 ms | |
+| loudness jumps note to note: the reference, Transkun | 17%, 19% | 8%, 13% |
+
+What it says:
+- **Transkun is the best of the three on every measure**, and averaging it
+  with the others does not help. The converter stays as it is.
+- **On a modern recording of this piano its loudness is close to the
+  truth**: 0.95 note by note, the same in both recordings of each piece
+  (0.96 and 0.95); onsets within 2 ms; the Disklavier curve lands on this
+  piano's own scale (median 119 against Zenph's 111; loudest 1% 43
+  against 51; softest 1% 277 against 273).
+- **The jumps from note to note are the music.** Rachmaninoff's own
+  playing jumps 17% from a note to the one before it in its voice; the
+  transcription 19%. Evening them out would have flattened the playing.
+- **The Goldberg's weak agreement is mostly Zenph's reading of the 1955
+  tape**: the three transcribers agree with one another at 0.92, far more
+  than any of them with Zenph. What remains to gain is in old or poor
+  recordings, where no answer key exists.
+
+Zenph's 2007 Goldberg (Sony Classical's official uploads of the
+re-performance, stereo and binaural, downloaded with the owner's OK to
+the study folder only) is being transcribed for a third comparison.
+Nothing in this study was added to the piano; everything lives in
+`%USERPROFILE%\sepiano\audio\_study`.
+
 ## Later, if wanted
 
 - Upload audio in the app, transcribed by the PC (the PC would need to
