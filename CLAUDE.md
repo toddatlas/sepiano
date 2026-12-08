@@ -1438,4 +1438,12 @@ the Goldberg again, and the other list items in parallel.
   the Pi** (69c3cb1, 2026-12-08 15:15, with the owner's OK, the piano
   idle): a test upload of the CD's Liebesleid (46 MB in 5 s) was analysed
   in 3.2 s (88% heard, loudness 0.76), then deleted.
+- **The first listening test** (2026-12-08; docs/LISTEN.md, "The first
+  listening test"): the owner recorded the listening play list on the
+  iPhone (39 min) and uploaded it in the Listen tab. All 14 tracks and 7
+  pairs found. The transcriptions sound as loud as Zenph's originals
+  (−0.5 to 0.0 dB, the same range), heard alike 0.87–0.93 note by note.
+  The one shortfall: the Étude-tableau Op. 33 No. 2, 17% of its (soft)
+  notes missing, as the CD study had found. Key flags from one recording
+  are not trusted yet; a second recording from the same place is next.
 

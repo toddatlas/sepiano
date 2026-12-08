@@ -189,3 +189,55 @@ figures as on the PC; then deleted.
 microphone on the Pi (step B), the calibration test (C), audio with SE
 recordings (D).
 
+
+## The first listening test (2026-12-08, the owner's iPhone)
+
+The owner played the listening play list (seven pieces, each Zenph's
+`SED133291` original then our transcription of Zenph's CD of it) and
+recorded it in one go with Voice Memos (39 minutes, 129 MB `.m4a`),
+uploaded through Listen → Add a recording. Analysed on the Pi while it
+waited; every figure below is from that result.
+
+- **Lining up:** all 14 tracks found on their own (strength 9 to 31; the
+  play started 32.9 s into the recording). The iPhone's clock and the
+  piano's drifted 58 ms apart over 38 minutes (25 parts per million).
+  Strike times within each piece: median −8 to +5 ms.
+- **The seven pairs** (original against transcription, the notes both
+  have, as heard):
+
+  | Piece | Heard alike | Level | Range (orig / trans) | Original's notes the transcription has |
+  |---|---|---|---|---|
+  | Prelude, Op. 3 No. 2 | 0.89 | −0.4 dB | 21.3 / 21.8 dB | 97% (1,664 of 1,708) |
+  | Daisies | 0.92 | −0.2 dB | 20.3 / 21.1 dB | 97% (723 of 745) |
+  | Liebesleid | 0.92 | −0.5 dB | 22.5 / 22.7 dB | 98% (3,094 of 3,151) |
+  | Flight of the Bumblebee | 0.92 | 0.0 dB | 24.0 / 23.0 dB | 98% (1,297 of 1,325) |
+  | Lullaby, Op. 16 No. 1 | 0.93 | −0.1 dB | 27.0 / 26.9 dB | 99% (1,601 of 1,620) |
+  | Étude-tableau, Op. 33 No. 2 | 0.87 | 0.0 dB | 22.7 / 22.6 dB | **83% (1,194 of 1,446)** |
+  | Gigue (Bach–Rachmaninoff) | 0.91 | 0.0 dB | 20.8 / 20.1 dB | 98% (940 of 958) |
+
+  Half the matched notes are within 1.3 to 1.8 dB of the original's
+  level. For scale: the CD's two recordings of the very same file (other
+  microphones) agreed at 0.83 and 0.7 dB.
+- **What it says:** on this piano the transcriptions sound as loud as the
+  originals, with the same range from soft to loud, and note by note as
+  alike as the measurement can show yet. In all seven pairs the
+  transcription's loudness numbers follow its sound a little better than
+  the original's (0.29 against 0.25 … 0.55 against 0.47): they were
+  measured from this piano's sound.
+- **The one shortfall:** the Étude-tableau in C major, where the
+  transcription leaves out 17% of the original's notes, softer than the
+  rest (median velocity 275 against 164). The CD study had found the same
+  piece weakest (82.5% and 84.0% of its notes found, every other piece
+  93.5 to 98.8%): the app saw on its own what the study had measured.
+- **Keys:** many keys are flagged 3 dB or more from their neighbours, but
+  from one microphone in one place they are not to be trusted yet. Of the
+  three that stood out on the CD, A5 agrees (−4.4 dB), A4 (−0.9) and F♯5
+  (−0.2) do not. Strike times show a trend across the keyboard: about
+  +15 to +25 ms around the middle (C♯3 to A4), −10 to −25 ms from C5 up;
+  the measurement or the piano, to be told apart by a repeat.
+- **Releases and pedal lifts:** too few measured to say anything (2 to 12
+  releases a piece; damper lifts only in the Prelude, about half a
+  second to the ringing stopping, alike in both).
+- **Next for certainty:** the same list recorded again from the same
+  place. Original against original then shows how much the measurement
+  itself varies, and only keys flagged in both recordings are the piano's.
