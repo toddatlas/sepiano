@@ -133,7 +133,13 @@ For converted pieces (MIDI performances, transcriptions, rolls):
   sample, as the owner heard and approved it: its 80 ms lifts are made
   for that speed, and the 80 ms ramps would eat them (`MappedPedalStep`).
 - **It starts from rest** (`GentleStart`): a pedal down at a piece's first
-  sample rises at the gentle rate. **And ends gently** (below).
+  sample rises at the gentle rate. **And ends gently** (below). The
+  piano's own player eases the pedals in at the start of every piece too
+  (0.64 s for a full damper stroke) and eases them to rest on stop,
+  restart, quit and the end (about 0.13 s): only a program error drops
+  them at once (docs/SUITE-PROGRAMS.md, "The player's pedals"). During
+  play it sends the file's values as they are, so the speed limit here is
+  what keeps a binary pedal off the solenoid.
 - It applies everywhere the app plays converted pieces: single pieces,
   albums, play lists, Up next, playing from a point, and the editor's
   previews. The files never change.

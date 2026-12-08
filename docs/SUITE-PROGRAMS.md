@@ -275,6 +275,8 @@ little-endian words):
 | Offset | Steinway B-SE | Used for |
 |-------:|--------------:|----------|
 | 0 | 800 | the performance clock, ticks per second |
+| 2 | 22 | the damper pedal's lead: its commands go this many ticks early (27.5 ms) |
+| 4 | 120 | the soft pedal's lead: 120 ticks (150 ms) early |
 | 6 | 80 | the uniform velocity, when that option is on |
 | 8 | 16 | the velocity offset, when that option is on |
 | 10 | 208 | scales the velocity of a quick re-strike |
@@ -292,9 +294,59 @@ little-endian words):
 | 36 | 512 | scales the release measure |
 | 38, 40 | 2400, 4800 | the release measure's limits: free release, 60-tick, 120-tick |
 | 58–65 | bytes 40 11 10 07 05 02 01 00 | level thresholds |
+| 66–73 | bytes, all 0 here | a pedal offset for each threshold, chosen by the `.kb` header's byte 1 and added to every pedal value (0: pedals as recorded) |
 | 74–89 | 240 256 256 256 256 256 288 480 | the velocity factor (/256) for each threshold |
 
-Words 2 (22) and 4 (120) are not read by `play`, `cal` or `silent`.
+Words 2 and 4 are read by `play` only (they were first noted here as
+unread; corrected 2026-12-08): the damper and soft pedal timelines start
+at minus those ticks (play.exe 06F2 and 07FC, FW#126 negates), so each
+pedal is told ahead of time, for the mechanism to get there.
+
+### The player's pedals (read 2026-12-08)
+
+Read from `play.exe`'s Z80 program and the firmware dump (by a helper,
+checked by hand at the addresses given); nothing was run at the piano.
+
+- **During play: no speed limit.** Two tasks read the pedal files: the
+  damper's (06F2–0781) and the soft pedal's (07FC–088E). For each sample
+  they queue its value, and halfway to the next sample the rounded average
+  of the two (every 4 ticks, 5 ms, for the damper; 8 ticks for the soft
+  pedal), so a jump between samples arrives as two half-jumps; a value is
+  queued only when it changes. The 800 Hz timer interrupt sends each due
+  value straight to FW#24 or #26. Queues: 200 damper events, 100 soft; the
+  "8 s ahead" is the file buffers (800 bytes of `.lp`, 400 of `.sp`).
+- **A ramp at the start of each piece** (0782 for the damper, 088F for
+  the soft pedal): the ramp level starts at 0; while the file's value is
+  above it, the ramp is sent instead and rises 2 per event (a full damper
+  stroke in about 0.64 s, the soft pedal's in 1.28 s); the first time the
+  file is at or below it, it switches off for the rest of the piece. Reset
+  at the start and after Esc, not on resume. A piece starting with its
+  pedals up has none.
+- **Space (stop), 066F:** interrupts off; FW#22 (keys let go gently);
+  the pedals' positions saved (FW#27, #28 → 2416H, 2417H); **FW#29 eases
+  both to rest**, 2 units a millisecond (a full stroke in about 0.13 s);
+  then FW#16 (everything off) and FW#24, #26 with 0; "STOP PLAYING AT
+  TIME=". The clock and the queues stay frozen while stopped.
+- **Space again (resume), 06CA:** "RESUME PLAYING"; **FW#30 eases both
+  pedals back to the saved positions**, then interrupts on and the next
+  queued values play.
+- **Esc (restart, 0447), Enter (quit, 0476) and END OF PERFORMANCE
+  (0419)**: FW#22, **FW#29 (ease to rest)**, FW#16, FW#34, FW#6. The end
+  comes once every queue is empty.
+- **One sudden drop: a program error.** The firmware's PROGRAM ERROR
+  routine (FW#2, BB09) calls FW#16 (all actuators off at once) with no
+  FW#29 first, so "PROGRAM ERROR AT ADDRESS BEDA" drops a held pedal in
+  one step. Not traced: what happens if the link drops mid-piece (the
+  pedals probably stay until the next program's FW#16, at once).
+- `playmidi` has the same stop, resume and quit code; `midiin` eases to
+  rest (FW#29) when it quits. `sustain` moves the dampers 1 unit a
+  millisecond.
+
+So the piano's own player never lets a pedal drop in one step on stop,
+restart, quit or the end, and eases the pedals in at the start of a piece;
+during play it sends the file's values as they are, halved into two steps.
+That is why the app slows converted MIDI pedals itself
+(docs/LIBRARIES.md, "Pedals") and leaves native SE files as recorded.
 
 `setup` edits these six settings, each one byte:
 
@@ -415,7 +467,7 @@ not in the repository (they are Stahnke's code).
 |-------|---------|------|
 | 28H–2FH (in) | FW#3–#15 | key and hammer sensors: `record`, `cal`, `anykey`, `anyham`, and the player's sensor loop (FW#9–#11) |
 | 30H–34H | FW#16–#22 | the actuators. FW#16 sets them up for the key count, 4 keys per group and 5 registers per group, all off. 33H is the register address and 34H the data. Per key: a 2-bit mode and an 8-bit value |
-| 30H, 31H (in), 33H/34H | FW#23–#30 | probably the pedals (two of them, state in D4FDH and D4FEH; `sustain` raises the dampers through FW#24) |
+| 30H, 31H, 33H/34H | FW#23–#30 | the pedals (read 2026-12-08; "The player's pedals" below): FW#23 and #25 read the damper and soft pedal sensors (30H, 31H; `record` reads them every 8 and 16 ticks); FW#24 and #26 set the damper and soft pedal at once (the value to register D4FC+1 or +3, then 1 to +2 or +4), keeping the value commanded in D4FDH and D4FEH; FW#27 and #28 return those; FW#30 moves both toward L (damper) and H (soft) 2 units at a time with a 1 ms wait (FW#130) after each step, both together, and FW#29 is FW#30 to 0, 0. FW#30 is the firmware's only pedal speed limit |
 | 38H–3BH | FW#31, #32, #34, #43 | an 8254-style timer on a 2.048 MHz clock (FW#32 takes a rate in Hz); also the EEPROM write timeout |
 | 3DH | FW#35–#39, #45, #46 | an interrupt-enable register: FW#37 and #38 switch the player's timer interrupt off and on (with FW#143 and #144), FW#35 and #36 another source; FW#39 reads a status bit |
 | 3CH | FW#40, #41 | a raw register, read and written; not identified |

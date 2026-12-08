@@ -1379,17 +1379,25 @@ the Goldberg again, and the other list items in parallel.
     the dampers lift and land at the recorded moment; a pedal the pedal
     map redrew keeps 60 (`MappedPedalStep`, its lifts need it);
   - every converted piece starts its pedals from rest (`GentleStart`), and
-    any piece played from a point does (that start is the app's): before,
-    a held pedal was pressed from rest in one 10 ms step on a seek;
+    any piece played from a point does (that start is the app's). The
+    files said "pressed in one 10 ms step" there, but the player itself
+    eases the pedals in at every start (read 2026-12-08), so the piano
+    never did it;
   - `sepianod compare`'s jitter, `sepianod pedals -mapped -check`: all
     41,484 transcriptions, 10,690 other converted files (ASAP,
     e-Competition, rolls) and MAESTRO's 1,276 within the limits as they
     play; all 1,938 SE
     files on the Desktop too (`SE_CORPUS`).
   **Installed on the Pi** (7c29cdd, 2026-12-07 20:16, with the owner's OK,
-  the piano idle). Still to check at the piano: what the pedals do on
-  Pause, Resume and Restart (the player's own handling), and Tools' MIDI
-  players, which send pedals as the file has them.
+  the piano idle). **The player's own pedal handling, read from its code**
+  (2026-12-08, docs/SUITE-PROGRAMS.md, "The player's pedals"): it eases
+  both pedals to rest (FW#29, 2 units/ms, about 0.13 s a full stroke) on
+  Space, Esc, Enter and the end, eases them back on resume, ramps them in
+  at the start of each piece (0.64 s), sends each sample as it is during
+  play (halved into two steps), and starts the damper 22 ticks and the
+  soft pedal 120 ticks early (section 11 words 2 and 4). Only a program
+  error (BEDA) drops them at once. Tools' MIDI players send pedals as the
+  file has them.
 - **Better loudness from audio, studied** (docs/AUDIO.md, "Better loudness
   from audio: three transcribers"): Transkun, Kong's (ByteDance) and
   Sony's hFT-Transformer, installed apart in
