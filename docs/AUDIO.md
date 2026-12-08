@@ -607,6 +607,26 @@ analysis, this comparison, and the batch scripts) are kept in
 `deploy/windows/study/`; on the PC they run from
 `%USERPROFILE%\sepiano\tools\amt-compare\scripts`.
 
+## What the piano's own recording showed about transcription (2026-12-08)
+
+The first listening test (docs/LISTEN.md, "In depth") played Zenph's
+originals and our transcriptions of Zenph's CD on this piano and
+recorded them. Four consistent problems in the transcriptions, all
+correctable at playback or conversion except the second:
+
+1. Transkun's **soft pedal** is invented: 35% of the Rachmaninoff CD
+   where the files had 0.1%, 43% of the Goldberg where Zenph's Steinway
+   files have none, never at the same moments; and it is heard (duller,
+   a little softer). Every conversion here has it (14–74%).
+2. **Fast repeated notes** on a key still sounding are merged (the
+   Étude-tableau Op. 33 No. 2 loses 17% of its notes). All three
+   transcribers do this.
+3. The **treble** is struck harder than the rest (13–37% from C5 up),
+   heard +0.3 to +1.5 dB; in both CD studies and with all three
+   transcribers.
+4. The **damper** is held longer (lifts 30–55 ms late, presses 10–30 ms
+   early, 10–25% of lifts missed) and always fully down.
+
 ## Later, if wanted
 
 - Upload audio in the app, transcribed by the PC (the PC would need to

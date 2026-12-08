@@ -1,0 +1,36 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"sepiano/se"
+)
+
+// Prints, for the .sp files matching each glob, the share of time the soft
+// pedal is down (>= 128) and how many files use it at all.
+func main() {
+	for _, g := range os.Args[1:] {
+		m, _ := filepath.Glob(g)
+		var down, tot, used int
+		for _, f := range m {
+			p, err := se.Load(f)
+			if err != nil || p.Soft == nil {
+				continue
+			}
+			u := false
+			for _, s := range p.Soft.Samples {
+				tot++
+				if s >= 128 {
+					down++
+					u = true
+				}
+			}
+			if u {
+				used++
+			}
+		}
+		fmt.Printf("%-70s files %3d (using it %3d)  soft pedal down %4.1f%%\n", g, len(m), used, 100*float64(down)/float64(max(tot, 1)))
+	}
+}

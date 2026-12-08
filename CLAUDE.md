@@ -1446,4 +1446,13 @@ the Goldberg again, and the other list items in parallel.
   The one shortfall: the Étude-tableau Op. 33 No. 2, 17% of its (soft)
   notes missing, as the CD study had found. Key flags from one recording
   are not trusted yet; a second recording from the same place is next.
+- **In depth** (same day; docs/LISTEN.md "In depth", docs/AUDIO.md):
+  four consistent transcription problems: Transkun's soft pedal invented
+  (35–72% of the time where Zenph's files have almost none, and heard:
+  duller, a little softer; every audio conversion has it); fast repeated
+  notes merged (all three transcribers); the treble struck 13–37% harder
+  (heard +0.3 to +1.5 dB; in both CD studies); the damper held longer and
+  always full. Timing, chords, balance within chords and overall loudness
+  are as the originals. The iPhone reads contrast about 15–20% small.
+  Scripts: `deploy/windows/study/listen-depth/`.
 

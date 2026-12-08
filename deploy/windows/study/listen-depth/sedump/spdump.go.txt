@@ -1,0 +1,25 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+
+	"sepiano/se"
+)
+
+// Writes {path: [soft pedal samples]} for the given .kb files to stdout.
+func main() {
+	out := map[string][]int{}
+	for _, f := range os.Args[1:] {
+		p, err := se.Load(f)
+		if err != nil || p.Soft == nil {
+			continue
+		}
+		s := make([]int, len(p.Soft.Samples))
+		for i, b := range p.Soft.Samples {
+			s[i] = int(b)
+		}
+		out[f] = s
+	}
+	json.NewEncoder(os.Stdout).Encode(out)
+}

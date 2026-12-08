@@ -20,3 +20,24 @@ librosa); the models are not kept here:
 
 Nothing here adds anything to the piano. `sepianod compare -pairs` does
 the comparing against SE files.
+
+## `listen-depth/`: the first listening test, in depth (2026-12-08)
+
+docs/LISTEN.md, "In depth". From the Listen tab's result (`GET
+/api/v1/listen/{id}`, saved as `ls1.json`), the 14 played pieces
+(`/pieces/{id}/download`, unzipped, each dumped to `dump.json` by
+`sedump/main.go.txt`) and the recording decoded to 22,050 Hz mono
+float (`ffmpeg -i audio.m4a -ac 1 -ar 22050 -f f32le x.f32`). Run with
+the `wav2se` venv's Python (NumPy), in this order:
+
+| Script | What it does |
+|---|---|
+| `pairs.py SCRATCH PIECES` | matches each pair's notes (same key within 60 ms after the shift), joins the files' lengths and pedals; writes `pairs.pkl` |
+| `loudness.py SCRATCH` | loud against soft, by register, within chords, key by key; writes `rows.pkl` |
+| `timing.py SCRATCH` | onsets, chord spread, note lengths, the notes missing, the damper and soft pedal |
+| `softpedal.py SCRATCH F32` | the same notes with the transcription's soft pedal down or up: level and tone (upper partials against the lower) |
+| `sustain.py SCRATCH F32` | the sound's fall after pedal lifts, the quiet and loud moments, the envelopes |
+
+The Go helpers (`sedump/*.go.txt`) are kept as text so the module does
+not build them: copy one to a folder with a `go.mod` that has
+`replace sepiano => <this repository>`.

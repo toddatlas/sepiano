@@ -241,3 +241,67 @@ waited; every figure below is from that result.
 - **Next for certainty:** the same list recorded again from the same
   place. Original against original then shows how much the measurement
   itself varies, and only keys flagged in both recordings are the piano's.
+
+### In depth: what the recording shows about the transcriptions
+
+Asked by the owner ("are there consistent issues … I would expect the
+audio recording to be quite revealing"). The 10,513 notes the pairs
+share, the 14 files themselves, and the recording's sound, compared at
+the same moments of the music (scripts: `deploy/windows/study/listen-depth/`).
+
+**Consistent problems, largest first:**
+
+1. **A soft pedal nobody pressed.** Transkun holds the soft pedal down
+   for long stretches: 45% of Liebesleid and Daisies, 64% of the Gigue,
+   66% of the Bumblebee, 72% of the Lullaby. Zenph's originals use it
+   0–2% of the time, and Zenph's CD was recorded from this piano playing
+   them, so here the truth is known. The recording shows it working:
+   the same notes under it come out duller (upper partials about 2 dB
+   down against the lower ones, compared with the same notes when it is
+   up) and about half a decibel softer, in all six pieces that use it.
+   On the Goldberg, Transkun holds it 43% of the time where Zenph's
+   Steinway files (`SED519960`) have none, never at the same moments.
+   Every audio conversion has it: Gould's Goldberg 44%, WTC Book I 24%,
+   Ligeti 50%, Köln 25%, Paris 14%, the two YouTube pieces 55% and 74%.
+   Kong's and Sony's models give no soft pedal.
+2. **Fast repeated notes merged.** Of the 252 notes the Étude-tableau
+   Op. 33 No. 2 lacks, 94% are quick repeats of a key still sounding
+   (about 0.09 s after the last; C5 131, C♯5 57, D5 48): the shimmering
+   repeated-note figure becomes held notes. Also 82% of Daisies' 22 and
+   half the Bumblebee's 28. Kong (1,201 of 1,446) and hFT (1,162) miss
+   them too.
+3. **The treble a little louder.** In all seven pieces the transcription
+   strikes the top harder, relative to the rest: velocity about 6–14%
+   harder below C5, 13–26% from C5, up to 37% from C6. Heard: −0.2 to
+   −0.7 dB below C4, +0.3 to +0.8 dB from C5, up to +1.5 dB from C6 (the
+   top octave +3 dB on few notes). The same lean is in the CD studies:
+   the Rachmaninoff and Gould's Goldberg, with all three transcribers
+   (9–18 SE steps softer numbers from C5 than in the middle octave): the
+   transcribers', not one recording's.
+4. **The damper held longer, and always fully down.** It agrees with
+   the original 77–96% of the time, but misses 10–25% of the lifts (the
+   Prelude 37 a minute against 50), lifts 30–55 ms late and presses
+   10–30 ms early; Transkun's damper is on or off, so it always goes to
+   255, where Zenph half-pedals (a median depth of 170–190 in four of the
+   pieces). Heard: small. The sound's shape over each piece agrees at
+   0.86–0.97 and its quiet moments within 0.4 dB; after the Prelude's 35
+   clean lifts the sound falls 4.1 dB in 0.3 s against 5.4.
+
+**Not problems:** onsets (median 1–4 ms apart, 99% within 9–16 ms; the
+Étude 33 ms); chords (spread 14 ms against 11; the same note first in
+234 of 260 rolled chords); the balance within chords (the same spread,
+4.3 dB, the top note as prominent); the whole-piece loudness and range;
+note lengths (a few ms shorter); extra notes (0–5 a piece). The
+transcription neither copies nor adds key-by-key differences (its
+per-key lean against the piano's: r −0.27, slope −0.05), so the key
+flags belong to the piano, the room or the microphone, the same for both.
+
+**The iPhone as a measuring instrument.** Against the CD's microphones on
+the same performance (Liebesleid), it shows about 12 dB from the soft
+notes to the loud where the CD shows 14–15: the room lifts the soft
+notes, and contrast reads about 15–20% smaller. Four samples clipped in
+39 minutes. Good enough to compare two plays; a better microphone (step
+B) would read contrast truer. Key flags that alternate between
+neighbours (E5 +11 dB, D♯5 −7.5, C5 −7.7, D6 −7.9) look more like the
+room and shared partials than voicing; the Voicing screen's test notes
+and a second recording will tell.
