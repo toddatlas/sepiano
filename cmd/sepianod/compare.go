@@ -60,8 +60,12 @@ type cmpResult struct {
 	PedalRef, PedalTest   float64 // share of the time the damper is down
 	PedalAgree            float64 // share of the time both agree, down or up
 	JitterRef, JitterTest float64 // median jump in loudness from note to note in a voice (piano.JitterSurvey)
-	velPairs              [][2]int
-	ref, test             []cmpNote // the notes, matched (for -notes)
+	// Damper changes (pedalChanges): the share of the reference's found in
+	// the test, the median offset of presses and releases (ms, above 0
+	// late), the median size of the offsets.
+	PedalFound, PedalPressMs, PedalReleaseMs, PedalAbsMs, PedalExtra float64
+	velPairs                                                         [][2]int
+	ref, test                                                        []cmpNote // the notes, matched (for -notes)
 }
 
 func compareCmd(args []string) int {
@@ -471,6 +475,7 @@ func comparePerfs(pa, pb perfDoc, tol float64, even bool) cmpResult {
 		}
 	}
 	r.PedalRef, r.PedalTest, r.PedalAgree = pedalAgreement(pa, pb, shift, scale)
+	r.PedalFound, r.PedalPressMs, r.PedalReleaseMs, r.PedalAbsMs, r.PedalExtra = pedalChanges(pa, pb, shift, scale)
 	r.ref, r.test = a, b
 	// How much loudness jumps from note to note, each side's matched notes.
 	var ja, jb piano.JitterSurvey
@@ -649,7 +654,7 @@ func pedalAgreement(pa, pb perfDoc, shift, scale float64) (refDown, testDown, ag
 func printComparison(rs []cmpResult) {
 	fmt.Println("track  ref notes  test notes  found  invented  F1    onset ms (median, 90%)  release ms  loudness r  test/ref  octave slips  pedal down ref/test  agree  shift s  title")
 	var tot cmpResult
-	var on, rel, corr, jr, jt []float64
+	var on, rel, corr, jr, jt, pf, pp, pr, pa, px, pg []float64
 	for _, r := range rs {
 		fmt.Printf("%5d  %9d  %10d  %4.0f%%  %7.0f%%  %.2f  %9.0f %9.0f  %10.0f  %10.2f  %8.2f  %12d  %8.0f%% /%4.0f%%  %4.0f%%  %7.2f  %s\n",
 			r.Track, r.Ref, r.Test, 100*r.Recall, 100*(1-r.Precision), r.F1, r.OnsetMedMs, r.OnsetP90, r.ReleaseMedMs,
@@ -663,6 +668,14 @@ func printComparison(rs []cmpResult) {
 		corr = append(corr, r.VelCorr)
 		jr = append(jr, r.JitterRef)
 		jt = append(jt, r.JitterTest)
+		if r.PedalFound > 0 {
+			pf = append(pf, r.PedalFound)
+			pp = append(pp, r.PedalPressMs)
+			pr = append(pr, r.PedalReleaseMs)
+			pa = append(pa, r.PedalAbsMs)
+			px = append(px, r.PedalExtra)
+			pg = append(pg, r.PedalAgree)
+		}
 		tot.velPairs = append(tot.velPairs, r.velPairs...)
 	}
 	p := float64(tot.Matched) / float64(tot.Test)
@@ -672,6 +685,12 @@ func printComparison(rs []cmpResult) {
 	fmt.Printf("Median per track: onset error %.0f ms, release error %.0f ms, loudness correlation %.3f;\n"+
 		"loudness jumps from note to note by %.1f%% in the reference, %.1f%% in the test.\n",
 		quantile(on, 0.5), quantile(rel, 0.5), quantile(corr, 0.5), 100*quantile(jr, 0.5), 100*quantile(jt, 0.5))
+	if len(pf) > 0 {
+		fmt.Printf("Damper changes (median per track): %.0f%% of the reference's found within 300 ms; presses %+.0f ms, releases %+.0f ms (above 0: late); %.0f ms off typically.\n",
+			100*quantile(pf, 0.5), quantile(pp, 0.5), quantile(pr, 0.5), quantile(pa, 0.5))
+		fmt.Printf("  %.0f%% of the test's damper changes have none near in the reference; damper up or down alike %.0f%% of the time.\n",
+			100*quantile(px, 0.5), 100*quantile(pg, 0.5))
+	}
 	// The loudness of matched notes, the test's against the reference's, by
 	// the reference's percentiles: what a curve from the one to the other
 	// would be.
@@ -714,4 +733,85 @@ func abs(x int) int {
 		return -x
 	}
 	return x
+}
+
+// pedalChanges measures when the test's damper changes against the
+// reference's: each time the reference's damper passes the middle (128 of
+// 255, where the dampers leave or meet the strings), going down (a press)
+// or up (a release), the test's nearest pass the same way within 300 ms,
+// on the reference's timeline. It returns the share found and, in ms, the
+// median offset of presses and of releases (above 0: the test is late)
+// and the median size of the offsets; and extra, the share of the test's
+// changes with no reference change the same way within 300 ms.
+func pedalChanges(pa, pb perfDoc, shift, scale float64) (found, pressMs, releaseMs, absMs, extra float64) {
+	cross := func(p perfDoc) (downs, ups []float64) {
+		per := float64(p.DamperPeriod)
+		if per == 0 {
+			per = 8
+		}
+		hz := float64(p.TickHz)
+		if hz == 0 {
+			hz = 800
+		}
+		dt := per / hz
+		for i := 1; i < len(p.Damper); i++ {
+			a, b := float64(p.Damper[i-1]), float64(p.Damper[i])
+			if (a < 128) == (b < 128) {
+				continue
+			}
+			t := (float64(i-1) + (128-a)/(b-a)) * dt
+			if b >= 128 {
+				downs = append(downs, t)
+			} else {
+				ups = append(ups, t)
+			}
+		}
+		return
+	}
+	rd, ru := cross(pa)
+	td, tu := cross(pb)
+	var press, release, abs []float64
+	n := 0
+	match := func(refs, tests []float64, out *[]float64) {
+		for _, r := range refs {
+			n++
+			best, bd := 0.0, 1e9
+			for _, t := range tests {
+				d := (t-shift)/scale - r
+				if math.Abs(d) < bd {
+					best, bd = d, math.Abs(d)
+				}
+			}
+			if bd <= 0.3 {
+				*out = append(*out, 1000*best)
+				abs = append(abs, 1000*bd)
+			}
+		}
+	}
+	match(rd, td, &press)
+	match(ru, tu, &release)
+	if n == 0 {
+		return 0, 0, 0, 0, 0
+	}
+	// The test's changes with nothing near in the reference.
+	lone, tn := 0, 0
+	for _, x := range []struct{ tests, refs []float64 }{{td, rd}, {tu, ru}} {
+		for _, t := range x.tests {
+			tn++
+			near := false
+			for _, r := range x.refs {
+				if math.Abs((t-shift)/scale-r) <= 0.3 {
+					near = true
+					break
+				}
+			}
+			if !near {
+				lone++
+			}
+		}
+	}
+	if tn > 0 {
+		extra = float64(lone) / float64(tn)
+	}
+	return float64(len(press)+len(release)) / float64(n), quantile(press, 0.5), quantile(release, 0.5), quantile(abs, 0.5), extra
 }

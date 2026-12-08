@@ -506,6 +506,26 @@ What it says:
   than any of them with Zenph. What remains to gain is in old or poor
   recordings, where no answer key exists.
 
+**The damper pedal's timing** (`sepianod compare` now reports it: each
+time the reference's damper passes the middle, 128, where the dampers
+leave or meet the strings, the test's nearest pass the same way):
+
+| Damper changes against Zenph's files | found within 0.3 s | presses | releases | typical offset | invented | agree (time) |
+|---|--:|--:|--:|--:|--:|--:|
+| Rachmaninoff (this piano), Transkun | 84% | 12 ms early | 32 ms late | 27 ms | 3% | 94% |
+| Rachmaninoff, Kong | 91% | 11 ms early | 29 ms late | 28 ms | 11% | 94% |
+| Goldberg 2007 (stereo), Transkun | 72% | 11 ms late | 10 ms late | 23 ms | 0% | 98% |
+| Goldberg 1955 tape, Transkun / Kong | 75% / 85% | 13 / 26 ms late | 65 / 66 ms late | 84 / 81 ms | 70% / 75% | 86% / 82% |
+
+On a modern recording Transkun's pedal is right 94–98% of the time and
+almost never invents a change; the light changes it misses are mostly
+brief touches. Its releases come 10–30 ms late (depending on the
+recording; a fixed correction would be a guess) and its presses within
+about 12 ms. Kong finds more changes but invents more: no better overall.
+The 1955 tape's resonance is heard as pedal, by both. (Zenph's files are
+played with the damper 22 ticks early, section 11 word 2, so the pedal's
+sound is where the file puts it.)
+
 Zenph's 2007 Goldberg (Sony Classical's official uploads of the
 re-performance, stereo and binaural, downloaded with the owner's OK to
 the study folder only) is being transcribed for a third comparison.
