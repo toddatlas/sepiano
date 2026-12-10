@@ -379,6 +379,34 @@ itself after 5 s) and the title reading; run it after changing either
 script. The PC's `Convert-YouTube.ps1` was replaced (the old one kept as
 `Convert-YouTube.before-20261209.ps1`).
 
+### Only part of a video (2026-12-10)
+
+The owner: "transcribe only certain portions ... setting the start and
+end time. It should default to all, but allow me to change them."
+- For one video, the details box has **Part: from ... to ...** under the
+  composer, filled in with the whole video (0:00 to its length). Typing
+  other times takes only that stretch: minutes and seconds (1:35),
+  seconds (95) or hours too (1:02:03), with a fraction if wanted (1:35.5).
+  A start past the end, an end past the video or before the start keeps
+  the box open, saying why in red at the top. A playlist has no part
+  (each video whole). From the command line: `-Start 1:35 -End 4:10`.
+- The whole audio is taken into a temporary folder of its own, then cut
+  on the PC to that stretch, to the sample, with 20 ms fades so the cut
+  makes no click (`Cut-Audio`, FFmpeg); only the stretch goes into the
+  album's folder.
+- The track's link records the part, and so does the piece's notes:
+  "Audio from https://www.youtube.com/watch?v=...&t=95s (from 1:35 to
+  4:10)." The link opens the video at the start. Another part of the same
+  video, given the same album and pianist, joins the album as another
+  track; the same part again is not taken twice.
+- Tested (`Test-ConvertBoxes.ps1`, unseen, all 37 checks pass): a part
+  typed is kept, the box left as filled in takes the whole video, an end
+  before the start keeps the box open; times read and written; a part
+  written into a link and read back; a 10-second tone made on the PC cut
+  from 2.5 to 5.5 s comes out 3.0 s. Nothing was downloaded for the test.
+  The PC's `Convert-YouTube.ps1` was replaced (the old one kept as
+  `Convert-YouTube.before-20261210.ps1`).
+
 ## Straight to SE, no MIDI (2026-12-07)
 
 The owner: "We absolutely need to skip MIDI and go directly to SE … if we

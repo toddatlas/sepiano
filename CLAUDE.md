@@ -1620,3 +1620,18 @@ the Goldberg again, and the other list items in parallel.
   CD's pieces from IMSLP PDFs, read by Audiveris, against the exact
   answer key.
 
+## Status (2026-12-10, afternoon: part of a YouTube video)
+
+- **Only part of a video** (the owner: start and end times, "default to
+  all, but allow me to change them"; docs/AUDIO.md, "Only part of a
+  video"): Convert-YouTube's details box has "Part: from ... to ...",
+  filled with the whole video; `-Start`/`-End` on the command line. The
+  whole audio goes to a temporary folder and is cut on the PC to the
+  stretch (`Cut-Audio`, 20 ms fades); the link in the piece's notes says
+  which part and opens the video there, and other parts of one video are
+  other tracks. `Test-ConvertBoxes.ps1`: 37 checks pass, nothing
+  downloaded. Installed on the PC (the old script kept as
+  `Convert-YouTube.before-20261210.ps1`). Not yet tried on a real video.
+- The score research went on in its own session (Rachmaninoff CD scores
+  from IMSLP, read by Audiveris, tested against the exact answer key).
+
