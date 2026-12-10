@@ -1610,4 +1610,13 @@ the Goldberg again, and the other list items in parallel.
   none; more test pieces needed before building it in. The owner also
   suggested Jarrett's Köln and Paris transcriptions: both concerts and
   Schott's edition are under copyright; nothing downloaded.
+- **Jarrett's Paris Concert, human transcriptions** (the owner: "worth a
+  comparison"; downloads approved: two fan PDFs from KeithJarrett.org in
+  `datasets\downloads\jarrett`, and Audiveris 5.11 unpacked, not
+  installed, in `%USERPROFILE%\sepiano\tools\audiveris\app`; docs/AUDIO.md,
+  "Jarrett's Paris Concert"): Audiveris reads the PDFs well; the
+  transcribers wrote 139 notes Transkun lacks, Kong hears 3. They differ
+  from the recording more than Transkun does. Next: the Rachmaninoff
+  CD's pieces from IMSLP PDFs, read by Audiveris, against the exact
+  answer key.
 

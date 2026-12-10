@@ -12,9 +12,9 @@ for line in open(r'C:\Users\todd\sepiano\audio\_study\rach-transkun.pairs',encod
     tr, kb, nj = line.rstrip('\n').split('\t')
     zn=os.path.basename(kb)
     if zn not in Z: tot['no zenph dump']+=1; continue
-    trans=sorted((int(n[2]),float(n[0]),float(n[1]),float(n[3])) for n in json.load(open(nj,encoding='utf-8'))['notes'])
+    trans=sorted(((int(n[2]),float(n[0]),float(n[1]),float(n[3])) for n in json.load(open(nj,encoding='utf-8'))['notes']), key=lambda n:(n[1],n[0]))
     z=[(int(k),on,off,v) for k,on,off,v in Z[zn]]
-    sh=best_shift(trans,z); truth=sorted((k,on+sh,off+sh,v) for k,on,off,v in z)
+    sh=best_shift(trans,z); truth=sorted(((k,on+sh,off+sh,v) for k,on,off,v in z), key=lambda n:(n[1],n[0]))
     m=pair(truth,trans); missed=[truth[i] for i in range(len(truth)) if i not in m]
     tb=collections.defaultdict(list)
     for n in trans: tb[n[0]].append(n)

@@ -107,7 +107,13 @@ def _unfold(ms):
 def read(path):
     """Notes (pitch, onset, length in quarters, and marks), in order, the
     piano's parts together."""
-    root = ET.parse(path).getroot()
+    if path.lower().endswith('.mxl'):
+        import zipfile
+        with zipfile.ZipFile(path) as z:
+            names = [n for n in z.namelist() if n.lower().endswith(('.xml', '.musicxml')) and not n.startswith('META-INF')]
+            root = ET.fromstring(z.read(names[0]))
+    else:
+        root = ET.parse(path).getroot()
     notes = []
     for part in root.findall('part'):
         ms = _measures(part)

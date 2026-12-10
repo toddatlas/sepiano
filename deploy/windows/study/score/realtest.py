@@ -94,12 +94,12 @@ missed_all = 0
 rows = []
 for title, sname, tpath, zname, stem in TRACKS:
     pm = pretty_midi.PrettyMIDI(os.path.join(M, sname + '.mid'))
-    score = sorted((n.pitch, n.start, n.end, 64) for i in pm.instruments for n in i.notes)
+    score = sorted(((n.pitch, n.start, n.end, 64) for i in pm.instruments for n in i.notes), key=lambda n: (n[1], n[0]))
     marks = [{'orn': ['grace'] if n[2] - n[1] < 0.08 else []} for n in score]
-    trans = sorted((int(n[2]), float(n[0]), float(n[1]), float(n[3])) for n in json.load(open(tpath, encoding='utf-8'))['notes'])
+    trans = sorted(((int(n[2]), float(n[0]), float(n[1]), float(n[3])) for n in json.load(open(tpath, encoding='utf-8'))['notes']), key=lambda n: (n[1], n[0]))
     z = [(int(k), on, off, v) for k, on, off, v in Z[zname]]
     sh = best_shift(trans, z)
-    truth = sorted((k, on + sh, off + sh, v) for k, on, off, v in z)
+    truth = sorted(((k, on + sh, off + sh, v) for k, on, off, v in z), key=lambda n: (n[1], n[0]))
     m = pair(truth, trans)
     missed = [truth[i] for i in range(len(truth)) if i not in m]
     found_t = {m[i] for i in m}

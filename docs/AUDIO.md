@@ -904,12 +904,54 @@ mostly wrong; without Kong, the score's notes are mostly the pianist's
 own changes (Rachmaninoff spreads chords, moves hands apart and changes
 octave doublings in his 1928 recording).
 
+(A first version of these scripts handed the notes to the line-up in
+key order rather than time order, so it started at the wrong moment;
+corrected the same day. The final rule's results above are unchanged by
+it; the score alone then adds more wrong notes in the Goldberg, 16 in the
+ornamented Aria, all of them refused by Kong.)
+
 **Not yet enough to build.** The owner's standard: only what improves
 every piece and harms none. Two pieces, 12 notes, is a start, not that
 proof. More test pieces need a recording, its exact notes and its score
 together; the datasets on the PC have notes and scores but no audio. A
 note put back inside a held note must also end the held one (the key
 has to rise to strike again); built into the integration, not tested.
+
+## Jarrett's Paris Concert: human transcriptions as a second opinion (2026-12-10)
+
+The owner: published transcriptions of Jarrett's concerts, "a human doing
+the work by ear ... worth a comparison". Downloaded with the owner's OK
+(kept in `datasets\downloads\jarrett`, never in this repository): two
+fan transcriptions from KeithJarrett.org, "October 17, 1988" by Erik
+Bruchez (3 pages, the first 2 minutes) and an excerpt of "The Wind" by
+Eirik Bakke (2 pages, from 0:36 to about 3:15). The Köln Concert has no
+free file (Schott's authorized edition is sold in print; MuseScore needs
+an account).
+
+**Reading PDF scores.** Audiveris 5.11 (free, open source, from its
+GitHub releases; the owner's OK) unpacked into
+`%USERPROFILE%\sepiano\tools\audiveris\app` without running its
+installer: `Audiveris.exe -batch -export -output DIR FILE.pdf` writes
+compressed MusicXML (`.mxl`, read by `xmlscore.py`) in about 25 s for two
+pages. On "The Wind" it read key signature, clefs and notes right, but
+not the small "8" over the bass clef (the bass sounds an octave higher)
+nor the time signature; both matter only for lining up.
+
+**Lined up with Transkun** (`jarcheck2.py`, `jarbars.py`): "October 17"
+from the start, 78% of the written notes in Transkun's and two thirds of
+Transkun's written; "The Wind" from 0:36, 52% and 42%. Human
+transcriptions of an improvisation simplify: voicings, inner notes,
+rhythms.
+
+**Second opinion** (`jarrestore.py`, the final rule of the real test):
+the transcribers wrote 73 and 66 notes, in places the rule accepts, that
+Transkun lacks; Kong hears a strike begin at only 3 of them (The Wind
+1:06.5 C4, inside a note Transkun held; October 17 0:28.4 G2 and 1:48.3
+G5). Transkun's notes that neither the transcriber wrote nor Kong hears
+begin: 7 and 10, softer than the rest. So these transcriptions mostly
+differ from the recording, not from Transkun: they would not improve the
+converter, and they are not an answer key. The Rachmaninoff CD, whose
+answer key is exact, stays the yardstick.
 
 ## Recording age and dynamic range (the owner, 2026-12-10)
 
