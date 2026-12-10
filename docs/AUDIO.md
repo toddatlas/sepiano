@@ -1051,6 +1051,9 @@ inside a note held (a tie missed), 12 with a note of the key within
 their matched neighbours at the soft end of the loudness around them
 (`addscore.py`), as a second copy, "... (with inner notes from the
 score)", prepared on the PC and checked (6 notes in 0.1 s at most).
+Added to the piano as its own album to compare by ear (the owner: "Add
+it to compare"; `cru9x48j`, its own row): searching "sokolov 117" lists
+it beside the corrected copy (`8x6dnyy5`).
 
 ## Recording age and dynamic range (the owner, 2026-12-10)
 
