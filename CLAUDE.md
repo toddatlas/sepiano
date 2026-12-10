@@ -1515,4 +1515,14 @@ the Goldberg again, and the other list items in parallel.
   changed since the last test. Analysis results are version 2 (each
   damper lift kept), so older recordings are analysed again once.
   Tested with synthetic recordings and in the simulator.
+- **Everything transcribed, from now on too** (the owner: "we've fixed
+  everything prospectively"): the corrections are made as pieces play, on
+  the Pi, for every piece `sepianod audio` makes (old and new: the grade's
+  reason says "(Transkun)", `TestConverterMarksTranskun`); Transkun itself
+  is unchanged. The first new one, Jeremy Denk's Brahms Op. 119 No. 1 from
+  YouTube (2026-12-09), plays its middle at 161 (the old map: 92) with no
+  fortissimo note (the old map: 10), its soft pedal (41%) let up. The
+  converter's reason no longer speaks of the loudness map; the PC's
+  `sepianod.exe` rebuilt (21:30; the old one kept as
+  `sepianod.before-20261209.exe`).
 

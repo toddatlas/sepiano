@@ -305,12 +305,10 @@ func audioCmd(args []string) int {
 		meta := map[string]any{
 			"title": j.title, "album": j.info.Album, "track": j.track, "perf_key": audioPerfKey(j.info, j.track, j.title),
 			"collection": *collection, "captured_on": "Transcribed from audio", "instrument": "Audio transcription",
-			"grade": library.GradeTranscribed,
-			"grade_why": "notes found by software (Transkun) in your own recording's audio, made into SE files directly (no MIDI): " +
-				"the pianist's timing, loudness estimated from the sound (brought to this piano's own by the loudness map), " +
-				"pedals on or off, slowed for this piano as they play; now and then a wrong or missed note",
-			"licence": "Transcribed from your own recording, for your own use",
-			"notes":   first,
+			"grade":     library.GradeTranscribed,
+			"grade_why": transkunWhy,
+			"licence":   "Transcribed from your own recording, for your own use",
+			"notes":     first,
 		}
 		if j.info.Performer != "" {
 			meta["performer"] = j.info.Performer
@@ -425,6 +423,14 @@ const oldAlbumSuffix = " (old conversion, through MIDI)"
 
 // transcribedFrom starts the notes of every piece sepianod audio adds.
 const transcribedFrom = "Transcribed by Transkun on this PC from "
+
+// transkunWhy is the grade's reason on a piece the converter makes. The
+// service knows the piece by "(Transkun)" in it (library.Piece.FromTranskun)
+// and plays it with Transkun's corrections (piano/transkun.go).
+const transkunWhy = "notes found by software (Transkun) in your own recording's audio, made into SE files directly (no MIDI): " +
+	"the pianist's timing; loudness estimated from the sound, on Transkun's own scale, measured against Zenph's files for this piano; " +
+	"pedals on or off, slowed for this piano as they play; put right as they play (no invented soft pedal, the treble as Zenph plays it, " +
+	"the damper on time: Piano, Fit by collection); now and then a wrong or missed note, and a note repeated quickly on one key heard as one"
 
 // collectionPieces lists every piece of a collection on the piano, hidden
 // ones too.
