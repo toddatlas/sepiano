@@ -689,6 +689,71 @@ note above fortissimo. A switch, "Loudness as recorded", keeps the map
 instead. Gould's Goldberg agrees in the middle (85 → 88, 112 → 115) and has
 its loud end softer still (50 → 66), from a 1955 tape.
 
+## Notes the transcribers miss: repeats and trills (2026-12-10)
+
+The owner asked for research into "recovering the quick re-strikes that
+every transcriber misses", with the idea of using the sheet music.
+Scripts: `deploy/windows/study/repeats/` (run with the `amt-compare`
+venv's Python; Zenph's notes dumped with `notesdump.go.txt`).
+
+**What is missed.** Against Zenph's files, on both CDs (the Rachmaninoff,
+recorded on this piano, 26 tracks; Gould's Goldberg, 32), by how soon the
+same key was struck before:
+
+| Same key struck … before | Transkun | Kong | hFT |
+|---|---|---|---|
+| under 0.10 s | 49% found (487 of 996) | 53% | 45% |
+| 0.10 to 0.15 s | 87% | 86% | 83% |
+| 0.15 to 0.20 s | 93% | 90% | 88% |
+| 0.5 s or more | 98% | 96% | 97% |
+
+(the Rachmaninoff; the Goldberg has almost no such repeats). No
+transcriber does better: changing transcriber does not help.
+
+**What they are.** Of the quick repeats missed, most are **trills**: two
+neighbouring keys alternating. The Étude-tableau Op. 33 No. 2's 448
+missed notes of this kind are a pianissimo trill, C5 and C♯5 each struck
+every 0.09 s (22 notes a second), at velocity 275 (as soft as the piano's
+own files go); Transkun catches a few C♯5s and almost no C5s. Daisies:
+31 more. Repeats of one key matter mostly in Mendelssohn's Scherzo (76),
+Liebesfreud (25) and the Moment musical (24). The other misses (about
+1,400) are soft notes inside dense, fast passages.
+
+**Why the sound cannot give them back.** At the true moment of a missed
+re-strike the key's partials rise 0.6 dB (median) against 2.3 dB for the
+notes found; in the trill passage the keys' sound shows no more 6–16 Hz
+pulsing than in passages without a trill. Two detectors were tried and
+scored against Zenph's files:
+- a fresh attack at the key's partials inside or between its notes (no
+  other note sharing them starting then): at most 1% of what it added
+  was right;
+- completing a figure (a gap of twice the key's quick step holds a
+  missed strike): 14% right, 10% of the missed repeats found.
+Neither is usable. The notes are nearly silent in the recording: soft
+strikes of strings that are still sounding, under the pedal.
+
+**The way that can work: the score** (the owner's idea). A trill or a
+repeated note is written in the score; the recording gives the timing
+and loudness around it. Plan, not built:
+1. a public-domain machine-readable score for the piece (ASAP's 235
+   MusicXML scores are on the PC already; Mutopia, KernScores and the
+   PDMX collection hold many more; IMSLP's PDFs only through optical
+   reading, less reliable);
+2. the score lined up with the transcription (as `align/` lines a piece
+   up within a set);
+3. a written note the transcription lacks put back where its neighbours
+   place it, at their loudness, when the recording does not contradict
+   it (some sound at the key then); a written trill played at the speed
+   the transcription's own notes show; restored notes marked, with a
+   switch to hear without them.
+The owner's caution stands: a performer may not play as written (a
+trill's speed and its first note, an ornament left out). Only what is
+written and not contradicted would be added, at the performer's timing;
+dynamics from the recording, not the markings. No machine-readable score
+of the Rachmaninoff CD's pieces is on the PC yet, so the first test needs
+one (the Étude-tableau Op. 33 No. 2, published 1914, is in the public
+domain).
+
 ## Later, if wanted
 
 - Upload audio in the app, transcribed by the PC (the PC would need to

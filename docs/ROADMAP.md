@@ -652,9 +652,15 @@ then tried by them:
 - [ ] **Cool-running playback** (idea 2 above): keys let go early under
       a full damper pedal, for less solenoid heat and wear; a switch, off
       until heard.
-- [ ] **Repeated notes in transcriptions**: a detector for a key struck
-      again while it still sounds (the Étude-tableau lost 17% of its
-      notes), measured against the CD studies' answer keys.
+- [x] **Repeated notes in transcriptions** (researched 2026-12-10;
+      docs/AUDIO.md, "Notes the transcribers miss"): mostly a pianissimo
+      trill, nearly silent in the recording; detectors from the sound
+      alone do not work. Next, if the owner chooses: restoring written
+      notes from the score.
+- [ ] **Notes from the score**: a public-domain score lined up with the
+      transcription; written notes the transcription lacks (trills,
+      repeats, soft inner notes) put back at the performer's timing when
+      the recording does not contradict them, marked and switchable.
 - [ ] **Storage**: the research below, with a recommendation.
 
 Waiting for the owner: a second recording of the listening play list

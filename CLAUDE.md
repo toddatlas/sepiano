@@ -1567,4 +1567,12 @@ the Goldberg again, and the other list items in parallel.
   recording analysed again in 43 s, as it played then (hammer speed +7 to
   +37% by register, the soft pedal down 45 to 73% in five pieces), its
   `played.*` kept.
+- **Repeated notes, researched** (the owner, same night; docs/AUDIO.md,
+  "Notes the transcribers miss: repeats and trills"): every transcriber
+  finds about half the notes struck within 0.1 s of the same key's last;
+  most of these are a pianissimo trill (the Étude-tableau's 448 missed),
+  nearly silent in the recording (0.6 dB at the key). Two detectors from
+  the sound were scored against Zenph's files and failed (1% and 14%
+  right). The score is the way (the owner's idea); planned, not built:
+  `deploy/windows/study/repeats/`.
 
