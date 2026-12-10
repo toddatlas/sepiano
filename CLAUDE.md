@@ -1502,4 +1502,5 @@ the Goldberg again, and the other list items in parallel.
   Rachmaninoff CD), so the owner's transcriptions now take
   `piano.TranskunVelocity` instead of their collection's map (a fourth
   switch, "Loudness as recorded"): 23 fortissimo notes become 1
-  (docs/AUDIO.md).
+  (docs/AUDIO.md). Installed 36db958 (21:13, with the owner's OK, the
+  piano idle); 114 pieces covered.
