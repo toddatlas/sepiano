@@ -1525,4 +1525,15 @@ the Goldberg again, and the other list items in parallel.
   converter's reason no longer speaks of the loudness map; the PC's
   `sepianod.exe` rebuilt (21:30; the old one kept as
   `sepianod.before-20261209.exe`).
+- **The pianist's name from YouTube** (the owner: names typed in the box
+  seemed lost): the boxes keep every field (`Test-ConvertBoxes.ps1`, run
+  unseen); the Brahms's pianist field had been left at the channel's name.
+  Convert-YouTube now reads "X performs/plays Composer 'Piece'" titles and
+  marks a channel-name pianist in yellow (docs/AUDIO.md); installed on the
+  PC. A first run of that test showed its box on the owner's screen with
+  an error (the owner pressed Continue); the test's box is now invisible
+  and closes itself.
+- **Installed on the Pi** (f7d493c, 2026-12-09 21:32, the owner's OK "when
+  it's free", after two idle minutes): the calibration test and the
+  converter's new reason.
 

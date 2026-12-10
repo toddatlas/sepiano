@@ -74,6 +74,24 @@ function Clean-Artist([string]$s) {
     return ($s -replace '\s+-\s+Topic$', '').Trim()
 }
 
+# Read-Title reads a video title that names its pianist, as concert
+# channels write them: "Jeremy Denk Performs Brahms 'Intermezzo in B minor,
+# Op 119, No 1'", "Yuja Wang plays Chopin: Ballade No. 1". It gives the
+# pianist, the composer and the piece, or $null when the title does not
+# read that way.
+function Read-Title([string]$t) {
+    if (-not $t) { return $null }
+    $q = "['""\u2018\u2019\u201C\u201D]"
+    $m = [regex]::Match($t, "^\s*(?<p>[^:|]+?)\s+(?:performs|plays|play|perform)\s+(?<c>[^:|'""\u2018\u201C]+?)\s*(?::|\s-\s|\s\u2013\s)?\s*$q(?<w>[^'""\u2019\u201D]+)$q\s*$", 'IgnoreCase')
+    if (-not $m.Success) {
+        $m = [regex]::Match($t, "^\s*(?<p>[^:|]+?)\s+(?:performs|plays|play|perform)\s+(?<c>[^:|]+?)\s*(?::|\s-\s|\s\u2013\s)\s*(?<w>.+?)\s*$", 'IgnoreCase')
+    }
+    if (-not $m.Success) { return $null }
+    $p = $m.Groups['p'].Value.Trim(); $c = $m.Groups['c'].Value.Trim(); $w = $m.Groups['w'].Value.Trim()
+    if ($p.Split(' ').Count -gt 4 -or $c.Split(' ').Count -gt 3 -or -not $w) { return $null }
+    return @{ performer = $p; composer = $c; title = $w }
+}
+
 function Ask-Link {
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -AssemblyName System.Drawing
@@ -133,6 +151,12 @@ function Confirm-Details($info, [string]$status) {
     $tAlbum = & $add 'Album' $info.album
     $tPerf = & $add 'Pianist' $info.performer
     $tComp = & $add 'Composer' $info.composer
+    # A pianist that is only the channel's name is marked, to be checked.
+    if ($script:PerformerIsChannel) {
+        $tPerf.BackColor = [Drawing.Color]::FromArgb(255, 243, 176)
+        $msg.Text = $status + "  The pianist shown is the YouTube channel's name: type the pianist's own."
+        $tPerf.Add_TextChanged({ $tPerf.BackColor = [Drawing.SystemColors]::Window }.GetNewClosure())
+    }
     $lt = New-Object Windows.Forms.Label
     $lt.Text = "Titles, one a line ($(@($info.tracks).Count) tracks):"; $lt.Location = New-Object Drawing.Point(12, ($script:cy + 2)); $lt.Size = New-Object Drawing.Size(500, 24)
     $f.Controls.Add($lt); $script:cy += 28
@@ -221,6 +245,19 @@ if ($isList -and $j.entries) {
     $artist = if ($j.artist) { $j.artist } elseif ($j.creator) { $j.creator } else { $j.channel }
     $info.performer = Clean-Artist (($artist -split ',')[0])
     $info.tracks = @($(if ($j.track) { $j.track } else { $j.title }))
+    if (-not ($j.artist -or $j.creator)) {
+        # No artist named: the channel's name is no pianist's, unless the
+        # title says who plays ("Jeremy Denk Performs Brahms '...'").
+        $read = Read-Title $j.title
+        if ($read) {
+            $info.performer = $read.performer
+            $info.composer = $read.composer
+            $info.tracks = @($read.title)
+            $info.album = "$($read.composer): $($read.title)"
+        } elseif ($j.channel -and -not ($j.channel -match '\s-\sTopic$')) {
+            $script:PerformerIsChannel = $true
+        }
+    }
     $info.sources = @($(if ($j.webpage_url) { $j.webpage_url } else { $Url }))
     if ($j.release_year) { $info.year = [string]$j.release_year }
 }
@@ -228,7 +265,7 @@ if ($isList -and $j.entries) {
 $info.album = ($info.album -replace '\s{2,}', ' ').Trim()
 $info.tracks = @($info.tracks | ForEach-Object { ($_ -replace '\s{2,}', ' ').Trim() })
 if ($Album) { $info.album = $Album }
-if ($Performer) { $info.performer = $Performer }
+if ($Performer) { $info.performer = $Performer; $script:PerformerIsChannel = $false }
 if ($Composer) { $info.composer = $Composer }
 $n = @($info.tracks).Count
 if ($n -eq 0) { Say 'This link holds no videos.'; Done 1 }
@@ -240,6 +277,7 @@ if (-not $NoConfirm) {
     if (-not (Confirm-Details $info $status)) { Say 'Cancelled: nothing taken.'; Done 1 }
 }
 if (-not $info.album) { $info.album = 'YouTube ' + (Get-Date -Format 'yyyy-MM-dd HH.mm') }
+Say "Saving as: pianist '$($info.performer)', composer '$($info.composer)', album '$($info.album)'"
 
 $folderName = if ($info.performer) { Safe-Name "$($info.performer) - $($info.album)" } else { Safe-Name $info.album }
 $dir = Join-Path $Store $folderName

@@ -359,6 +359,26 @@ to be used sparingly: YouTube's terms do not allow downloading.
   `Install-AudioTools.ps1`). YouTube changes often; when it stops working:
   `winget upgrade yt-dlp.yt-dlp`.
 
+### The pianist's name from YouTube (2026-12-09)
+
+Jeremy Denk's Brahms came onto the piano with "WQXR" (the channel) as its
+pianist. The box keeps whatever is typed in any field (checked: both
+converters' boxes, every field, `deploy/windows/Test-ConvertBoxes.ps1`), and
+the details file showed the album and composer as typed; the pianist field
+had been left as the box filled it in, from the channel's name. So:
+- a video with no artist named takes the pianist, composer and piece from
+  its title when the title says who plays ("Jeremy Denk Performs Brahms
+  'Intermezzo in B minor, Op 119, No 1'", "Yuja Wang plays Chopin: Ballade
+  No. 1"; `Read-Title`), and leaves titles that do not alone;
+- otherwise a pianist that is only the channel's name is shown in yellow,
+  with "type the pianist's own" above it, until it is changed;
+- the window says what is saved ("Saving as: pianist …").
+
+`Test-ConvertBoxes.ps1` runs both boxes unseen (transparent, closing
+itself after 5 s) and the title reading; run it after changing either
+script. The PC's `Convert-YouTube.ps1` was replaced (the old one kept as
+`Convert-YouTube.before-20261209.ps1`).
+
 ## Straight to SE, no MIDI (2026-12-07)
 
 The owner: "We absolutely need to skip MIDI and go directly to SE … if we
