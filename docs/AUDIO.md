@@ -754,6 +754,61 @@ of the Rachmaninoff CD's pieces is on the PC yet, so the first test needs
 one (the Étude-tableau Op. 33 No. 2, published 1914, is in the public
 domain).
 
+## Notes from the score: first results (2026-12-10)
+
+The owner: "Yes, start it". Scripts: `deploy/windows/study/score/` (the
+`amt-compare` venv's Python: pretty_midi, librosa).
+
+**The test, with nothing downloaded.** ASAP (on the PC) holds 235 scores
+and 1,067 recorded performances of them (MAESTRO's: every note the
+pianist played). Transkun's misses were measured as a model on the
+Rachmaninoff CD (`dropmodel.json`: by kind and softness; the softest
+quarter of notes: trill notes 51% missed, quick repeats 19%, after a
+short gap 14%, others 6%; the loudest quarter: 0 to 13%), applied to 120
+performances (3,283 notes dropped of 126,556, 2.6%), then put back from
+the score and scored against what was dropped.
+
+**Lining the score up.** Matching notes by a running time map found only
+64% of the written notes in the playing; dynamic time warping on onset
+piano rolls (librosa) finds 97.5% (a typical performance 98.4%), in 0.3 s
+a piece. The scores and the playing agree closely; the 2.5% that do not
+are mostly the score files' own: notes held over by a tie written as a
+second note (51%), grace notes and ornaments (21%); then the pianist's
+timing (5%) and notes played elsewhere or not at all (23%).
+
+**Putting notes back** (a written note the transcription lacks, placed
+between its matched neighbours; not beside an unmatched note of its key
+within 0.25 s, which is it played early or late; tie-like and grace
+notes skipped):
+
+| Rule | Added | Right | Dropped notes recovered |
+|---|---|---|---|
+| neighbours only | 4,981 | 56% | 86% |
+| + chord-mates or the key's neighbours found | 3,432 | 63% | 66% |
+| + no tie-like or grace notes | 2,341 | **80%** | 57% |
+| the same, without the neighbours rule | 2,930 | 79% | 71% |
+
+Right ones land 9 ms (median) from where the pianist played them. By
+kind: soft notes in dense passages 64 to 80% recovered, notes after a
+short gap 54 to 66%; **trills and the fastest repeats almost none**: the
+score files hold a trill as one note with its sign, and the tie rule
+skips real repeats.
+
+**What it needs next.**
+1. The scores as MusicXML, not their MIDI: ties, grace notes and trill
+   signs are marked there (ASAP has them), so tied notes are never struck
+   again, real repeats are kept, and a written trill is played out at the
+   speed the transcription's own notes show. Testable on ASAP as above.
+2. A real test with a recording: a piece with Zenph's notes, its CD and a
+   score. The Goldberg has the first two; the Open Goldberg Variations'
+   score is public domain (CC0) but its editable files are on
+   MuseScore.com (an account; reported damaged from variation 26). The
+   Étude-tableau's score is a PDF (IMSLP, Musopen): optical reading first.
+   The recording should then confirm each restored note (some sound at
+   its key), which the simulation cannot.
+3. Then into the converter, for pieces whose score is found: restored
+   notes marked, with a switch.
+
 ## Later, if wanted
 
 - Upload audio in the app, transcribed by the PC (the PC would need to

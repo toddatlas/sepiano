@@ -1575,4 +1575,13 @@ the Goldberg again, and the other list items in parallel.
   the sound were scored against Zenph's files and failed (1% and 14%
   right). The score is the way (the owner's idea); planned, not built:
   `deploy/windows/study/repeats/`.
+- **Notes from the score, started** (the owner: "Yes, start it";
+  docs/AUDIO.md, "Notes from the score: first results"): Transkun's
+  misses as a model (from the Rachmaninoff CD) applied to 120 of ASAP's
+  performances and put back from ASAP's scores: dynamic time warping lines
+  the score up (97.5% of written notes found in the playing); with ties
+  and grace notes skipped, 80% of the notes put back are right, 57 to 71%
+  of the dropped come back, 9 ms from where they were played. Trills and
+  fast repeats need MusicXML next; a real test needs a score for a CD
+  piece with Zenph's notes. Scripts: `deploy/windows/study/score/`.
 

@@ -661,6 +661,10 @@ then tried by them:
       transcription; written notes the transcription lacks (trills,
       repeats, soft inner notes) put back at the performer's timing when
       the recording does not contradict them, marked and switchable.
+      Started 2026-12-10 (docs/AUDIO.md, "Notes from the score: first
+      results"): on ASAP's scores and performances, 80% of the notes put
+      back are right and 57 to 71% of the dropped come back; trills and
+      repeats wait for MusicXML (ties, trill signs), then a real test.
 - [ ] **Storage**: the research below, with a recommendation.
 
 Waiting for the owner: a second recording of the listening play list
