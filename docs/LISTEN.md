@@ -369,3 +369,52 @@ the first), Add its recording.
 and the iPhone, so they matter most from one test to the next, from the
 same place.
 
+## In depth, in the app (2026-12-09)
+
+What was worked out by hand from the first listening test (above, "In
+depth") is now part of every analysis (`listen/depth.go`), for each pair
+found (an original and its transcription):
+- **notes**: the original's notes the transcription lacks, the share of
+  them that strike a key again within 0.2 s, how much softer they were
+  asked; the transcription's extra notes;
+- **timing**: half and nine in ten of the matched notes' onsets; each
+  one's chords, first note to last;
+- **loudness by register** (below C4, C4 to B4, C5 to B5, C6 up): heard,
+  beyond the pair's overall difference, and hammer speed asked;
+- **chords**: their notes' spread around the chord's level, the top note
+  over the rest;
+- **tone**: each note's upper partials (4 to 10) against the lower (1 to
+  3), 20 to 113 ms after its strike (`noteTone`, a Goertzel filter at each
+  partial: no more spectrum kept), the transcription against the
+  original from C3 to C6, and again where its soft pedal was down; each
+  soft pedal's share of the time;
+- **the sound over time**: how alike the level is (a value every 20 ms),
+  the quiet and loud moments, and how far it falls in 0.3 s after the
+  original's damper lifts.
+
+The result page's pairs open to these in words, with the pairs together
+at the top ("Across the 7 pairs"). On the owner's recording of 8 December
+(`sepianod listen-check` on the PC, the files as they played then) it
+finds what the hand analysis found: the Étude-tableau's 252 missing notes,
+94% quick repeats (Daisies 82%, the Bumblebee 50%); the treble louder in
+every pair (C5 to B5 +0.2 to +0.8 dB, C6 up to +1.5 dB); the notes under
+the transcriptions' soft pedal 1.4 to 1.8 dB duller; the sound alike 0.92
+to 0.97; after the Prelude's 35 clean lifts the transcription's sound
+falling 0.7 dB in 0.3 s against the original's 3.1.
+
+**What played is kept with the recording.** A recording was checked
+against the pieces as they play now, so after playback changed (the
+corrections of 2026-12-09) the recording of 8 December was being checked
+against performances it never heard. Now the joined performance and its
+tracks are kept with the recording at its first analysis
+(`listen/ID/played.*`, small, in the data backups) and used every time
+after; a recording added before the corrections began (2026-12-09 20:45
+EST, `transkunFixesSince`) is worked out as the pieces played then (their
+collection's loudness map, no corrections). `TestListenKeepsWhatPlayed`.
+Analysis results are version 3, so every recording is analysed once more.
+
+Tested: `listen/depth_test.go` (a piece and its "transcription" without
+its quick repeats, its treble asked 43% harder: every repeat missing, the
+treble +3 dB heard and +43% asked, nothing else), and in the simulator
+with the owner's real recording (each pair opening on a phone).
+

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +17,7 @@ import (
 	"sepiano/deck"
 	"sepiano/library"
 	"sepiano/listen"
+	"sepiano/piano"
 	"sepiano/se"
 )
 
@@ -194,13 +196,51 @@ func (s *Server) whatIDs(w listen.What) ([]string, string, error) {
 	return nil, "", httpError{400, "say what was playing: kind piece, album or playlist, and its id"}
 }
 
-// expected builds what the piano was told to play: the pieces joined as
-// they play (with playback's corrections, fits and pedal limits), and
-// their places.
-func (s *Server) expected(w listen.What) (listen.Expected, error) {
+// transkunFixesSince is when the corrections for the owner's
+// transcriptions began to play (installed 2026-12-09 20:45 EST): a
+// recording added before it is checked against the transcriptions as they
+// played then, on their collection's loudness map, uncorrected.
+var transkunFixesSince = time.Date(2026, 12, 10, 1, 45, 0, 0, time.UTC)
+
+// expectedFor is what played when rec was recorded: kept with the
+// recording from its first analysis, so it never changes after; worked out
+// (and kept) the first time.
+func (s *Server) expectedFor(rec listen.Recording) (listen.Expected, error) {
+	ls := s.listening()
+	base, tracksPath := ls.store.Played(rec.ID)
+	if b, err := os.ReadFile(tracksPath); err == nil {
+		var tracks []listen.Track
+		if err := json.Unmarshal(b, &tracks); err == nil {
+			if perf, err := se.Load(base); err == nil {
+				return listen.FromPerformance(perf, tracks), nil
+			}
+		}
+	}
+	var change func(*piano.Loudness)
+	if rec.Added.Before(transkunFixesSince) {
+		change = func(l *piano.Loudness) {
+			l.Audio = piano.AudioFix{SoftKept: true, TrebleKept: true, DamperKept: true, MapKept: true}
+		}
+	}
+	ex, perf, err := s.expectedWith(rec.What, s.playFixWith(change))
+	if err != nil {
+		return ex, err
+	}
+	if err := perf.Save(base); err == nil {
+		if b, err := json.Marshal(ex.Tracks); err == nil {
+			os.WriteFile(tracksPath, b, 0o644)
+		}
+	}
+	return ex, nil
+}
+
+// expectedWith builds what the piano is told to play: the pieces joined
+// as they play (with fix: playback's corrections, fits and pedal limits),
+// and their places.
+func (s *Server) expectedWith(w listen.What, fix library.Fix) (listen.Expected, *se.Performance, error) {
 	ids, title, err := s.whatIDs(w)
 	if err != nil {
-		return listen.Expected{}, err
+		return listen.Expected{}, nil, err
 	}
 	if w.Start > 0 && w.Start < len(ids) {
 		ids = ids[w.Start:]
@@ -211,20 +251,20 @@ func (s *Server) expected(w listen.What) (listen.Expected, error) {
 	}
 	work := filepath.Join(base, "work")
 	if err := os.MkdirAll(work, 0o755); err != nil {
-		return listen.Expected{}, err
+		return listen.Expected{}, nil, err
 	}
 	dir, err := os.MkdirTemp(work, "listen-")
 	if err != nil {
-		return listen.Expected{}, err
+		return listen.Expected{}, nil, err
 	}
 	defer os.RemoveAll(dir)
-	parts, _, err := s.Lib.Join(ids, dir, "q", title, s.playFix())
+	parts, _, err := s.Lib.Join(ids, dir, "q", title, fix)
 	if err != nil {
-		return listen.Expected{}, err
+		return listen.Expected{}, nil, err
 	}
 	perf, err := se.Load(filepath.Join(dir, "q"))
 	if err != nil {
-		return listen.Expected{}, err
+		return listen.Expected{}, nil, err
 	}
 	tracks := make([]listen.Track, len(parts))
 	for i, p := range parts {
@@ -234,7 +274,7 @@ func (s *Server) expected(w listen.What) (listen.Expected, error) {
 		}
 		tracks[i] = t
 	}
-	return listen.FromPerformance(perf, tracks), nil
+	return listen.FromPerformance(perf, tracks), perf, nil
 }
 
 func (s *Server) reanalyseListen(w http.ResponseWriter, r *http.Request) {
@@ -373,7 +413,7 @@ func (s *Server) analyseOne(id string) {
 		ls.store.Update(id, func(r *listen.Recording) { r.Status, r.Error = listen.Failed, err.Error() })
 	}
 	t0 := time.Now()
-	ex, err := s.expected(rec.What)
+	ex, err := s.expectedFor(rec)
 	if err != nil {
 		failWith(err)
 		return

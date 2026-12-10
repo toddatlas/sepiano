@@ -2167,7 +2167,13 @@ components:
         rise r, strike s and release re (ms; -1000 not measured), heard h),
         curve ([recording seconds, dB]), pairs ([{a, b, compare}]), heard,
         loudness. Tracks also list each damper lift measured (`lifts`:
-        [{at, ms}]). A recording of the calibration test has `calibration`:
+        [{at, ms}]); each note its tone `b` (upper partials against the
+        lower, dB); each pair its `depth` (missing, missing_repeats,
+        missing_softer_pct, extra, onset_ms, onset90_ms, chord_ms_a/b,
+        registers [{name, n, level_db, speed_pct}], balance_a/b_db,
+        top_a/b_db, tone_db, tone_soft_db, tone_soft_n, soft_a/b, sound,
+        quiet_db, loud_db, fall_a/b_db, falls). What played is kept with the
+        recording at its first analysis. A recording of the calibration test has `calibration`:
         version, levels, names, keys (88: heard, level and even (dB, against
         the neighbours) at each loudness, even_db, slope (dB a doubling of
         hammer speed), strike, strike_ms, strike_off, release_ms,

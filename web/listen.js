@@ -326,14 +326,37 @@ export function listenResultScreen(root, params, ui) {
   function pairsCard(rec, res) {
     return h('section', { class: 'card' },
       h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Pairs: the same piece twice')),
-      h('p', { class: 'muted small' }, 'Tracks found to be the same performance (a Zenph original and its transcription), compared note by note as heard: how alike their loudness sounded (1 is the same), the level between them, each one’s range from its softest to its loudest notes.'),
+      h('p', { class: 'muted small' }, 'Tracks found to be the same performance (a Zenph original and its transcription), compared note by note as heard: how alike their loudness sounded (1 is the same), the level between them, each one’s range from its softest to its loudest notes. Open a pair for the rest: notes missing, timing, loudness by register, chords, tone, the sound over time.'),
+      acrossPairs(res),
       h('ul', { class: 'list', role: 'list' }, res.pairs.map((p) => {
         const c = p.compare;
-        return h('li', { class: 'row' },
-          h('a', { class: 'row-main', href: compareHref(rec.id, p.a, rec.id, p.b) },
-            h('span', { class: 'row-title' }, `${p.a + 1}. ${res.tracks[p.a].title}  ↔  ${p.b + 1}. ${res.tracks[p.b].title}`),
-            h('span', { class: 'row-sub' }, `heard alike ${num(c.level)} · level ${signed(c.level_diff_db, 1, ' dB')} · range ${num(c.range_a_db, 1)} / ${num(c.range_b_db, 1)} dB · ${c.matched.toLocaleString()} notes matched (files alike ${num(c.files_alike)})`)));
+        const missing = p.depth ? p.depth.missing : c.notes_a - c.matched;
+        return h('li', { class: 'row pair-row' },
+          h('details', { class: 'pair-details' },
+            h('summary', null,
+              h('span', { class: 'row-title' }, `${p.a + 1}. ${res.tracks[p.a].title}  ↔  ${p.b + 1}. ${res.tracks[p.b].title}`),
+              h('span', { class: 'row-sub' }, `heard alike ${num(c.level)} · level ${signed(c.level_diff_db, 1, ' dB')} · range ${num(c.range_a_db, 1)} / ${num(c.range_b_db, 1)} dB · ${c.matched.toLocaleString()} of ${c.notes_a.toLocaleString()} notes matched${missing ? ` (${pct(missing / Math.max(1, c.notes_a))} missing)` : ''}`)),
+            p.depth ? depthList(p.depth, c) : h('p', { class: 'muted small' }, 'Analyse again for the rest.'),
+            h('a', { class: 'small', href: compareHref(rec.id, p.a, rec.id, p.b) }, 'Key by key between them')));
       })));
+  }
+
+  // acrossPairs: the pairs' figures together (medians), in a few lines.
+  function acrossPairs(res) {
+    const ds = res.pairs.map((p) => p.depth).filter(Boolean);
+    if (ds.length < 2) return null;
+    const med = (xs) => { const v = xs.filter(Number.isFinite).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : NaN; };
+    const missing = ds.reduce((a, d) => a + d.missing, 0);
+    const reps = ds.reduce((a, d) => a + d.missing * d.missing_repeats, 0);
+    const notes = res.pairs.reduce((a, p) => a + p.compare.notes_a, 0);
+    const reg = (name) => med(ds.map((d) => { const r = (d.registers || []).find((x) => x.name === name); return r ? r.level_db : NaN; }));
+    const lines = [
+      `Notes: ${missing.toLocaleString()} of the originals’ ${notes.toLocaleString()} missing (${pct(missing / Math.max(1, notes))})${missing ? `, ${pct(reps / missing)} of them a key struck again within 0.2 s` : ''}.`,
+      `Loudness by register, the transcriptions against the originals: ${['Below C4', 'C4 to B4', 'C5 to B5', 'C6 up'].map((n) => `${n} ${signed(reg(n), 1, ' dB')}`).join(' · ')}.`,
+      `Tone: ${signed(med(ds.map((d) => d.tone_db)), 1, ' dB')} (more is brighter)${ds.some((d) => d.tone_soft_n) ? `; under the transcriptions’ soft pedal ${signed(med(ds.filter((d) => d.tone_soft_n).map((d) => d.tone_soft_db)), 1, ' dB')}` : ''}.`,
+      `The sound over time alike ${num(med(ds.map((d) => d.sound)))}; onsets within ${Math.round(med(ds.map((d) => d.onset_ms)))} ms for half the notes.`,
+    ];
+    return h('div', { class: 'across-pairs small' }, h('strong', null, `Across the ${ds.length} pairs`), h('ul', null, lines.map((l) => h('li', null, l))));
   }
 
   function tracksCard(rec, res) {
@@ -495,6 +518,25 @@ function calChangeWords(x) {
   if (Math.abs(x.strike_ms) >= 10) out.push(`hammer ${Math.abs(Math.round(x.strike_ms))} ms ${x.strike_ms > 0 ? 'later' : 'earlier'}`);
   if (Math.abs(x.release_ms) >= 30) out.push(`damper ${Math.abs(Math.round(x.release_ms))} ms ${x.release_ms > 0 ? 'slower' : 'quicker'}`);
   return out.join(', ');
+}
+
+// depthList: one pair's figures in words (listen/depth.go).
+function depthList(d, c) {
+  const { h } = U;
+  const items = [];
+  items.push(`Notes: ${d.missing ? `${d.missing.toLocaleString()} of the original’s ${c.notes_a.toLocaleString()} missing (${pct(d.missing / Math.max(1, c.notes_a))}), ${pct(d.missing_repeats)} of them a key struck again within 0.2 s, asked ${Math.abs(Math.round(d.missing_softer_pct))}% ${d.missing_softer_pct >= 0 ? 'softer' : 'louder'} than the rest` : 'none of the original’s missing'}; ${d.extra} extra.`);
+  items.push(`Timing: half the notes start within ${Math.round(d.onset_ms)} ms of each other, nine in ten within ${Math.round(d.onset90_ms)} ms; chords spread ${Math.round(d.chord_ms_a)} ms / ${Math.round(d.chord_ms_b)} ms from first note to last.`);
+  if ((d.registers || []).length) {
+    items.push(h('span', null, 'Loudness by register, the second against the first: ',
+      d.registers.map((r) => `${r.name} ${signed(r.level_db, 1, ' dB')} heard, ${signed(r.speed_pct, 0, '%')} hammer speed asked`).join(' · '), '.'));
+  }
+  items.push(`Chords: their notes ${num(d.balance_a_db, 1)} dB / ${num(d.balance_b_db, 1)} dB from the chord’s level; the top note ${signed(d.top_a_db, 1, ' dB')} / ${signed(d.top_b_db, 1, ' dB')} over the rest.`);
+  items.push(`Tone: the second ${signed(d.tone_db, 1, ' dB')} against the first (upper partials against the lower; more is brighter)` +
+    (d.tone_soft_n ? `; ${signed(d.tone_soft_db, 1, ' dB')} where its soft pedal was down (${d.tone_soft_n} notes)` : '') +
+    `. Soft pedal down ${pct(d.soft_a)} / ${pct(d.soft_b)} of the time.`);
+  items.push(`The sound over time: alike ${num(d.sound)}; quiet moments ${signed(d.quiet_db, 1, ' dB')}, loud moments ${signed(d.loud_db, 1, ' dB')}` +
+    (d.falls ? `; after the first’s pedal lifts it falls ${num(d.fall_a_db, 1)} dB / ${num(d.fall_b_db, 1)} dB in 0.3 s (${d.falls} lift${d.falls === 1 ? '' : 's'})` : '') + '.');
+  return h('ul', { class: 'depth-list small' }, items.map((x) => h('li', null, x)));
 }
 
 function keyWords(k) {

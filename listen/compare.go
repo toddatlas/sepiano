@@ -41,6 +41,7 @@ type PairResult struct {
 	A       int           `json:"a"`
 	B       int           `json:"b"`
 	Compare CompareResult `json:"compare"`
+	Depth   *PairDepth    `json:"depth,omitempty"` // depth.go
 }
 
 // Compare matches and compares two tracks' notes.
@@ -49,6 +50,44 @@ func Compare(a, b []NoteResult) CompareResult {
 	if len(a) == 0 || len(b) == 0 {
 		return r
 	}
+	shift, pairs := matchNotes(a, b)
+	r.ShiftS = shift
+	var la, lb, va, vb, diffs []float64
+	perKey := map[int][]float64{}
+	for _, m := range pairs {
+		i, j := m[0], m[1]
+		r.Matched++
+		va = append(va, loud(a[i].V))
+		vb = append(vb, loud(b[j].V))
+		if a[i].H && b[j].H {
+			la = append(la, a[i].L)
+			lb = append(lb, b[j].L)
+			d := b[j].L - a[i].L
+			diffs = append(diffs, d)
+			perKey[a[i].K] = append(perKey[a[i].K], d)
+		}
+	}
+	r.FilesAlike = corr(va, vb)
+	r.Level = corr(la, lb)
+	r.LevelDiff = median(diffs)
+	var dev []float64
+	for _, d := range diffs {
+		dev = append(dev, math.Abs(d-r.LevelDiff))
+	}
+	r.Spread = median(dev)
+	r.RangeA, r.RangeB = spread(heardLevels(a)), spread(heardLevels(b))
+	for k := lowKey; k < lowKey+keys; k++ {
+		if d := perKey[k]; len(d) >= 3 {
+			r.Keys = append(r.Keys, KeyDiff{Key: k, N: len(d), Diff: median(d) - r.LevelDiff})
+		}
+	}
+	return r
+}
+
+// matchNotes lines two tracks' notes up: the shift (how much later b's
+// file runs) and the matched pairs (index in a, index in b), each note in
+// one pair at most, nearest first within 60 ms.
+func matchNotes(a, b []NoteResult) (float64, [][2]int) {
 	byKey := map[int][]int{}
 	for j, n := range b {
 		byKey[n.K] = append(byKey[n.K], j)
@@ -81,7 +120,6 @@ func Compare(a, b []NoteResult) CompareResult {
 		}
 	}
 	shift += median(ds)
-	r.ShiftS = shift
 	// Match nearest first within 60 ms.
 	type cand struct {
 		i, j int
@@ -97,39 +135,15 @@ func Compare(a, b []NoteResult) CompareResult {
 	}
 	sort.Slice(cs, func(x, y int) bool { return cs[x].d < cs[y].d })
 	usedA, usedB := make([]bool, len(a)), make([]bool, len(b))
-	var la, lb, va, vb, diffs []float64
-	perKey := map[int][]float64{}
+	var pairs [][2]int
 	for _, c := range cs {
 		if usedA[c.i] || usedB[c.j] {
 			continue
 		}
 		usedA[c.i], usedB[c.j] = true, true
-		r.Matched++
-		va = append(va, loud(a[c.i].V))
-		vb = append(vb, loud(b[c.j].V))
-		if a[c.i].H && b[c.j].H {
-			la = append(la, a[c.i].L)
-			lb = append(lb, b[c.j].L)
-			d := b[c.j].L - a[c.i].L
-			diffs = append(diffs, d)
-			perKey[a[c.i].K] = append(perKey[a[c.i].K], d)
-		}
+		pairs = append(pairs, [2]int{c.i, c.j})
 	}
-	r.FilesAlike = corr(va, vb)
-	r.Level = corr(la, lb)
-	r.LevelDiff = median(diffs)
-	var dev []float64
-	for _, d := range diffs {
-		dev = append(dev, math.Abs(d-r.LevelDiff))
-	}
-	r.Spread = median(dev)
-	r.RangeA, r.RangeB = spread(heardLevels(a)), spread(heardLevels(b))
-	for k := lowKey; k < lowKey+keys; k++ {
-		if d := perKey[k]; len(d) >= 3 {
-			r.Keys = append(r.Keys, KeyDiff{Key: k, N: len(d), Diff: median(d) - r.LevelDiff})
-		}
-	}
-	return r
+	return shift, pairs
 }
 
 func heardLevels(ns []NoteResult) []float64 {

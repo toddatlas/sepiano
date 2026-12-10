@@ -12,7 +12,7 @@ import (
 
 // ResultVersion changes when the analysis does, so older results are
 // analysed again.
-const ResultVersion = 2
+const ResultVersion = 3
 
 // Note is one note the file asked for, on the performance's clock.
 type Note struct {
@@ -34,6 +34,7 @@ type Track struct {
 type Expected struct {
 	Notes  []Note
 	Damper []byte // a sample every 10 ms
+	Soft   []byte // a sample every 20 ms
 	Tracks []Track
 }
 
@@ -46,7 +47,7 @@ func FromPerformance(perf *se.Performance, tracks []Track) Expected {
 	if len(tracks) == 0 {
 		tracks = []Track{{Title: "", Start: 0, End: end}}
 	}
-	ex := Expected{Damper: d.Damper, Tracks: tracks}
+	ex := Expected{Damper: d.Damper, Soft: d.Soft, Tracks: tracks}
 	for _, n := range d.Notes {
 		if n.Vel == 0 || n.Vel >= 640 || n.Key < lowKey || n.Key >= lowKey+keys {
 			continue
@@ -131,6 +132,7 @@ type NoteResult struct {
 	S  float64 `json:"s"`  // strike delay (ms)
 	Re float64 `json:"re"` // release delay (ms)
 	H  bool    `json:"h"`  // heard
+	B  float64 `json:"b"`  // tone: upper partials against the lower (dB; notMeasured: none)
 }
 
 const notMeasured = -1000
@@ -166,7 +168,7 @@ func Analyze(samples []float32, ex Expected) Result {
 	}
 	measured := make([]NoteResult, len(ex.Notes))
 	for i := range measured {
-		measured[i] = NoteResult{S: notMeasured, Re: notMeasured}
+		measured[i] = NoteResult{S: notMeasured, Re: notMeasured, B: notMeasured}
 	}
 	for t, tr := range ex.Tracks {
 		m := maps[t]
@@ -175,10 +177,13 @@ func Analyze(samples []float32, ex Expected) Result {
 		var lk []int
 		for _, i := range byTrack[t] {
 			n := ex.Notes[i]
-			nr := NoteResult{T: t, K: n.Key, On: n.On - tr.Start, V: n.Vel, S: notMeasured, Re: notMeasured}
+			nr := NoteResult{T: t, K: n.Key, On: n.On - tr.Start, V: n.Vel, S: notMeasured, Re: notMeasured, B: notMeasured}
 			r.Notes++
 			if m.found {
 				measureNote(sp, floor, &ex, i, m, &nr)
+				if nr.H {
+					nr.B = noteTone(samples, m.audio(n.On), n.Key)
+				}
 			}
 			measured[i] = nr
 			if nr.H {
@@ -241,6 +246,9 @@ func Analyze(samples []float32, ex Expected) Result {
 	}
 	res.Loudness = median(louds)
 	res.Pairs = findPairs(res)
+	for i := range res.Pairs {
+		res.Pairs[i].Depth = pairDepth(&res, &ex, sp, maps, res.Pairs[i])
+	}
 	return res
 }
 

@@ -201,6 +201,14 @@ func (s *Store) Audio(id string) (string, error) {
 	return filepath.Join(s.dir(id), "audio"+strings.ToLower(filepath.Ext(r.File))), nil
 }
 
+// Played is where a recording's "what played" is kept once worked out
+// (played.kb/.lp/.sp, the joined performance as the piano got it, and
+// played.json, its tracks), so a later analysis checks it against the same
+// performance, whatever playback's settings have become since.
+func (s *Store) Played(id string) (base, tracks string) {
+	return filepath.Join(s.dir(id), "played"), filepath.Join(s.dir(id), "played.json")
+}
+
 // Result returns a recording's result (nil if there is none yet).
 func (s *Store) Result(id string) (*Result, error) {
 	if !validID(id) {

@@ -643,11 +643,12 @@ then tried by them:
       notes, so the room and shared partials cannot blur the key flags
       the way they do in music. Built 2026-12-09 (docs/LISTEN.md, "The
       calibration test, as built"); waits for the owner's first recording.
-- [ ] **The in-depth checks in the Listen tab**: what was worked out by
+- [x] **The in-depth checks in the Listen tab**: what was worked out by
       hand on 2026-12-08 (loudness by register, balance within chords,
       the soft pedal's tone, the kinds of missing notes, the sound after
       pedal lifts), reported for every recording; a pair's missing notes
-      shown.
+      shown. Built 2026-12-09 (docs/LISTEN.md, "In depth, in the app"),
+      with each recording keeping what played when it was made.
 - [ ] **Cool-running playback** (idea 2 above): keys let go early under
       a full damper pedal, for less solenoid heat and wear; a switch, off
       until heard.

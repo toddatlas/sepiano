@@ -99,9 +99,17 @@ func (s *Server) putFits(w http.ResponseWriter, r *http.Request) {
 // loudest); and always the pedal speed limits (piano.SafePedals), so no
 // sudden full pedal move ever reaches the mechanism. An album's shaping
 // (shape.go), the level and the strike limits follow in the deck.
-func (s *Server) playFix() library.Fix {
+func (s *Server) playFix() library.Fix { return s.playFixWith(nil) }
+
+// playFixWith is playFix with the loudness settings changed first (a
+// recording made before a setting existed is checked against what played
+// then; listen.go).
+func (s *Server) playFixWith(change func(*piano.Loudness)) library.Fix {
 	corr := s.correctFix()
 	fs, ls := s.fits(), s.loudness()
+	if change != nil {
+		change(&ls)
+	}
 	return func(p library.Piece, perf *se.Performance) (*se.Performance, bool, error) {
 		changed := false
 		if corr != nil {

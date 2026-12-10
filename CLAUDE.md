@@ -1540,3 +1540,20 @@ the Goldberg again, and the other list items in parallel.
   date the same night, the piano idle; the corrections still cover all
   115.
 
+## Status (2026-12-10: the in-depth checks in the Listen tab)
+
+- The owner: "what's next on the development plan? Please proceed." Next
+  on docs/ROADMAP.md was the in-depth checks (docs/LISTEN.md, "In depth,
+  in the app"): `listen/depth.go` gives every pair its notes missing (and
+  how many are quick repeats), timing, loudness by register (heard and
+  asked), balance within chords, tone (`noteTone`, each note's upper
+  partials against the lower) with the soft pedal's effect, and the sound
+  over time and after pedal lifts; the Listen result's pairs open to them,
+  with "Across the N pairs" on top. On the owner's 8 December recording
+  it finds what the hand analysis found.
+- **What played is kept with each recording** (`listen/ID/played.*`, at
+  its first analysis): re-analysing the 8 December recording had checked
+  it against today's corrected transcriptions. Recordings added before
+  the corrections (`transkunFixesSince`) are worked out as they played
+  then. Results are version 3 (everything analysed once more).
+

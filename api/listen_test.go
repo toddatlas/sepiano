@@ -287,3 +287,91 @@ func TestCalibrationAPI(t *testing.T) {
 		t.Fatalf("view: %d %s", code, body)
 	}
 }
+
+// A recording is checked against what played when it was made: kept at its
+// first analysis, used again however playback's settings change after.
+func TestListenKeepsWhatPlayed(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("FFmpeg is not installed")
+	}
+	e := newEnv(t)
+	perf := sim.Phrase(15 * se.TicksPerSecond)
+	kb, lp, sp, err := perf.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _, err := e.lib.AddSet("phrase", kb, lp, sp, library.OriginUpload, "A phrase")
+	if err != nil {
+		t.Fatal(err)
+	}
+	coll := "Some collection"
+	if _, err := e.lib.Update(p.ID, library.Patch{Collection: &coll}); err != nil {
+		t.Fatal(err)
+	}
+	code, b := e.postListen(map[string]string{"kind": "piece", "id": p.ID}, "take.wav", wavOf(perf, 1.2))
+	var added struct{ Recording struct{ ID string } }
+	json.Unmarshal(b, &added)
+	if code != 201 {
+		t.Fatalf("upload: %d %s", code, b)
+	}
+	id := added.Recording.ID
+	velocities := func() []int {
+		t.Helper()
+		var got struct {
+			Recording struct{ Status string }
+			Result    *struct{ Notes []struct{ V int } }
+		}
+		deadline := time.Now().Add(60 * time.Second)
+		for {
+			_, b := e.do("GET", "/api/v1/listen/"+id, nil)
+			json.Unmarshal(b, &got)
+			if got.Recording.Status == "done" && got.Result != nil {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("not analysed: %s", b)
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		var v []int
+		for _, n := range got.Result.Notes {
+			v = append(v, n.V)
+		}
+		return v
+	}
+	before := velocities()
+	// The collection played 30% harder from now on.
+	if code, b := e.do("PUT", "/api/v1/fits", map[string]any{"on": true, "collections": map[string]any{coll: map[string]int{"speed": 30, "damper": 100, "soft": 100}}}); code != 200 {
+		t.Fatalf("fit: %d %s", code, b)
+	}
+	if code, _ := e.do("POST", "/api/v1/listen/"+id+"/analyse", nil); code != 202 {
+		t.Fatal("analyse again")
+	}
+	time.Sleep(200 * time.Millisecond)
+	after := velocities()
+	if len(before) == 0 || len(before) != len(after) {
+		t.Fatalf("%d notes, then %d", len(before), len(after))
+	}
+	for i := range before {
+		if before[i] != after[i] {
+			t.Fatalf("note %d asked %d, then %d: checked against today's settings, not what played", i, before[i], after[i])
+		}
+	}
+	// A recording made now is checked against the new settings.
+	code, b = e.postListen(map[string]string{"kind": "piece", "id": p.ID}, "take2.wav", wavOf(perf, 1.4))
+	json.Unmarshal(b, &added)
+	if code != 201 {
+		t.Fatalf("upload: %d %s", code, b)
+	}
+	id = added.Recording.ID
+	fresh := velocities()
+	same := 0
+	for i := range fresh {
+		if i < len(before) && fresh[i] == before[i] {
+			same++
+		}
+	}
+	if same == len(fresh) {
+		t.Fatal("a new recording was checked against the old settings")
+	}
+}
