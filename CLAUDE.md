@@ -1535,5 +1535,8 @@ the Goldberg again, and the other list items in parallel.
   and closes itself.
 - **Installed on the Pi** (f7d493c, 2026-12-09 21:32, the owner's OK "when
   it's free", after two idle minutes): the calibration test and the
-  converter's new reason.
+  converter's new reason. The grade's reason on the converter's 216 pieces
+  on the Pi (115 shown, the rest older hidden conversions) brought up to
+  date the same night, the piano idle; the corrections still cover all
+  115.
 
