@@ -1645,6 +1645,8 @@ the Goldberg again, and the other list items in parallel.
   copy replaced the first on the piano (`8x6dnyy5`; the first, `yq7vdmbm`,
   hidden in "... (before the score correction)"). A second copy with 47
   of the 106 inner notes from the score (screened for misread accidentals
-  and missed ties) is on the piano as its own album to compare by ear
-  (`cru9x48j`, "... (with inner notes from the score)"); the owner listens.
+  and missed ties) was heard at the piano and is **worse** (the owner:
+  "the inside chords are not right, made up notes are present"); hidden
+  (`cru9x48j`). Lesson: never add notes on a score's word alone; only
+  notes the recording confirms, and only after the exact test.
 

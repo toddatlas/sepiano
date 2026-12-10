@@ -1055,6 +1055,19 @@ Added to the piano as its own album to compare by ear (the owner: "Add
 it to compare"; `cru9x48j`, its own row): searching "sokolov 117" lists
 it beside the corrected copy (`8x6dnyy5`).
 
+**Heard at the piano: worse.** The owner: "the new version is worse -
+the inside chords are not right, made up notes are present. So, whatever
+has happened overall is worse." The inner notes taken from the score
+alone are wrong too often: a score read by a program (here an old,
+dense engraving: one accidental in 25 misread, ties and clef changes
+missed, the rhythm misread in 56 of 85 bars) cannot be trusted note by
+note, and the screens for misread accidentals and ties did not catch
+enough. That version is hidden (`cru9x48j`, kept). **Lesson: a note is
+never added on a score's word alone.** Only notes the recording itself
+confirms (Kong hearing the strike) can be considered, and even that rule
+waits for the exact test on the Rachmaninoff CD before it goes into the
+converter.
+
 ## Recording age and dynamic range (the owner, 2026-12-10)
 
 The owner: "The older the recording, the less dynamic range will be
