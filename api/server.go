@@ -194,6 +194,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("PUT /api/v1/programs/{name}", s.installProgram)
 	m.HandleFunc("GET /api/v1/settings", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, s.Lib.Settings()) })
 	m.HandleFunc("PUT /api/v1/settings", s.putSettings)
+	m.HandleFunc("GET /api/v1/settings/logo", s.getLogo)
+	m.HandleFunc("PUT /api/v1/settings/logo", s.putLogo)
+	m.HandleFunc("DELETE /api/v1/settings/logo", s.deleteLogo)
 	m.HandleFunc("POST /api/v1/sim/power", s.simPower)
 	m.HandleFunc("GET /api/v1/openapi.yaml", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/yaml")
@@ -710,6 +713,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		Level               *int    `json:"level"`
 		LevelMethod         *string `json:"level_method"`
 		RecordingPerformer  *string `json:"recording_performer"`
+		HeaderName          *string `json:"header_name"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		fail(w, 400, err.Error())
@@ -731,6 +735,14 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.RecordingPerformer != nil {
 		set.RecordingPerformer = strings.TrimSpace(*req.RecordingPerformer)
+	}
+	if req.HeaderName != nil {
+		n := strings.TrimSpace(*req.HeaderName)
+		if len([]rune(n)) > 40 {
+			fail(w, 400, "the name at the top is 40 letters at most")
+			return
+		}
+		set.HeaderName = n
 	}
 	if err := s.Lib.SaveSettings(set); err != nil {
 		fail(w, 400, err.Error())

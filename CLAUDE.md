@@ -1456,3 +1456,32 @@ the Goldberg again, and the other list items in parallel.
   are as the originals. The iPhone reads contrast about 15–20% small.
   Scripts: `deploy/windows/study/listen-depth/`.
 
+
+## Status (2026-12-09: transcription corrections; the iPhone layout; albums best first)
+
+- **Corrections for the owner's transcriptions** (the owner: "Yes, all
+  three"; docs/AUDIO.md, "What the piano's own recording showed";
+  `piano/transkun.go`, `Piece.FromTranskun`): Transkun's soft pedal let
+  up, the treble softened to Zenph's balance (×1.094 from C♯5, rising
+  from C6, at most ×1.39), the damper's lifts 40 ms earlier and presses
+  10 ms later (best agreement with Zenph's damper on 58 pieces). Each has
+  a switch on Piano → Fit by collection. `TestFixTranscription`,
+  `TestTranskunFixAtPlayback`.
+- **The owner could not find the Rachmaninoff album**: it was there (13
+  tracks, nothing hidden), but Albums listed starred albums, then A to Z,
+  among 4,109; the starred listening-test album came first. Albums now
+  have **Best first** (`Album.Rank`, the rank most of its pieces have):
+  this piano's own Zenph albums on top, a star lifting an album within
+  its rank, as in Pieces. A stray "undefined" under the Albums chips is
+  gone.
+- **The iPhone layout** (the owner: "jammed (overlapping characters)"):
+  the tab bar was laid out for five tabs, so Listen pushed Status onto a
+  second row; all six now share one line (on the narrowest phones it
+  slides, the sixth half showing). The Library's six sections ran their
+  names together; on a phone they are two rows of three. Chips' words are
+  centred. Checked in the simulator at 390 and 320 px and on a computer.
+- **The name or logo at the top** (the owner asked for the Steinway
+  logo): Status → Settings → "Name at the top" (`header_name`) and
+  "Choose a logo…" (`PUT /settings/logo`, kept on the Pi as
+  `header-logo`, in the data backups; an uploaded SVG runs no script). A
+  maker's logo is never put in this public repository.

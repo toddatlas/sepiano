@@ -305,3 +305,9 @@ B) would read contrast truer. Key flags that alternate between
 neighbours (E5 +11 dB, D♯5 −7.5, C5 −7.7, D6 −7.9) look more like the
 room and shared partials than voicing; the Voicing screen's test notes
 and a second recording will tell.
+
+**Acted on** (2026-12-09): problems 1, 3 and 4 are put right as the
+transcriptions play, each with a switch (docs/AUDIO.md, "What the piano's
+own recording showed"). The next recording of the listening play list
+measures them: the Listen tab's expected notes are what was played,
+corrections included.

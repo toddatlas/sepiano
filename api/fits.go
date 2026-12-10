@@ -92,7 +92,9 @@ func (s *Server) putFits(w http.ResponseWriter, r *http.Request) {
 
 // playFix is what playback does to each piece before the piano gets it:
 // the recording corrections for a recording made here; for converted MIDI
-// its collection's loudness map (piano/loudness.go); its collection's fit;
+// its collection's loudness map (piano/loudness.go); for a transcription
+// of the owner's audio, Transkun's corrections (piano/transkun.go); its
+// pedal map; its collection's fit;
 // for converted MIDI the guard (no note louder than the native recordings'
 // loudest); and always the pedal speed limits (piano.SafePedals), so no
 // sudden full pedal move ever reaches the mechanism. An album's shaping
@@ -151,6 +153,13 @@ func fitPiece(perf *se.Performance, p library.Piece, fs piano.Fits, ls piano.Lou
 	if m, ok := ls.For(p.Collection, p.Grade); ok {
 		n += m.Apply(perf)
 	}
+	// A transcription of the owner's own audio by Transkun: its soft pedal
+	// dropped, its treble softened, its damper retimed (piano/transkun.go),
+	// after the map, as the listening test measured it.
+	if p.FromTranskun() {
+		r := piano.FixTranscription(perf, ls.Audio)
+		n += r.Soft + r.Treble + r.Damper
+	}
 	// The pedal map, piece by piece, before the fit (set by ear on top).
 	if ls.MapsPedals(p.Collection, p.Grade) {
 		r := piano.MapPedals(perf)
@@ -181,6 +190,9 @@ func (s *Server) markFixes(job *deck.Job, pieces []library.Piece) {
 			job.Fitted = true
 		}
 		if ls.MapsPedals(p.Collection, p.Grade) {
+			job.Fitted = true
+		}
+		if p.FromTranskun() && ls.Audio.Any() {
 			job.Fitted = true
 		}
 	}

@@ -85,6 +85,10 @@ type Album struct {
 	Composer   string       `json:"composer"`
 	DurationMs int64        `json:"duration_ms"`
 	Tracks     []AlbumTrack `json:"tracks"`
+	// Rank is the album's place in "Best first" (smaller is better): the
+	// rank most of its pieces have (Piece.rank, tier and band), so an
+	// album of this piano's own Zenph files comes before one transcribed.
+	Rank int `json:"rank"`
 }
 
 // AlbumSummary is an album without its tracks.
@@ -95,6 +99,7 @@ type AlbumSummary struct {
 	Composer   string `json:"composer"`
 	Tracks     int    `json:"tracks"`
 	DurationMs int64  `json:"duration_ms"`
+	Rank       int    `json:"rank"`
 }
 
 // Albums lists every album.
@@ -108,7 +113,7 @@ func (l *Library) Albums() []AlbumSummary {
 	for _, n := range idx.names {
 		a := idx.albums[n]
 		out = append(out, AlbumSummary{Name: a.Name, Favorite: fav[a.Name], Performer: a.Performer, Composer: a.Composer,
-			Tracks: len(a.Tracks), DurationMs: a.DurationMs})
+			Tracks: len(a.Tracks), DurationMs: a.DurationMs, Rank: a.Rank})
 	}
 	return out
 }
@@ -156,6 +161,7 @@ func (l *Library) albumIndex() *albumIdx {
 	prefLower := strings.ToLower(pref)
 	for name, ps := range by {
 		a := buildAlbum(name, ps, prefLower)
+		a.Rank = albumRank(ps, prefLower)
 		idx.albums[name] = &a
 		idx.names = append(idx.names, name)
 	}
@@ -167,6 +173,21 @@ func (l *Library) albumIndex() *albumIdx {
 	sort.Slice(idx.names, func(i, j int) bool { return lower[idx.names[i]] < lower[idx.names[j]] })
 	l.alb = idx
 	return idx
+}
+
+// albumRank is the rank most of an album's pieces have: the middle one of
+// their ranks (tier, then band), as tier*100+band.
+func albumRank(ps []*Piece, prefLower string) int {
+	if len(ps) == 0 {
+		return 0
+	}
+	r := make([]int, len(ps))
+	for i, p := range ps {
+		t, b := p.rank(prefLower)
+		r[i] = t*100 + b
+	}
+	sort.Ints(r)
+	return r[len(r)/2]
 }
 
 // buildAlbum makes album name from its pieces (prefLower: the preferred

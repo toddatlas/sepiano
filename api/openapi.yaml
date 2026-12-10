@@ -903,6 +903,14 @@ paths:
         collection's pedals are measured with its loudness (`pedals`: as
         recorded and as mapped, before the speed limit), beside the Zenph
         files' (`zenph_pedals`).
+
+        And the **corrections for transcriptions of the owner's audio**
+        (`audio`; piano/transkun.go; docs/LISTEN.md, "In depth"): pieces
+        Transkun transcribed on the owner's PC play with its invented soft
+        pedal dropped (`soft`), the treble softened to Zenph's balance
+        (`treble`: about 9% from C5, rising from C6), and the damper's lifts
+        `lift_earlier_ms` earlier and presses `press_later_ms` later
+        (`damper`); each on unless switched off.
       responses:
         "200":
           description: OK
@@ -914,6 +922,17 @@ paths:
                   on: { type: boolean }
                   pedals_on: { type: boolean, description: the pedal maps }
                   zenph_pedals: { $ref: "#/components/schemas/PedalSummary" }
+                  audio:
+                    type: object
+                    properties:
+                      soft: { type: boolean, description: Transkun's soft pedal dropped }
+                      treble: { type: boolean, description: the treble softened }
+                      damper: { type: boolean, description: the damper retimed }
+                      pieces: { type: integer, description: pieces they apply to (shown) }
+                      lift_earlier_ms: { type: integer }
+                      press_later_ms: { type: integer }
+                      treble_c5: { type: number, description: "factor on velocity from C5 to C6 (bigger is softer)" }
+                      treble_c7: { type: number, description: factor at C7 }
                   loudest: { type: integer, description: the guard }
                   native: { $ref: "#/components/schemas/LoudnessAnchors" }
                   measuring: { type: [object, "null"], properties: { collection: { type: string }, done: { type: integer }, total: { type: integer } } }
@@ -943,6 +962,7 @@ paths:
                 on: { type: boolean }
                 pedals_on: { type: boolean }
                 collections: { type: object, additionalProperties: { type: object, properties: { on: { type: boolean }, pedals_on: { type: boolean } } } }
+                audio: { type: object, properties: { soft: { type: boolean }, treble: { type: boolean }, damper: { type: boolean } } }
       responses:
         "200": { description: The maps as stored }
         "400": { $ref: "#/components/responses/Error" }
@@ -1123,6 +1143,25 @@ paths:
         content: { application/json: { schema: { $ref: "#/components/schemas/Settings" } } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Settings" } } } }
+
+  /settings/logo:
+    get:
+      summary: The logo shown at the top of the app, if the owner uploaded one
+      description: Kept in the data folder (header-logo), in the data backups; never part of the code.
+      responses:
+        "200": { description: The picture (PNG, JPEG, GIF, WebP or SVG; an SVG runs no script), content: { image/*: {} } }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Upload the logo (the body is the picture, up to 512 KB)
+      requestBody: { required: true, content: { image/*: {} } }
+      responses:
+        "200": { description: The settings, header_logo true, content: { application/json: { schema: { $ref: "#/components/schemas/Settings" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Remove the logo (the name shows again)
+      responses:
+        "200": { description: The settings, content: { application/json: { schema: { $ref: "#/components/schemas/Settings" } } } }
 
   /piano/table:
     get:
@@ -1987,6 +2026,7 @@ components:
         composer: { type: string, description: The composer of most tracks }
         tracks: { type: integer }
         duration_ms: { type: integer, description: The tracks played in their preferred renderings }
+        rank: { type: integer, description: "Its place in Best first, smaller first: the rank most of its pieces have (tier*100+band); 0 is this piano's own Zenph files" }
 
     Album:
       allOf:
@@ -2136,6 +2176,8 @@ components:
         level: { type: integer, maximum: 0, description: "Default level (same as target_level)" }
         level_method: { type: string, enum: [pi, piano], description: "How the level is applied: by the Pi to each note (default), or the player's own level command" }
         recording_performer: { type: string, description: "The pianist a recording made here gets when none is given" }
+        header_name: { type: string, maxLength: 40, description: "The name at the top of the app (Piano when empty)" }
+        header_logo: { type: boolean, readOnly: true, description: "A logo was uploaded (/settings/logo): shown instead of the name" }
 
     Program:
       type: object

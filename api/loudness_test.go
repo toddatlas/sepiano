@@ -298,3 +298,77 @@ func TestNativePedalsAsRecorded(t *testing.T) {
 		t.Errorf("played from a point: the damper starts at %d", got[0])
 	}
 }
+
+// A piece transcribed by Transkun on the owner's PC plays with its soft
+// pedal dropped (piano/transkun.go), unless switched off; another
+// transcription (a dataset's) keeps its soft pedal.
+func TestTranskunFixAtPlayback(t *testing.T) {
+	e := newEnv(t)
+	played := make(chan *se.Pedal, 4)
+	e.in.PlayedPedals = func(d, s *se.Pedal) { played <- s }
+	add := func(name, notes string, seconds uint32) string {
+		perf := sim.Phrase(seconds * se.TicksPerSecond) // different files: the library keeps one copy of the same
+		n := int(perf.KB.End/se.SoftPeriod) + 1
+		s := make([]byte, n)
+		for i := 100; i < 300 && i < n; i++ {
+			s[i] = 255
+		}
+		perf.Soft = &se.Pedal{Samples: s}
+		kb, lp, sp, err := perf.Encode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, _, err := e.lib.AddSet(name, kb, lp, sp, library.OriginMIDI, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		grade := library.GradeTranscribed
+		if _, err := e.lib.Update(p.ID, library.Patch{Grade: &grade, Notes: &notes}); err != nil {
+			t.Fatal(err)
+		}
+		return p.ID
+	}
+	softDown := func(id string) int {
+		t.Helper()
+		if code, b := e.do("POST", "/api/v1/deck/play", map[string]any{"piece": id, "interrupt": true}); code != 202 {
+			t.Fatalf("play: %d %s", code, b)
+		}
+		var s *se.Pedal
+		select {
+		case s = <-played:
+		case <-time.After(10 * time.Second):
+			t.Fatal("nothing played")
+		}
+		e.do("POST", "/api/v1/deck/stop", nil)
+		e.waitState("idle")
+		n := 0
+		for _, x := range s.Samples {
+			if x >= 128 {
+				n++
+			}
+		}
+		return n
+	}
+	ours := add("ours", "Transcribed by Transkun on this PC from 01 - Liebesleid.wav (2026-12-08), straight to SE: no MIDI.", 10)
+	other := add("dataset", "GiantMIDI-Piano: transcribed from a YouTube recording.", 11)
+	if n := softDown(ours); n != 0 {
+		t.Fatalf("Transkun's soft pedal played: %d samples down", n)
+	}
+	if n := softDown(other); n < 150 {
+		t.Fatalf("a dataset's soft pedal dropped: %d samples down", n)
+	}
+	var view struct {
+		Audio audioView `json:"audio"`
+	}
+	_, b := e.do("GET", "/api/v1/loudness", nil)
+	json.Unmarshal(b, &view)
+	if !view.Audio.Soft || !view.Audio.Treble || !view.Audio.Damper || view.Audio.Pieces != 1 {
+		t.Fatalf("view: %s", b)
+	}
+	if code, b := e.do("PUT", "/api/v1/loudness", map[string]any{"audio": map[string]bool{"soft": false}}); code != 200 {
+		t.Fatalf("switch off: %d %s", code, b)
+	}
+	if n := softDown(ours); n < 150 {
+		t.Fatalf("switched off, the soft pedal still dropped: %d samples down", n)
+	}
+}

@@ -152,3 +152,30 @@ func TestRank(t *testing.T) {
 		}
 	}
 }
+
+// Best first for albums: an album of this piano's own Zenph files ranks
+// before one transcribed, whatever their names.
+func TestAlbumRank(t *testing.T) {
+	l, _ := Open(t.TempDir())
+	add := func(name, album, grade string, seconds int) {
+		kb, lp, sp, _ := sim.Phrase(uint32(seconds * se.TicksPerSecond)).Encode()
+		p, _, err := l.AddSet(name, kb, lp, sp, OriginImport, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := l.Update(p.ID, Patch{Album: &album, Grade: &grade}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("02-Rachmaninoff19280404-Rachmaninoff_PreludeOp3_2-Steinway_SED133291", "Rachmaninoff", GradeNative, 10)
+	add("01-Rachmaninoff19211025-KreislerRachmaninoff_Liebesleid-Steinway_SED133291", "Rachmaninoff", GradeNative, 11)
+	add("02 - Prelude", "A listening test", GradeTranscribed, 12)
+	add("01 - Liebesleid", "A listening test", GradeTranscribed, 13)
+	rank := map[string]int{}
+	for _, a := range l.Albums() {
+		rank[a.Name] = a.Rank
+	}
+	if rank["Rachmaninoff"] != TierThisPiano*100 || rank["A listening test"] < TierTranscribed*100 {
+		t.Fatalf("ranks %v", rank)
+	}
+}

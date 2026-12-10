@@ -526,6 +526,17 @@ func (s *Server) restoreFile(a *backup.Archive, p string, rep *restoreReport) {
 			_, err := s.Fits.Save(fs)
 			return err
 		})
+	case "header-logo":
+		// The logo at the top of the app (brand.go): only if none here.
+		if s.DataDir == "" {
+			return
+		}
+		put(exists(s.logoPath()), func(b []byte) error {
+			if logoType(b) == "" {
+				return fmt.Errorf("not a picture")
+			}
+			return library.WriteAtomic(s.logoPath(), b)
+		})
 	case "shapes.json":
 		// The albums' contrast and loudness (shape.go): only if none here.
 		st := s.shaping()

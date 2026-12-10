@@ -107,9 +107,31 @@ func (s *Server) getLoudness(w http.ResponseWriter, r *http.Request) {
 		measuring = map[string]any{"collection": ms.collection, "done": ms.done, "total": ms.total}
 	}
 	ms.mu.Unlock()
+	transkun := 0
+	s.Lib.Each(func(p library.Piece) {
+		if p.FromTranskun() && !p.Hidden {
+			transkun++
+		}
+	})
 	writeJSON(w, 200, map[string]any{"on": l.On, "collections": out, "native": piano.Native,
 		"loudest": piano.ConvertedLoudest, "measuring": measuring,
-		"pedals_on": !l.PedalsOff, "zenph_pedals": piano.ZenphPedals})
+		"pedals_on": !l.PedalsOff, "zenph_pedals": piano.ZenphPedals,
+		"audio": audioView{Soft: !l.Audio.SoftKept, Treble: !l.Audio.TrebleKept, Damper: !l.Audio.DamperKept, Pieces: transkun,
+			LiftEarlierMs: piano.LiftEarlierMs, PressLaterMs: piano.PressLaterMs,
+			TrebleC5: piano.TrebleFactor(76), TrebleC7: piano.TrebleFactor(96)}})
+}
+
+// audioView is the corrections for transcriptions of the owner's audio
+// (piano/transkun.go): each on or off, and how many pieces they apply to.
+type audioView struct {
+	Soft          bool    `json:"soft"`   // the soft pedal dropped
+	Treble        bool    `json:"treble"` // the treble softened
+	Damper        bool    `json:"damper"` // the damper retimed
+	Pieces        int     `json:"pieces"`
+	LiftEarlierMs int     `json:"lift_earlier_ms"`
+	PressLaterMs  int     `json:"press_later_ms"`
+	TrebleC5      float64 `json:"treble_c5"` // the factor on velocity from C5 to C6
+	TrebleC7      float64 `json:"treble_c7"` // at C7
 }
 
 // putLoudness switches the maps on or off: all of them ("on"), or one
@@ -126,6 +148,11 @@ func (s *Server) putLoudness(w http.ResponseWriter, r *http.Request) {
 			On       *bool `json:"on"`
 			PedalsOn *bool `json:"pedals_on"`
 		} `json:"collections"`
+		Audio *struct {
+			Soft   *bool `json:"soft"`
+			Treble *bool `json:"treble"`
+			Damper *bool `json:"damper"`
+		} `json:"audio"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		fail(w, 400, err.Error())
@@ -138,6 +165,17 @@ func (s *Server) putLoudness(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.PedalsOn != nil {
 			l.PedalsOff = !*req.PedalsOn
+		}
+		if a := req.Audio; a != nil {
+			if a.Soft != nil {
+				l.Audio.SoftKept = !*a.Soft
+			}
+			if a.Treble != nil {
+				l.Audio.TrebleKept = !*a.Treble
+			}
+			if a.Damper != nil {
+				l.Audio.DamperKept = !*a.Damper
+			}
 		}
 		for name, c := range req.Collections {
 			cur, ok := l.Collections[name]

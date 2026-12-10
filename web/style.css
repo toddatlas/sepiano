@@ -165,12 +165,27 @@ code {
 .wordmark {
   grid-column: 2;
   font-family: var(--serif);
-  font-size: 17px;
+  font-size: min(17px, 4.4vw); /* a longer name ("Steinway & Sons") stays on one line */
+  white-space: nowrap;
   font-weight: 500;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   padding-left: 0.2em; /* balance the letter spacing */
 }
+
+/* A longer name: closer letters, a little smaller, so a back link fits. */
+.wordmark-long { letter-spacing: 0.12em; padding-left: 0.12em; font-size: min(15px, 3.9vw); }
+/* A logo chosen in Settings, in place of the name. */
+.wordmark-logo-on { letter-spacing: 0; padding-left: 0; line-height: 0; }
+.wordmark-logo { display: block; height: 30px; max-width: min(48vw, 240px); object-fit: contain; }
+@media (prefers-color-scheme: dark) {
+  .wordmark-logo { filter: invert(1) hue-rotate(180deg); } /* a dark logo stays readable */
+}
+
+.brand-row { margin-top: 8px; }
+.audio-fix { margin: 12px 0 0; }
+.audio-fix .fit-on { margin: 0; }
+.audio-fix p { margin: 2px 0 0 26px; }
 
 .badge {
   display: inline-block;
@@ -414,7 +429,7 @@ select.input { padding-right: 36px; }
   bottom: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr)); /* all six on one line */
   padding: 0 var(--sar) var(--sab) var(--sal);
   background: var(--bar-bg);
   -webkit-backdrop-filter: saturate(1.3) blur(14px);
@@ -437,6 +452,14 @@ select.input { padding-right: 36px; }
 }
 .tabbar a .icon { width: 24px; height: 24px; }
 .tabbar a.active { color: var(--accent-ink); }
+.tabbar a { min-width: 0; padding: 0 1px; font-size: 10.5px; letter-spacing: -0.01em; }
+.tabbar a span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The narrowest phones: the bar slides sideways, the next tab half showing. */
+@media (max-width: 350px) {
+  .tabbar { display: flex; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tabbar::-webkit-scrollbar { display: none; }
+  .tabbar a { flex: 0 0 58px; } /* five and a half in view */
+}
 
 /* ---------- mini player ---------- */
 
@@ -1467,6 +1490,7 @@ body.wide-screen main { max-width: none; padding-left: 20px; padding-right: 20px
   cursor: pointer;
   white-space: nowrap;
 }
+.chip-toggle { align-items: center; justify-content: center; } /* the words in the middle */
 .chip-toggle::after { display: none; }
 .chip-toggle.active { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 .chip-toggle:disabled { opacity: 0.45; cursor: default; }
@@ -1476,10 +1500,17 @@ body.wide-screen main { max-width: none; padding-left: 20px; padding-right: 20px
 .lib-count-n { font-size: 13px; opacity: 0.7; font-variant-numeric: tabular-nums; }
 @media (min-width: 1000px) { .lib-row { flex-wrap: wrap; overflow-x: visible; } }
 
-/* Five library sections fit a phone: each takes the room its name needs. */
+/* The library's six sections: one line where they fit, each taking the
+   room its name needs; on a phone two rows of three, every name whole. */
 .segmented.lib-tabs a { flex: 1 1 auto; }
-@media (max-width: 440px) {
-  .segmented.lib-tabs a { padding: 0 4px; font-size: 13.5px; }
+@media (max-width: 640px) {
+  .segmented.lib-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    border-radius: 24px;
+  }
+  .segmented.lib-tabs a { min-height: 40px; padding: 0 6px; font-size: 14.5px; }
 }
 
 /* Library rows sorted newest first carry their date. */

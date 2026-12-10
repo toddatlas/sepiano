@@ -217,6 +217,9 @@ type Loudness struct {
 	On          bool                          `json:"on"`
 	PedalsOff   bool                          `json:"pedals_off,omitempty"`
 	Collections map[string]CollectionLoudness `json:"collections"`
+	// Audio: the corrections for pieces transcribed from audio by
+	// Transkun (transkun.go), each on unless switched off.
+	Audio AudioFix `json:"audio,omitempty"`
 }
 
 // MapsPedals says whether the pedal map applies to a piece of collection

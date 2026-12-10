@@ -1721,3 +1721,42 @@ func TestHistoryOldEntriesGrouped(t *testing.T) {
 		t.Fatalf("groups: %+v", got)
 	}
 }
+
+// The logo at the top: uploaded, served (an SVG with no script allowed),
+// refused when not a picture, removed.
+func TestHeaderLogo(t *testing.T) {
+	e := newEnv(t)
+	put := func(body string) (int, []byte) {
+		req, _ := http.NewRequest("PUT", e.srv.URL+"/api/v1/settings/logo", strings.NewReader(body))
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, b
+	}
+	if code, _ := put("hello"); code != 400 {
+		t.Fatalf("not a picture: %d", code)
+	}
+	if code, b := put(`<svg xmlns="http://www.w3.org/2000/svg"><text>X</text></svg>`); code != 200 || !strings.Contains(string(b), `"header_logo":true`) {
+		t.Fatalf("upload: %d %s", code, b)
+	}
+	resp, err := http.Get(e.srv.URL + "/api/v1/settings/logo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "image/svg+xml" || !strings.Contains(resp.Header.Get("Content-Security-Policy"), "default-src 'none'") {
+		t.Fatalf("served: %d %v", resp.StatusCode, resp.Header)
+	}
+	if code, b := e.do("PUT", "/api/v1/settings", map[string]string{"header_name": "Steinway & Sons"}); code != 200 || !strings.Contains(string(b), "Steinway") {
+		t.Fatalf("name: %d %s", code, b)
+	}
+	if code, b := e.do("DELETE", "/api/v1/settings/logo", nil); code != 200 || strings.Contains(string(b), "header_logo") {
+		t.Fatalf("remove: %d %s", code, b)
+	}
+	if code, _ := e.do("GET", "/api/v1/settings/logo", nil); code != 404 {
+		t.Fatalf("after removing: %d", code)
+	}
+}

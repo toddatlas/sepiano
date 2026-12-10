@@ -679,10 +679,36 @@ function postPieces(files, title, onProgress) {
   });
 }
 
+// applyBrand puts the name or logo chosen in Settings at the top (a logo
+// the owner uploaded, kept on the Pi: Settings.header_logo).
+let brandStamp = '';
+function applyBrand() {
+  const el = document.getElementById('wordmark');
+  if (!el) return;
+  const s = app.settings || {};
+  const name = s.header_name || 'Piano';
+  el.classList.toggle('wordmark-logo-on', !!s.header_logo);
+  el.classList.toggle('wordmark-long', name.length > 8); // closer letters, so a back link beside it has room
+  if (s.header_logo) {
+    const img = el.querySelector('img');
+    const src = '/api/v1/settings/logo' + (brandStamp ? `?v=${brandStamp}` : '');
+    if (!img || img.getAttribute('src') !== src) {
+      fill(el, h('img', { class: 'wordmark-logo', src, alt: name,
+        onerror: () => { setText(el, name); el.classList.remove('wordmark-logo-on'); } }));
+    } else {
+      img.alt = name;
+    }
+  } else if (el.textContent !== name || el.querySelector('img')) {
+    setText(el, name);
+  }
+}
+
 async function saveSettings(patch, quiet = false) {
   try {
     const res = await api('PUT', '/settings', patch);
-    app.settings = { ...(app.settings || {}), ...(res || patch) };
+    // The reply is all the settings (an emptied one is left out of it).
+    app.settings = res ? { ...res } : { ...(app.settings || {}), ...patch };
+    applyBrand();
     if (!quiet) toast('Settings saved.');
     if (current.onSettings) current.onSettings();
     return true;
@@ -695,6 +721,7 @@ async function saveSettings(patch, quiet = false) {
 async function loadSettings() {
   try {
     app.settings = (await api('GET', '/settings')) || {};
+    applyBrand();
     if (current.onSettings) current.onSettings();
   } catch {
     // Tried again whenever the event stream reconnects.
@@ -2713,6 +2740,7 @@ function albumsScreen(root, _params, ctx) {
     count: (n) => (n === 1 ? '1 album' : `${n} albums`),
     key: (a) => a.name,
     title: (a) => a.name,
+    rank: (a) => a.rank || 0,
     words: (a) => [a.name, a.performer, a.composer],
     sub: (a) => [a.performer, tracksText(a.tracks), a.duration_ms > 0 && fmtTime(a.duration_ms)],
     note: () => '',
@@ -2804,8 +2832,8 @@ function collectionListScreen(root, ctx, cfg) {
   root.append(
     ...libraryHead(cfg.section),
     h('div', { class: 'search-wrap' }, icon('search', 'icon search-icon'), search),
-    h('div', { class: 'filters' }, favFirstChip(() => render())),
-    cfg.action && h('div', { class: 'coll-action' }, cfg.action()),
+    h('div', { class: 'filters' }, favFirstChip(() => render()), cfg.rank && bestFirstChip(() => render())),
+    cfg.action ? h('div', { class: 'coll-action' }, cfg.action()) : '',
     countEl,
     body,
     more);
@@ -2837,7 +2865,11 @@ function collectionListScreen(root, ctx, cfg) {
         const text = fold(cfg.words(it).filter(Boolean).join(' '));
         return words.every((w) => text.includes(w));
       })
-      : items.slice()).sort(withFavFirst(() => 0));
+      : items.slice()).sort(cfg.rank && bestFirstOn()
+      // Best first: this piano's own (Zenph) albums on top; a star lifts an
+      // album within its rank, as in Pieces. A to Z within (items are).
+      ? (a, b) => cfg.rank(a) - cfg.rank(b) || (favFirstOn() ? (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) : 0)
+      : withFavFirst(() => 0));
     setText(countEl, cfg.count(shown.length));
     countEl.hidden = !shown.length;
 
@@ -4783,6 +4815,7 @@ function fitsScreen(root) {
     const loose = maps.get(''); // converted pieces in no collection
     fill(body,
       loud && loudnessIntro(),
+      loud && loud.audio && audioCard(),
       loud && loud.zenph_pedals && pedalIntro(),
       h('label', { class: 'fit-on' }, onBox, ' Fits on'),
       data.collections.map((c) => h('section', { class: 'card fit-card' },
@@ -4801,6 +4834,24 @@ function fitsScreen(root) {
         h('p', { class: 'muted small' }, `${loose.pieces} piece${loose.pieces === 1 ? '' : 's'} converted from MIDI (uploads)`),
         loudnessBlock(loose),
         pedalBlock(loose)));
+  }
+
+  // The corrections for transcriptions of the owner's own recordings
+  // (piano/transkun.go), each with its switch.
+  function audioCard() {
+    const a = loud.audio;
+    const pct = (f) => `${Math.round((f - 1) * 100)}%`;
+    const sw = (key, label, text) => {
+      const box = h('input', { type: 'checkbox', checked: a[key], onchange: () => putLoudness({ audio: { [key]: box.checked } }) });
+      return h('div', { class: 'audio-fix' }, h('label', { class: 'fit-on' }, box, ' ', label), h('p', { class: 'muted small' }, text));
+    };
+    return h('section', { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Transcriptions of your recordings')),
+      h('p', { class: 'muted small' }, `Your CDs and YouTube pieces, transcribed by Transkun (${a.pieces.toLocaleString()} piece${a.pieces === 1 ? '' : 's'}). Played against Zenph’s own files on this piano and recorded (the first listening test, 8 December 2026), the transcriptions came out the same in timing, chords and overall loudness, with three things to put right as they play. The files never change; switch any of them off to hear the difference.`),
+      sw('soft', 'No invented soft pedal', 'Transkun holds the soft pedal down for long stretches no pianist pressed it (35 to 72% of the time, where Zenph’s files have almost none), and it is heard: duller and a little softer.'),
+      sw('treble', 'Treble as Zenph plays it', `Transkun strikes the treble harder than the rest. From C5 its notes are made ${pct(a.treble_c5)} softer (hammer speed), rising from C6 to ${pct(a.treble_c7)} at C7, as measured against Zenph’s files.`),
+      sw('damper', 'Damper on time', `Transkun lifts the damper about 30 ms late and presses it about 15 ms early, so notes blur into the next harmony. Each lift comes ${a.lift_earlier_ms} ms earlier and each press ${a.press_later_ms} ms later.`),
+      h('p', { class: 'muted small' }, 'Not put right: notes repeated quickly on one key, which Transkun (and every other transcriber tried) hears as one.'));
   }
 
   // The pedal map, explained once at the top (piano/pedalmap.go).
@@ -6209,6 +6260,39 @@ function statusScreen(root) {
   const pianistInput = h('input', { class: 'input', id: 'set-pianist', type: 'text', autocomplete: 'name', maxlength: '120',
     value: (app.settings && app.settings.recording_performer) || '',
     onchange: () => saveSettings({ recording_performer: pianistInput.value.trim() }) });
+  const brandInput = h('input', { class: 'input', id: 'set-brand', type: 'text', maxlength: '40', placeholder: 'Piano',
+    value: (app.settings && app.settings.header_name) || '',
+    onchange: () => saveSettings({ header_name: brandInput.value.trim() }) });
+  const logoFile = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml', hidden: true,
+    onchange: async () => {
+      const f = logoFile.files && logoFile.files[0];
+      logoFile.value = '';
+      if (!f) return;
+      try {
+        const res = await fetch('/api/v1/settings/logo', { method: 'PUT', body: f });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error((data && data.error) || `Upload failed (${res.status}).`);
+        app.settings = { ...data };
+        brandStamp = String(Date.now());
+        applyBrand();
+        syncLogo();
+        toast('Logo saved.');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    } });
+  const logoRemove = h('button', { class: 'btn btn-small', type: 'button', onclick: async () => {
+    try {
+      app.settings = { ...(await api('DELETE', '/settings/logo')) };
+      applyBrand();
+      syncLogo();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  } }, 'Remove the logo');
+  const logoChoose = h('button', { class: 'btn btn-small', type: 'button', onclick: () => logoFile.click() }, 'Choose a logo…');
+  function syncLogo() { logoRemove.hidden = !(app.settings && app.settings.header_logo); }
+  syncLogo();
   const defLevel = levelStepper(stepDefault, 'Default level');
   const defMethod = levelMethodToggle();
   const settingsCard = h('section', { class: 'card' },
@@ -6221,6 +6305,11 @@ function statusScreen(root) {
       h('label', { for: 'set-pianist' }, 'Pianist for recordings'),
       pianistInput,
       h('p', { class: 'hint' }, 'Who plays, unless the Record screen says otherwise. Recordings made here are catalogued under this name.')),
+    h('div', { class: 'field' },
+      h('label', { for: 'set-brand' }, 'Name at the top'),
+      brandInput,
+      h('div', { class: 'btn-row brand-row' }, logoChoose, logoRemove, logoFile),
+      h('p', { class: 'hint' }, 'Shown at the top of every screen. A logo (a picture: PNG, JPEG, SVG; up to 512 KB) is shown instead of the name. It is kept on the piano’s Pi, with its backups.')),
     defLevel.el,
     h('p', { class: 'level-hint' }, 'The level each piece starts at.'),
     defMethod.el,
@@ -6439,6 +6528,8 @@ function statusScreen(root) {
       fillPref();
       renderDefLevel();
       if (document.activeElement !== pianistInput) pianistInput.value = (app.settings && app.settings.recording_performer) || '';
+      if (document.activeElement !== brandInput) brandInput.value = (app.settings && app.settings.header_name) || '';
+      syncLogo();
     },
     onVisible: refresh,
     unmount() {

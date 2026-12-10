@@ -627,6 +627,29 @@ correctable at playback or conversion except the second:
 4. The **damper** is held longer (lifts 30–55 ms late, presses 10–30 ms
    early, 10–25% of lifts missed) and always fully down.
 
+**Put right as they play** (2026-12-09, the owner: "Yes, all three";
+`piano/transkun.go`, in `api.fitPiece` after the loudness map): pieces
+`sepianod audio` made (`library.Piece.FromTranskun`: grade transcribed,
+"(Transkun)" in the grade's reason or the notes' first line; not edited
+copies, not the datasets' transcriptions) play with
+- the soft pedal let up throughout;
+- the treble softened, `TrebleFactor` on the SE velocity: 1 below B4, a
+  ramp at B4 and C5, ×1.094 from C♯5 to C6, then 1.5% more a key, at most
+  ×1.39 (C7 ×1.31). Fitted key by key to both CD studies (ln of Zenph's
+  velocity over Transkun's, against the middle octave: +0.08 to +0.11 from
+  C5 to B5 on both, then +0.11, +0.16, +0.19, +0.23, +0.27 by thirds to
+  D7); the bass is left as it is (the two CDs disagree there);
+- the damper retimed: each lift 40 ms earlier and each press 10 ms later
+  (a press kept at least 60 ms; only an on-or-off damper, as Transkun's
+  is). Against Zenph's damper on 58 pieces (the 26 Rachmaninoff tracks
+  and the 32 Goldberg variations) that agrees best: Transkun's lifts are
+  18 to 47 ms late, 31 typically, its presses 15 ms early; agreement
+  91.6 → 93.4% on the Rachmaninoff, 84.1 → 85.6% on the Goldberg.
+
+Each has a switch on Piano → Fit by collection ("Transcriptions of your
+recordings"; `PUT /loudness` `audio`), so the owner can hear before and
+after. Missed repeated notes cannot be put back at playback.
+
 ## Later, if wanted
 
 - Upload audio in the app, transcribed by the PC (the PC would need to

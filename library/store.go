@@ -226,6 +226,12 @@ type Settings struct {
 	// RecordingPerformer is the pianist a recording made here gets when none
 	// is given (the owner, usually).
 	RecordingPerformer string `json:"recording_performer,omitempty"`
+	// HeaderName is the name at the top of the app ("Piano" when empty);
+	// HeaderLogo says an image was uploaded to show there instead (kept in
+	// the data folder as header-logo, never in the code: a maker's logo is
+	// the owner's to put on their own piano's app).
+	HeaderName string `json:"header_name,omitempty"`
+	HeaderLogo bool   `json:"header_logo,omitempty"`
 }
 
 // Filter selects pieces. Empty fields match everything.
@@ -484,6 +490,9 @@ func (l *Library) writeMeta(p *Piece) error {
 	p.prepare()
 	return writeAtomic(filepath.Join(l.dir, p.ID+".json"), append(b, '\n'))
 }
+
+// WriteAtomic is writeAtomic, for the service's other files.
+func WriteAtomic(path string, data []byte) error { return writeAtomic(path, data) }
 
 // writeAtomic replaces path with data so that a power cut leaves either the
 // old file or the new one.
@@ -766,3 +775,15 @@ func (p Piece) RecordedHere() bool { return p.Origin == OriginRecorded || p.From
 // NeedsCorrection reports whether the per-key recording corrections apply
 // to the piece: recorded here, and not corrected yet.
 func (p Piece) NeedsCorrection() bool { return p.RecordedHere() && !p.Corrected }
+
+// FromTranskun reports whether the piece was transcribed from audio by
+// Transkun on the owner's PC (sepianod audio, which says so in the grade's
+// reason and the first line of the notes). Its corrections apply as it
+// plays (piano.FixTranscription); not to an edited copy, which plays as
+// drawn in the editor.
+func (p Piece) FromTranskun() bool {
+	if p.EditedFrom != "" || p.Grade != GradeTranscribed {
+		return false
+	}
+	return strings.Contains(p.GradeWhy, "(Transkun)") || strings.HasPrefix(p.Notes, "Transcribed by Transkun")
+}
