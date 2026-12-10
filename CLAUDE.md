@@ -1563,4 +1563,8 @@ the Goldberg again, and the other list items in parallel.
   once" was not true). Now `listen.Store.Requeue` queues, at start, every
   recording analysed by an older version (`Recording.Stale`, the version
   kept in `recording.json`) and any left analysing; `TestRequeue`.
+  Installed 36069c9 (23:40, the same OK, the piano idle): the 8 December
+  recording analysed again in 43 s, as it played then (hammer speed +7 to
+  +37% by register, the soft pedal down 45 to 73% in five pieces), its
+  `played.*` kept.
 
