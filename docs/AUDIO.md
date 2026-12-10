@@ -1108,7 +1108,30 @@ press, the pianist let go before the press 87% of the time (Zenph lets go
 is part of the pedalling. Holding every such note would blur far more
 than it saves. The safe rule is the same as for missing notes: hold a
 note into the pedal only where the recording shows it still sounding.
-Not built yet; to be checked against Zenph's damper as well as its keys.
+
+**Tested, and not built** (the owner: "Yes, build and test it";
+`pedalcatch.py`). On the Rachmaninoff CD, each note's sound end on the
+piano (the key up, or, the dampers lifted then, the pedal's lift; a new
+strike ends it too) against Zenph's exact keys and damper (dumped from
+the `.lp` files; down at 128 or more), 28,600 notes matched:
+
+| As the piano would play it | Cut off (0.15 s or more early) | Blurred (0.15 s or more late) |
+|---|---|---|
+| as the Pi plays it now | 562 (2.0%) | 3,293 (11.5%) |
+| without the Pi's damper shift | 364 | 3,618 |
+| caught: on to where Kong hears the note end | 300 | 3,578 |
+| caught: held into a press within 0.15 s, Kong 0.7 for 150 ms | 380 | 3,450 |
+| the same, Kong 0.9 for 300 ms | 517 | 3,332 |
+| the lift early, but never before a key let go then | 561 | 3,363 |
+
+Every catch trades about one cut-off for one new blur: Kong's "still
+sounding" cannot tell a key held into the pedal from the hall's sound
+after the dampers fall. The Pi's damper shift (presses 10 ms later,
+lifts 40 ms earlier) gives 198 more cut-offs and 325 fewer blurs than
+none, the best balance found. So nothing changes; the 16 Sokolov notes
+stay as they are. The larger error is the other way: 11.5% of notes ring
+on too long against Zenph's, from Transkun's damper (held longer, lifted
+late) and late key releases.
 
 ## Recording age and dynamic range (the owner, 2026-12-10)
 

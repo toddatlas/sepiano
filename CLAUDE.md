@@ -1657,6 +1657,9 @@ the Goldberg again, and the other list items in parallel.
   while the recording sounds on (9 not caught under the pedal, 4 by the
   Pi's shorter damper press, 3 Transkun's early end; none added ones).
   Holding every such note into the pedal would be wrong 87% of the time
-  (Zenph's key releases on the Rachmaninoff CD); only notes the
-  recording shows still sounding should be held. Not built yet.
+  (Zenph's key releases on the Rachmaninoff CD). Tested against Zenph's
+  keys and damper (the owner: "Yes, build and test it"): holding only
+  notes Kong hears still sounding trades one cut-off for one blur; a
+  gentler early lift does nothing. Not built; the Pi's damper shift is
+  the best balance found (2.0% cut off, 11.5% ringing on too long).
 
