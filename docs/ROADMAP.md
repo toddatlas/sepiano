@@ -669,6 +669,11 @@ then tried by them:
       scores"): about three in four right on most music, 66% back. Next:
       each added note confirmed by a second transcriber's weak strikes,
       tested on a real recording with a score (a download to approve).
+      First real test the same day ("Notes from the score: the first
+      real test"): the Prelude Op. 3 No. 2 and Goldberg Aria to Var. 8
+      (Mutopia scores): confirmed by Kong, 12 added, all right, nothing
+      added where nothing was missing. Next: more pieces with a
+      recording, exact notes and a score, before building it in.
 - [ ] **Recording age** (the owner, 2026-12-10; docs/AUDIO.md, "Recording
       age and dynamic range"): keep each recording's year, measure its
       dynamic range, and widen the contrast of old recordings. Measured

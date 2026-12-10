@@ -860,6 +860,57 @@ a score from Mutopia or IMSLP, a download for the owner to approve), or
 the Rachmaninoff Étude-tableau Op. 33 No. 2 (448 missed trill notes; its
 score only as a PDF).
 
+## Notes from the score: the first real test (2026-12-10)
+
+The owner chose "Real score test" and approved the download: ten score
+files from the Mutopia Project (CC BY-SA; 52 KB, kept in
+`datasets\downloads\mutopia`, never in this repository): Rachmaninoff's
+Prelude in C-sharp minor, Op. 3 No. 2, and the Goldberg's Aria and
+Variations 1 to 8 (Mutopia has no more of it). Each against Transkun's
+transcription of the owner's CD, with Zenph's files as the answer key:
+the Prelude on the Rachmaninoff CD (recorded on this piano from Zenph's
+files: exact), the Goldberg on Gould's 1955 CD. Scripts: `realtest.py`
+(with `kongframes.py`, Kong's transcriber kept frame by frame: how
+strongly it hears a strike begin at each key, 100 times a second).
+
+**What there was to find.** Transkun missed 44 of the Prelude's 1,708
+notes and 4 of the Goldberg tracks' 4,573. The score holds 41 of the
+Prelude's 44 where they were missed, so it could supply nearly all;
+Kong hears only 25 of them at all (the rest are too soft for either).
+Missed notes are rarely a note held where it should have been struck
+again (7% of Transkun's 2,205 misses on the whole Rachmaninoff CD,
+`heldover.py`); most are simply absent: soft inner notes, quiet trills.
+
+| Rule | Added | Right | Missed notes back |
+|---|---|---|---|
+| the score alone (as in the ASAP tests) | 43 | 35% | 31% |
+| the score alone, looser | 100 | 34% | 71% |
+| Kong alone, no score (its weak strikes) | 135 to 286 | 9 to 15% | 42 to 54% |
+| **the score, confirmed by Kong** | **12** | **100%** | **25%** |
+
+The last rule: a written note the transcription lacks, with two matched
+neighbours on each side within a second, no note of its key in the
+transcription within 0.3 s, and Kong hearing a strike begin there (0.1
+or more; 0.3 when the transcription has the note an octave below at that
+moment, whose overtone Kong otherwise takes for it), placed where Kong
+hears the strike (timing 7 ms from Zenph's, median, against 14 ms
+placed between neighbours). Kong's loudness for it agrees with Zenph's
+as well as the neighbours' does.
+
+On the Goldberg, where nothing was missing, it added **nothing** in any
+of the nine tracks (the score alone added 5 to 25 wrong notes); on the
+Prelude, 12 notes, all right. Without the score, Kong's weak strikes are
+mostly wrong; without Kong, the score's notes are mostly the pianist's
+own changes (Rachmaninoff spreads chords, moves hands apart and changes
+octave doublings in his 1928 recording).
+
+**Not yet enough to build.** The owner's standard: only what improves
+every piece and harms none. Two pieces, 12 notes, is a start, not that
+proof. More test pieces need a recording, its exact notes and its score
+together; the datasets on the PC have notes and scores but no audio. A
+note put back inside a held note must also end the held one (the key
+has to rise to strike again); built into the integration, not tested.
+
 ## Recording age and dynamic range (the owner, 2026-12-10)
 
 The owner: "The older the recording, the less dynamic range will be

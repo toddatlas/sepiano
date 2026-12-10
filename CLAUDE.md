@@ -1598,4 +1598,16 @@ the Goldberg again, and the other list items in parallel.
   2.21). Planned, not built: a recorded year in the details boxes, each
   recording's range measured, contrast set for old recordings, calibrated
   with the original 1920s-40s Rachmaninoff or Gershwin recordings.
+- **Notes from the score, first real test** (the owner: "Real score
+  test", the download approved: ten Mutopia score files, 52 KB, in
+  `datasets\downloads\mutopia`; docs/AUDIO.md, "the first real test"):
+  the Prelude Op. 3 No. 2 (Rachmaninoff CD, exact answer key) and the
+  Goldberg's Aria to Variation 8 (1955 CD). A written note is put back
+  only where Kong's transcriber hears a strike begin (stronger under a
+  played octave), placed at that strike: 12 added, all right (a quarter
+  of the Prelude's misses); none added in the Goldberg, where nothing
+  was missing. The owner's bar: only what improves every piece and harms
+  none; more test pieces needed before building it in. The owner also
+  suggested Jarrett's Köln and Paris transcriptions: both concerts and
+  Schott's edition are under copyright; nothing downloaded.
 
