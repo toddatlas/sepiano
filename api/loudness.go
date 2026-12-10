@@ -116,7 +116,7 @@ func (s *Server) getLoudness(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"on": l.On, "collections": out, "native": piano.Native,
 		"loudest": piano.ConvertedLoudest, "measuring": measuring,
 		"pedals_on": !l.PedalsOff, "zenph_pedals": piano.ZenphPedals,
-		"audio": audioView{Soft: !l.Audio.SoftKept, Treble: !l.Audio.TrebleKept, Damper: !l.Audio.DamperKept, Pieces: transkun,
+		"audio": audioView{Soft: !l.Audio.SoftKept, Treble: !l.Audio.TrebleKept, Damper: !l.Audio.DamperKept, Loudness: !l.Audio.MapKept, Pieces: transkun,
 			LiftEarlierMs: piano.LiftEarlierMs, PressLaterMs: piano.PressLaterMs,
 			TrebleC5: piano.TrebleFactor(76), TrebleC7: piano.TrebleFactor(96)}})
 }
@@ -124,9 +124,10 @@ func (s *Server) getLoudness(w http.ResponseWriter, r *http.Request) {
 // audioView is the corrections for transcriptions of the owner's audio
 // (piano/transkun.go): each on or off, and how many pieces they apply to.
 type audioView struct {
-	Soft          bool    `json:"soft"`   // the soft pedal dropped
-	Treble        bool    `json:"treble"` // the treble softened
-	Damper        bool    `json:"damper"` // the damper retimed
+	Soft          bool    `json:"soft"`     // the soft pedal dropped
+	Treble        bool    `json:"treble"`   // the treble softened
+	Damper        bool    `json:"damper"`   // the damper retimed
+	Loudness      bool    `json:"loudness"` // Transkun's own loudness scale, not the collection's map
 	Pieces        int     `json:"pieces"`
 	LiftEarlierMs int     `json:"lift_earlier_ms"`
 	PressLaterMs  int     `json:"press_later_ms"`
@@ -149,9 +150,10 @@ func (s *Server) putLoudness(w http.ResponseWriter, r *http.Request) {
 			PedalsOn *bool `json:"pedals_on"`
 		} `json:"collections"`
 		Audio *struct {
-			Soft   *bool `json:"soft"`
-			Treble *bool `json:"treble"`
-			Damper *bool `json:"damper"`
+			Soft     *bool `json:"soft"`
+			Treble   *bool `json:"treble"`
+			Damper   *bool `json:"damper"`
+			Loudness *bool `json:"loudness"`
 		} `json:"audio"`
 	}
 	if err := readJSON(r, &req); err != nil {
@@ -175,6 +177,9 @@ func (s *Server) putLoudness(w http.ResponseWriter, r *http.Request) {
 			}
 			if a.Damper != nil {
 				l.Audio.DamperKept = !*a.Damper
+			}
+			if a.Loudness != nil {
+				l.Audio.MapKept = !*a.Loudness
 			}
 		}
 		for name, c := range req.Collections {

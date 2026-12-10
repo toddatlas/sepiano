@@ -150,15 +150,17 @@ func fitLoudness(perf *se.Performance, p library.Piece, fs piano.Fits, ls piano.
 func fitPiece(perf *se.Performance, p library.Piece, fs piano.Fits, ls piano.Loudness) (bool, [2]bool) {
 	n := 0
 	var mapped [2]bool
-	if m, ok := ls.For(p.Collection, p.Grade); ok {
+	// A transcription of the owner's own audio by Transkun takes its own
+	// loudness scale, not its collection's map, then its soft pedal is
+	// dropped, its treble softened and its damper retimed
+	// (piano/transkun.go), each unless switched off.
+	transkun := p.FromTranskun()
+	if m, ok := ls.For(p.Collection, p.Grade); ok && (!transkun || ls.Audio.MapKept) {
 		n += m.Apply(perf)
 	}
-	// A transcription of the owner's own audio by Transkun: its soft pedal
-	// dropped, its treble softened, its damper retimed (piano/transkun.go),
-	// after the map, as the listening test measured it.
-	if p.FromTranskun() {
+	if transkun {
 		r := piano.FixTranscription(perf, ls.Audio)
-		n += r.Soft + r.Treble + r.Damper
+		n += r.Soft + r.Loudness + r.Treble + r.Damper
 	}
 	// The pedal map, piece by piece, before the fit (set by ear on top).
 	if ls.MapsPedals(p.Collection, p.Grade) {

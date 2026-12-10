@@ -650,6 +650,25 @@ Each has a switch on Piano → Fit by collection ("Transcriptions of your
 recordings"; `PUT /loudness` `audio`), so the owner can hear before and
 after. Missed repeated notes cannot be put back at playback.
 
+**Loudness on Transkun's own scale** (2026-12-09, the owner: Jarrett's
+Over the Rainbow from YouTube "has some very jabby notes that don't sound
+right"). The cause was the loudness map: it moves each converted
+collection's spread of loudness onto the Zenph files' (docs/LIBRARIES.md),
+which suits a source with its own scale (a Disklavier, a roll). "From
+YouTube (transcribed)" is four quiet Jarrett pieces: its middle (SE 168)
+went to the Zenph files' middle (91), nearly twice the hammer speed, and
+its loudest notes to 24, the piano's loudest: in Over the Rainbow 23 notes
+played louder than 99% of the Zenph files' notes. Yet Transkun's loudness
+is Zenph's already, note for note: on the Rachmaninoff CD (57,590 notes
+matched) Transkun's 68, 86, 115, 146, 187, 243 are Zenph's 67, 85, 108,
+134, 177, 230; only its loudest run louder (37 for Zenph's 48, 48 for 54).
+So the owner's transcriptions now skip their collection's map and take
+`piano.TranskunVelocity` (those figures, on a log scale), the same for all
+of them: Over the Rainbow's middle stays at 154, its loudest at 44, one
+note above fortissimo. A switch, "Loudness as recorded", keeps the map
+instead. Gould's Goldberg agrees in the middle (85 → 88, 112 → 115) and has
+its loud end softer still (50 → 66), from a 1955 tape.
+
 ## Later, if wanted
 
 - Upload audio in the app, transcribed by the PC (the PC would need to

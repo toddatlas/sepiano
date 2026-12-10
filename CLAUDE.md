@@ -1495,3 +1495,11 @@ the Goldberg again, and the other list items in parallel.
   renderings it plays (100: Steinway renderings first). Installed dc5bd1c
   (20:48, with the owner's OK, the piano idle): Oscar Peterson and
   Rachmaninoff (this piano's own), then the Gould Goldberg, then Wayne's.
+- **Jabby notes in Jarrett's Over the Rainbow** (the owner, same evening):
+  the "From YouTube (transcribed)" loudness map (four quiet pieces) pushed
+  the middle from 168 to 91 and the accents to 24, the piano's loudest.
+  Transkun's loudness already matches Zenph's note for note (the
+  Rachmaninoff CD), so the owner's transcriptions now take
+  `piano.TranskunVelocity` instead of their collection's map (a fourth
+  switch, "Loudness as recorded"): 23 fortissimo notes become 1
+  (docs/AUDIO.md).

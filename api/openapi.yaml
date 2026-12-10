@@ -906,7 +906,8 @@ paths:
 
         And the **corrections for transcriptions of the owner's audio**
         (`audio`; piano/transkun.go; docs/LISTEN.md, "In depth"): pieces
-        Transkun transcribed on the owner's PC play with its invented soft
+        Transkun transcribed on the owner's PC play on Transkun's own
+        loudness scale, not their collection's map (`loudness`), with its invented soft
         pedal dropped (`soft`), the treble softened to Zenph's balance
         (`treble`: about 9% from C5, rising from C6), and the damper's lifts
         `lift_earlier_ms` earlier and presses `press_later_ms` later
@@ -928,6 +929,7 @@ paths:
                       soft: { type: boolean, description: Transkun's soft pedal dropped }
                       treble: { type: boolean, description: the treble softened }
                       damper: { type: boolean, description: the damper retimed }
+                      loudness: { type: boolean, description: "Transkun's own loudness scale (piano.TranskunVelocity), not the collection's loudness map" }
                       pieces: { type: integer, description: pieces they apply to (shown) }
                       lift_earlier_ms: { type: integer }
                       press_later_ms: { type: integer }
@@ -962,7 +964,7 @@ paths:
                 on: { type: boolean }
                 pedals_on: { type: boolean }
                 collections: { type: object, additionalProperties: { type: object, properties: { on: { type: boolean }, pedals_on: { type: boolean } } } }
-                audio: { type: object, properties: { soft: { type: boolean }, treble: { type: boolean }, damper: { type: boolean } } }
+                audio: { type: object, properties: { soft: { type: boolean }, treble: { type: boolean }, damper: { type: boolean }, loudness: { type: boolean } } }
       responses:
         "200": { description: The maps as stored }
         "400": { $ref: "#/components/responses/Error" }

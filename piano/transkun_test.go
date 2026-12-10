@@ -71,10 +71,11 @@ func TestFixTranscription(t *testing.T) {
 			vel[e.Key] = e.Vel
 		}
 	}
-	if vel[60] != 100 {
-		t.Errorf("middle C changed: %d", vel[60])
+	mid := TranskunVelocity(100)
+	if vel[60] != mid {
+		t.Errorf("middle C %d, want %d (Transkun's scale only)", vel[60], mid)
 	}
-	if want := uint16(math.Round(100 * TrebleFactor(84))); vel[84] != want {
+	if want := uint16(math.Round(float64(mid) * TrebleFactor(84))); vel[84] != want {
 		t.Errorf("C6 %d, want %d", vel[84], want)
 	}
 	if vel[100] != 700 {
@@ -117,11 +118,12 @@ func TestFixTranscription(t *testing.T) {
 
 func TestFixTranscriptionSwitches(t *testing.T) {
 	p := transcribed()
-	r := FixTranscription(p, AudioFix{SoftKept: true, TrebleKept: true, DamperKept: true})
+	off := AudioFix{SoftKept: true, TrebleKept: true, DamperKept: true, MapKept: true}
+	r := FixTranscription(p, off)
 	if r.Changed() {
 		t.Fatalf("changed with every correction off: %+v", r)
 	}
-	if (AudioFix{SoftKept: true, TrebleKept: true, DamperKept: true}).Any() || !(AudioFix{}).Any() {
+	if off.Any() || !(AudioFix{}).Any() {
 		t.Fatal("Any")
 	}
 	// A damper with depths in between is a hand's, not Transkun's: kept.
@@ -133,5 +135,23 @@ func TestFixTranscriptionSwitches(t *testing.T) {
 		if before[i] != q.Damper.Samples[i] {
 			t.Fatal("a damper with part depths was retimed")
 		}
+	}
+}
+
+// Transkun's loudness onto Zenph's: the Rachmaninoff CD's figures, in
+// order, silent presses silent.
+func TestTranskunVelocity(t *testing.T) {
+	for _, c := range [][2]uint16{{37, 48}, {86, 85}, {115, 108}, {146, 134}, {311, 285}, {0, 0}, {700, 700}} {
+		if v := TranskunVelocity(c[0]); v != c[1] {
+			t.Errorf("%d → %d, want %d", c[0], v, c[1])
+		}
+	}
+	prev := uint16(0)
+	for v := uint16(1); v < SilentVelocity; v++ {
+		got := TranskunVelocity(v)
+		if got < prev || got >= SilentVelocity || got < 22 {
+			t.Fatalf("%d → %d (after %d)", v, got, prev)
+		}
+		prev = got
 	}
 }

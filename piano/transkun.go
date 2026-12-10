@@ -23,6 +23,16 @@ import (
 //   - Its damper lifts about 30 ms late and goes down about 15 ms early
 //     (both CDs, 58 pieces). Lifts are moved LiftEarlierMs earlier and
 //     presses PressLaterMs later, which agrees best with Zenph's damper.
+//   - Its loudness (SE velocity, through the Disklavier curve) is already
+//     close to Zenph's, note by note: on the Rachmaninoff CD a note it
+//     makes 86 Zenph's file has at 85, 115 at 108, 146 at 134; only its
+//     loudest are louder (37 where Zenph has 48). A collection's loudness
+//     map, which moves a collection's spread of loudness onto the Zenph
+//     files' (loudness.go), is wrong for it: two quiet Jarrett ballads from
+//     YouTube were pushed nearly twice as hard, their accents to the
+//     piano's very loudest ("very jabby notes", the owner, 2026-12-09).
+//     Its pieces take TranskunVelocity instead, the same for all of them,
+//     so a quiet recording stays quiet.
 // Missed repeated notes (a key struck again while it still sounds) cannot
 // be put back here.
 
@@ -32,10 +42,45 @@ type AudioFix struct {
 	SoftKept   bool `json:"soft_kept,omitempty"`   // play Transkun's soft pedal
 	TrebleKept bool `json:"treble_kept,omitempty"` // play the treble as transcribed
 	DamperKept bool `json:"damper_kept,omitempty"` // play the damper's timing as transcribed
+	// MapKept: the collection's loudness map, not TranskunVelocity.
+	MapKept bool `json:"map_kept,omitempty"`
 }
 
 // Any says whether any correction is on.
-func (f AudioFix) Any() bool { return !f.SoftKept || !f.TrebleKept || !f.DamperKept }
+func (f AudioFix) Any() bool { return !f.SoftKept || !f.TrebleKept || !f.DamperKept || !f.MapKept }
+
+// transkunLoud is Transkun's SE velocity against Zenph's for the same
+// notes: the median Zenph velocity of each band of Transkun's, on the
+// Rachmaninoff CD (recorded on this piano; 57,590 notes matched). The ends
+// carry on the same way, the loudest kept no louder than the guard allows
+// and the softest audible.
+var transkunLoud = [][2]float64{
+	{10, 22}, {37, 48}, {48, 54}, {68, 67}, {86, 85}, {115, 108}, {146, 134},
+	{187, 177}, {243, 230}, {311, 285}, {639, 600},
+}
+
+// TranskunVelocity is the velocity a note Transkun transcribed plays at on
+// this piano: its own, moved onto Zenph's scale (transkunLoud, between its
+// points on a log scale). Silent presses stay silent.
+func TranskunVelocity(v uint16) uint16 {
+	if v == 0 || v >= SilentVelocity {
+		return v
+	}
+	x := math.Log(float64(v))
+	pts := transkunLoud
+	if x <= math.Log(pts[0][0]) {
+		return uint16(pts[0][1])
+	}
+	for i := 1; i < len(pts); i++ {
+		a, b := math.Log(pts[i-1][0]), math.Log(pts[i][0])
+		if x <= b {
+			ya, yb := math.Log(pts[i-1][1]), math.Log(pts[i][1])
+			y := ya + (yb-ya)*(x-a)/(b-a)
+			return uint16(min(math.Round(math.Exp(y)), SilentVelocity-1))
+		}
+	}
+	return uint16(pts[len(pts)-1][1])
+}
 
 // The damper's timing: lifts earlier, presses later, and no press left
 // shorter than MinPressMs (a shorter one keeps its middle).
@@ -71,13 +116,14 @@ func TrebleFactor(key int) float64 {
 
 // AudioFixed says what FixTranscription changed.
 type AudioFixed struct {
-	Soft   int // soft pedal samples let up
-	Treble int // notes softened
-	Damper int // damper samples changed
+	Soft     int // soft pedal samples let up
+	Loudness int // notes moved onto Zenph's scale
+	Treble   int // notes softened
+	Damper   int // damper samples changed
 }
 
 // Changed says whether anything changed.
-func (r AudioFixed) Changed() bool { return r.Soft+r.Treble+r.Damper > 0 }
+func (r AudioFixed) Changed() bool { return r.Soft+r.Loudness+r.Treble+r.Damper > 0 }
 
 // FixTranscription applies the corrections that are on to perf, a piece
 // Transkun transcribed. Silent presses stay silent and audible notes stay
@@ -92,6 +138,17 @@ func FixTranscription(perf *se.Performance, f AudioFix) AudioFixed {
 			if s != 0 {
 				perf.Soft.Samples[i] = 0
 				r.Soft++
+			}
+		}
+	}
+	if !f.MapKept && perf.KB != nil {
+		for i, e := range perf.KB.Events {
+			if !e.On || e.Filler() {
+				continue
+			}
+			if v := TranskunVelocity(e.Vel); v != e.Vel {
+				perf.KB.Events[i].Vel = v
+				r.Loudness++
 			}
 		}
 	}
