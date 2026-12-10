@@ -1641,6 +1641,9 @@ the Goldberg again, and the other list items in parallel.
   38 of 39 times against the score reading); 37 written notes Kong hears
   put back, 10 stray or invented taken out; 106 soft inner notes neither
   transcriber hears are the real gap. IMSLP downloads now need a person
-  (a CAPTCHA): the owner downloads scores in their browser. A corrected
-  copy is prepared on the PC, not yet on the piano.
+  (a CAPTCHA): the owner downloads scores in their browser. The corrected
+  copy replaced the first on the piano (`8x6dnyy5`; the first, `yq7vdmbm`,
+  hidden in "... (before the score correction)"). A second copy with 47
+  of the 106 inner notes from the score (screened for misread accidentals
+  and missed ties) is prepared on the PC, not on the piano.
 

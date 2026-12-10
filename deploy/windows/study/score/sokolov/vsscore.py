@@ -136,3 +136,19 @@ print('   by register:', dict(reg))
 lone = sum(1 for i in gm if not any(abs(trans[j][1] - float(mapf(sc[i][1]))) < 0.08 for j in range(len(trans))))
 print(f'   with no other note sounding at that moment (a gap in a run): {lone}; beside other notes (inside a chord or figure): {len(gm) - lone}')
 print('   for example:', ' '.join(f'bar {bar[i]} {nm(sc[i][0])} @{float(mapf(sc[i][1])):.1f}s' for i in gm[:12]))
+# The score's word alone: written notes neither transcriber hears, in the
+# bars read well, screened for misread accidentals and missed ties.
+so = []; why = collections.Counter()
+for i in gm:
+    p = sc[i][0]; t = float(mapf(sc[i][1]))
+    around = [n for n in trans if abs(n[1] - t) < 1.5]
+    pcs = collections.Counter(n[0] % 12 for n in around)
+    if pcs[p % 12] == 0 and (pcs[(p + 1) % 12] or pcs[(p - 1) % 12]): why['accidental clashes with what is played around it'] += 1; continue
+    if any(n[0] == p and n[1] < t - 0.03 and n[2] > t for n in trans): why['inside a note held (a tie missed?)'] += 1; continue
+    if any(n[0] == p and abs(n[1] - t) < 0.3 for n in trans): why['a note of the key within 0.3 s'] += 1; continue
+    k = bisect.bisect_left(mtt, t)
+    if k == 0 or k >= len(mtt) or mtt[k] - mtt[k - 1] > 2.0: why['no matched neighbours close by'] += 1; continue
+    end = float(mapf(sc[i][2]))
+    so.append((round(t, 3), p, round(max(end, t + 0.1), 3), bar[i]))
+print(f'\nscore-only notes to put back: {len(so)} of {len(gm)}; left out:', dict(why))
+json.dump(so, open(S + r'\sokolov\scoreonly.json', 'w'))

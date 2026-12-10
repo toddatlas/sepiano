@@ -1032,9 +1032,25 @@ in (at Kong's strike, loudness from the notes around, a held note of the
 key ended just before), Transkun's pitches kept. Prepared as the album
 "Grigory Sokolov - Brahms Intermezzo Op. 117 No. 2 (corrected from the
 score)" beside the first in `audio\YouTube\`, to compare by ear; checked
-with `sepianod audio -check` (densest moment 6 notes in 0.1 s). The 106
-unheard written notes are not in it: putting them back on the score's
-word alone is the next question.
+with `sepianod audio -check` (densest moment 6 notes in 0.1 s).
+
+**On the piano** (the owner: "Yes, replace what is there with the
+corrected copy"): the corrected piece (`8x6dnyy5`) took the first one's
+title, album, track and performance; the first (`yq7vdmbm`) moved to
+"... (before the score correction)", hidden. Nothing deleted. (`sepianod
+audio -replace` only replaces conversions made through MIDI, so this was
+done by hand through the API.)
+
+**The 106 soft inner notes** (the owner: "doesn't the score reveal more
+that is missing?"): yes; they were held back only because nothing in the
+recording confirms them, and a misread score adds wrong notes. Screened
+(`vsscore.py`): 29 left out whose sharp or flat clashes with what is
+played around them (a misread accidental, about one note in 25 here), 16
+inside a note held (a tie missed), 12 with a note of the key within
+0.3 s, 2 without matched neighbours close by. The other 47 go between
+their matched neighbours at the soft end of the loudness around them
+(`addscore.py`), as a second copy, "... (with inner notes from the
+score)", prepared on the PC and checked (6 notes in 0.1 s at most).
 
 ## Recording age and dynamic range (the owner, 2026-12-10)
 
