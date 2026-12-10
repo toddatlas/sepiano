@@ -178,4 +178,16 @@ func TestAlbumRank(t *testing.T) {
 	if rank["Rachmaninoff"] != TierThisPiano*100 || rank["A listening test"] < TierTranscribed*100 {
 		t.Fatalf("ranks %v", rank)
 	}
+	// An album played from Steinway renderings ranks as Steinway, however
+	// many Bösendorfer copies sit beside them.
+	for i, n := range []string{"GV01Aria", "GV02Var1", "GV03Var2"} {
+		add("Gould19550616-Bach_"+n+"-Steinway_SED519960-SE", "Goldberg", GradeNative, 20+i)
+		add("Gould19550616-Bach_"+n+"-Boesendorfer_SE42251-590-22(20150112)-SE", "Goldberg", GradeNative, 30+i)
+		add("Gould19550616-Bach_"+n+"-Boesendorfer_SE42251_590_22(20200831)-SE", "Goldberg", GradeNative, 40+i)
+	}
+	for _, a := range l.Albums() {
+		if a.Name == "Goldberg" && a.Rank != TierNative*100 {
+			t.Fatalf("Goldberg rank %d, want %d (Steinway renderings)", a.Rank, TierNative*100)
+		}
+	}
 }

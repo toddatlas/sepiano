@@ -161,7 +161,7 @@ func (l *Library) albumIndex() *albumIdx {
 	prefLower := strings.ToLower(pref)
 	for name, ps := range by {
 		a := buildAlbum(name, ps, prefLower)
-		a.Rank = albumRank(ps, prefLower)
+		a.Rank = albumRank(a.Tracks, prefLower)
 		idx.albums[name] = &a
 		idx.names = append(idx.names, name)
 	}
@@ -175,15 +175,17 @@ func (l *Library) albumIndex() *albumIdx {
 	return idx
 }
 
-// albumRank is the rank most of an album's pieces have: the middle one of
-// their ranks (tier, then band), as tier*100+band.
-func albumRank(ps []*Piece, prefLower string) int {
-	if len(ps) == 0 {
+// albumRank is the rank most of the pieces an album plays have (each
+// track's chosen rendering, not its other copies: Gould's Goldberg plays
+// Zenph's Steinway files, not the Bösendorfer ones beside them): the
+// middle one of their ranks (tier, then band), as tier*100+band.
+func albumRank(tracks []AlbumTrack, prefLower string) int {
+	if len(tracks) == 0 {
 		return 0
 	}
-	r := make([]int, len(ps))
-	for i, p := range ps {
-		t, b := p.rank(prefLower)
+	r := make([]int, len(tracks))
+	for i := range tracks {
+		t, b := tracks[i].Piece.rank(prefLower)
 		r[i] = t*100 + b
 	}
 	sort.Ints(r)

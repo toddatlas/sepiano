@@ -1485,3 +1485,11 @@ the Goldberg again, and the other list items in parallel.
   "Choose a logo…" (`PUT /settings/logo`, kept on the Pi as
   `header-logo`, in the data backups; an uploaded SVG runs no script). A
   maker's logo is never put in this public repository.
+- **Installed on the Pi** (9ddfe22, 2026-12-09 20:45, with the owner's OK,
+  the piano idle; the settings kept). The name at the top set to
+  "Steinway & Sons". Albums answer in 2.6 s (4,109); Zenph's
+  "Rachmaninoff" is second (rank 0, with Oscar Peterson's), the starred
+  listening-test album 3,071st. The corrections cover 114 pieces. Seen
+  there: Gould's 1955 Goldberg ranked among Wayne's albums (102), because
+  its Bösendorfer copies were counted; an album is now ranked by the
+  renderings it plays (100: Steinway renderings first).
