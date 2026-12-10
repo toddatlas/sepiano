@@ -1492,4 +1492,6 @@ the Goldberg again, and the other list items in parallel.
   listening-test album 3,071st. The corrections cover 114 pieces. Seen
   there: Gould's 1955 Goldberg ranked among Wayne's albums (102), because
   its Bösendorfer copies were counted; an album is now ranked by the
-  renderings it plays (100: Steinway renderings first).
+  renderings it plays (100: Steinway renderings first). Installed dc5bd1c
+  (20:48, with the owner's OK, the piano idle): Oscar Peterson and
+  Rachmaninoff (this piano's own), then the Gould Goldberg, then Wayne's.
