@@ -1079,6 +1079,37 @@ that the rule "the score proposes, the recording confirms" helps; the
 exact test on the Rachmaninoff CD decides whether it goes into the
 converter.
 
+## Notes cut off at a pedal change (2026-12-10)
+
+The owner, on Sokolov's Op. 117 No. 2 (the corrected copy): "a couple
+notes got cut off abruptly - this is likely due to them not being caught
+cleanly under the pedal - I'm wondering what manipulations may be
+happening at the Pi, or on translation". What changes the timing between
+the recording and the piano: Transkun's key releases and damper (heard
+from the sound); on the Pi, the damper correction for transcriptions
+(each press 10 ms later, each lift 40 ms earlier, at least 60 ms;
+`retimeDamper`), and the speed limit, which ramps an on-or-off pedal over
+about 80 ms centred on the change.
+
+**Found** (`deploy/windows/study/score/sokolov/cutoff.py`): of 1,222
+notes, 16 are let go by the piano with the dampers on the strings while
+the recording sounds them on for 0.15 s or more (by Kong's frame-by-frame
+reading), up to 2.6 s: 9 end just before Transkun's next damper press
+(within 0.15 s: not caught under the pedal), 4 are held by Transkun's
+pedal but not by the Pi's shorter press, 3 end with no pedal down at all.
+None is a note added from the score. Transkun's pedal is up between
+presses for 141 ms (median), 191 ms as the Pi plays it.
+
+**"Hold the key until the pedal catches it" is not the rule.** On the
+Rachmaninoff CD (`catchcheck.py`, against Zenph's exact key releases),
+of 2,044 notes Transkun ends with the pedal up just before its next
+press, the pianist let go before the press 87% of the time (Zenph lets go
+3 ms after Transkun, median): clearing a note before the pedal comes back
+is part of the pedalling. Holding every such note would blur far more
+than it saves. The safe rule is the same as for missing notes: hold a
+note into the pedal only where the recording shows it still sounding.
+Not built yet; to be checked against Zenph's damper as well as its keys.
+
 ## Recording age and dynamic range (the owner, 2026-12-10)
 
 The owner: "The older the recording, the less dynamic range will be

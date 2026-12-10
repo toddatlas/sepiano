@@ -1652,4 +1652,11 @@ the Goldberg again, and the other list items in parallel.
   corrected copy itself (38 Kong-confirmed notes in, 10 out; `8x6dnyy5`,
   in the album) was then played at the owner's request and judged
   **"Better than original"**: it stays.
+- **Notes cut off at a pedal change** (the owner, on the Sokolov copy;
+  docs/AUDIO.md, the section of that name): 16 of 1,222 notes damped
+  while the recording sounds on (9 not caught under the pedal, 4 by the
+  Pi's shorter damper press, 3 Transkun's early end; none added ones).
+  Holding every such note into the pedal would be wrong 87% of the time
+  (Zenph's key releases on the Rachmaninoff CD); only notes the
+  recording shows still sounding should be held. Not built yet.
 
