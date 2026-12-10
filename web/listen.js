@@ -13,7 +13,11 @@ const STATUS_WORDS = {
 
 function pct(x) { return `${Math.round((x || 0) * 100)}%`; }
 function num(x, d = 2) { return Number.isFinite(x) ? x.toFixed(d) : '—'; }
-function signed(x, d = 0, unit = '') { return Number.isFinite(x) ? `${x > 0 ? '+' : x < 0 ? '−' : '±'}${Math.abs(x).toFixed(d)}${unit}` : '—'; }
+function signed(x, d = 0, unit = '') {
+  if (!Number.isFinite(x)) return '—';
+  const r = Number(x.toFixed(d)); // the sign of what is shown: no "−0.0"
+  return `${r > 0 ? '+' : r < 0 ? '−' : '±'}${Math.abs(r).toFixed(d)}${unit}`;
+}
 function whatHref(w) {
   if (!w) return null;
   if (w.kind === 'piece') return U.pieceHref(w.id);
@@ -26,6 +30,7 @@ function recName(r) { return r.label || r.file; }
 
 function summaryText(r) {
   if (r.status !== 'done') return STATUS_WORDS[r.status] || r.status;
+  if (r.calibration) return `Calibration test · ${r.flagged ? `${r.flagged} key${r.flagged === 1 ? '' : 's'} out of line` : 'no key out of line'} · ${pct(r.heard)} of the notes heard`;
   const parts = [`${pct(r.heard)} of the notes heard`, `loudness ${num(r.loudness)}`];
   if (r.tracks > 1) parts.push(`${r.found} of ${r.tracks} pieces found`);
   if (r.pairs) parts.push(`${r.pairs} pair${r.pairs === 1 ? '' : 's'}`);
@@ -40,13 +45,66 @@ export function listenScreen(root, params, ui) {
   let alive = true;
   let timer = 0;
   const list = h('div', null, h('p', { class: 'muted center' }, 'Loading…'));
+  let cal = null; // GET /listen/calibration
+  const calBox = h('div');
+  const add = addCard();
   root.append(
     h('h1', { class: 'screen-title' }, 'Listen'),
     h('p', { class: 'muted small' }, 'Recordings of the piano, checked against the file it played: each note heard or not, when it struck, how loud, when it stopped; then key by key. Record on an iPhone (Voice Memos, Audio Quality: Lossless) from a fixed place, with the level “As recorded”; then add the recording here.'),
-    addCard(),
+    calBox,
+    add.el,
     h('h2', { class: 'list-head' }, 'Recordings'),
     list);
   load();
+  loadCal();
+
+  async function loadCal() {
+    try {
+      cal = await api('GET', '/listen/calibration');
+      if (!alive) return;
+      U.fill(calBox, calCard());
+      add.offerTest(cal && cal.piece);
+    } catch (err) {
+      if (alive) U.fill(calBox, null);
+    }
+  }
+
+  // The calibration test: what it is, how to record it, the tests so far.
+  function calCard() {
+    const mins = cal && cal.seconds ? Math.round(cal.seconds / 60 * 2) / 2 : 6.5;
+    const st = U.app.status;
+    const level = st && Number.isInteger(st.target_level) ? st.target_level : 0;
+    const play = h('button', { class: 'btn btn-primary', type: 'button' }, icon('play'), 'Play the test');
+    play.addEventListener('click', async () => {
+      play.disabled = true;
+      try {
+        const r = await api('POST', '/listen/calibration');
+        cal = { ...(cal || {}), piece: r.piece, seconds: r.seconds };
+        add.offerTest(r.piece);
+        await U.playPiece(r.piece.id, play);
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        play.disabled = false;
+      }
+    });
+    const addIt = h('button', { class: 'btn', type: 'button', onclick: () => add.chooseTest() }, icon('upload'), 'Add its recording');
+    const tests = (cal && cal.tests) || [];
+    return h('section', { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Calibration test')),
+      h('p', { class: 'muted small' }, `Every key alone at five loudnesses, from fortissimo to pianissimo, each held and let go; then chords held by the damper pedal and let go by its lift. About ${mins} minutes. Key by key it shows how loud each key sounds, when its hammer is heard and when its damper stops it; recorded the same way every month or so, what changed since the last time.`),
+      h('ol', { class: 'cal-steps small' },
+        h('li', null, 'The level at “As recorded”', level !== 0 ? h('strong', { class: 'warn-text' }, ` (it is now ${level}: set it on Now Playing first)`) : ' (it is).'),
+        h('li', null, 'The iPhone in the same place as every test (Voice Memos, Lossless); a quiet room. Start recording.'),
+        h('li', null, 'Play the test, and let it finish.'),
+        h('li', null, 'Stop recording a few seconds after the end, then add the recording here.')),
+      h('div', { class: 'btn-row' }, play, addIt),
+      tests.length > 0 && h('div', null,
+        h('h3', { class: 'small' }, 'Tests so far'),
+        h('ul', { class: 'flag-list small' }, tests.map((t) => h('li', null,
+          h('a', { href: '#/listen/' + encodeURIComponent(t.id) }, U.fmtDateTime(t.added)), ' · ',
+          t.status === 'done' ? (t.flagged ? `${t.flagged} key${t.flagged === 1 ? '' : 's'} out of line` : 'no key out of line') : (STATUS_WORDS[t.status] || t.status))))));
+  }
 
   async function load() {
     clearTimeout(timer);
@@ -103,7 +161,7 @@ export function listenScreen(root, params, ui) {
       }
     });
     fillWhat(what);
-    return h('section', { class: 'card' },
+    const el = h('section', { class: 'card', id: 'listen-add' },
       h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Add a recording')),
       h('div', { class: 'field' }, h('label', null, 'What was playing'), what),
       startRow,
@@ -111,6 +169,28 @@ export function listenScreen(root, params, ui) {
       h('div', { class: 'field' }, h('label', null, 'Note (optional)'), label),
       bar,
       h('div', { class: 'btn-row' }, go));
+    let test = null; // the calibration test's option
+    return {
+      el,
+      // offerTest puts the calibration test first among what was playing.
+      offerTest(piece) {
+        if (!piece) return;
+        const value = JSON.stringify({ kind: 'piece', id: piece.id });
+        if (test && test.value === value) return;
+        if (test) test.parentNode.remove();
+        test = h('option', { value }, 'Calibration test');
+        const first = what.querySelector('option');
+        what.insertBefore(h('optgroup', { label: 'Calibration' }, test), first ? first.nextSibling : null);
+      },
+      // chooseTest chooses it and goes to the file.
+      chooseTest() {
+        if (!test) { toast('Play the test first.', 'warn'); return; }
+        what.value = test.value;
+        what.dispatchEvent(new Event('change'));
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        file.focus();
+      },
+    };
   }
 
   // What was playing: starred play lists first, then what played lately.
@@ -144,11 +224,12 @@ export function listenScreen(root, params, ui) {
       if (!groups.has(o.group)) groups.set(o.group, []);
       groups.get(o.group).push(o);
     }
-    U.fill(sel, h('option', { value: '' }, opts.length ? 'Choose…' : 'Nothing played yet'),
+    const keep = sel.querySelector('optgroup[label="Calibration"]');
+    U.fill(sel, h('option', { value: '' }, opts.length ? 'Choose…' : 'Nothing played yet'), keep,
       [...groups].map(([g, os]) => h('optgroup', { label: g }, os.map((o) => h('option', { value: o.value }, o.text)))));
   }
 
-  return { unmount() { alive = false; clearTimeout(timer); }, onListen: load };
+  return { unmount() { alive = false; clearTimeout(timer); }, onListen() { load(); loadCal(); } };
 }
 
 // The upload, with progress; the fields go before the file.
@@ -230,6 +311,7 @@ export function listenResultScreen(root, params, ui) {
     }
     const found = res.tracks.filter((t) => t.found).length;
     fill(body, head,
+      res.calibration ? calibrationCard(res.calibration) : null,
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'In short')),
         h('p', null, `${pct(res.heard)} of the ${res.notes.length.toLocaleString()} notes heard. Loudness follows the file${res.tracks.length > 1 ? 's' : ''} at ${num(res.loudness)} (1 is perfect, note by note within each key)${res.tracks.length > 1 ? `; ${found} of ${res.tracks.length} pieces found` : ''}.`),
@@ -301,6 +383,57 @@ export function listenResultScreen(root, params, ui) {
       h('h3', { class: 'small' }, 'Keys out of line with their neighbours'), flagged);
   }
 
+  // A calibration test's figures (listen/calibration.go).
+  function calibrationCard(c) {
+    const strip = h('div', { class: 'keystrip-wrap' });
+    const legend = h('p', { class: 'muted small' });
+    const changes = new Map((c.changes || []).map((x) => [x.key, x]));
+    const metrics = [
+      ['even', 'Loudness', (k) => (k.heard.some(Boolean) ? k.even_db : null), 6, (v) => signed(v, 1, ' dB'), 'Each key against its neighbours (four either side), at all five loudnesses: red sounds louder, blue softer.'],
+      ['strike', 'Strike', (k) => (k.strike_ms > -999 ? k.strike_off : null), 30, (v) => signed(v, 0, ' ms'), 'When the hammer is heard, against the neighbours: red later, blue earlier.'],
+      ['release', 'Release', (k) => (k.release_ms > -999 ? k.release_off : null), 80, (v) => signed(v, 0, ' ms'), 'From the key’s release to its sound 12 dB down, against the neighbours: red later. Keys with dampers only (below F6).'],
+      ['since', 'Since last', (k) => (c.previous ? (changes.has(k.key) ? changes.get(k.key).even_db : 0) : null), 4, (v) => signed(v, 1, ' dB'), c.previous ? 'How each key’s loudness against its neighbours changed since the last test: red louder now, blue softer. Only keys that moved 2 dB, 10 ms or more are coloured.' : 'The first test: there is nothing to compare with yet.'],
+    ];
+    const tabs = h('div', { class: 'segmented listen-metrics', role: 'group', 'aria-label': 'What the keys show' });
+    function draw() {
+      const [, , get, scale, fmt, words] = metrics.find((x) => x[0] === calMetric);
+      U.fill(tabs, metrics.map(([m, label]) => {
+        const b = h('button', { type: 'button', 'aria-pressed': String(m === calMetric) }, label);
+        b.addEventListener('click', () => { calMetric = m; draw(); });
+        return b;
+      }));
+      U.fill(strip, keyStrip(c.keys.map((k) => ({ key: k.key, v: get(k), title: `${U.noteName(k.key)}: ${calKeyWords(k, c)}`, flag: k.flags.length > 0 })), scale, fmt));
+      U.setText(legend, words);
+    }
+    draw();
+    const regs = c.registers || [];
+    const table = h('div', { class: 'table-wrap' }, h('table', { class: 'listen-table cal-table' },
+      h('thead', null, h('tr', null, h('th', null, ''), c.names.map((n, i) => h('th', { class: 'num', title: `velocity ${c.levels[i]}` }, n)), h('th', { class: 'num' }, 'ff to pp'))),
+      h('tbody', null, regs.map((r) => h('tr', null, h('td', null, r.name),
+        r.level.map((x) => h('td', { class: 'num' }, Number.isFinite(x) && x !== 0 ? `${x.toFixed(0)} dB` : '—')),
+        h('td', { class: 'num' }, r.level[0] && r.level[r.level.length - 1] ? `${(r.level[0] - r.level[r.level.length - 1]).toFixed(0)} dB` : '—'))))));
+    const pedal = (c.pedal || []).map((p) => `${p.register} ${p.ms.length ? `${Math.round(p.ms.reduce((a, b) => a + b, 0) / p.ms.length)} ms` : '—'}`).join(' · ');
+    const bad = c.keys.filter((k) => k.flags.length);
+    const moved = (c.changes || []).filter((x) => Math.abs(x.even_db) >= 2 || Math.abs(x.strike_ms) >= 10 || Math.abs(x.release_ms) >= 30);
+    return h('section', { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Calibration test')),
+      h('p', null, `${bad.length ? `${bad.length} key${bad.length === 1 ? '' : 's'} out of line with ${bad.length === 1 ? 'its' : 'their'} neighbours` : 'No key out of line with its neighbours'}. `,
+        c.previous ? h('span', null, `${moved.length} key${moved.length === 1 ? '' : 's'} changed since `, h('a', { href: '#/listen/' + encodeURIComponent(c.previous) }, 'the last test'), '.')
+          : 'The first test: record it again in a month or so, from the same place, to see what changes.'),
+      tabs, strip, legend,
+      h('h3', { class: 'small' }, 'Loudness by register'),
+      table,
+      h('p', { class: 'muted small' }, 'The level heard at each loudness asked for (the median of the register’s keys). The span from ff to pp is the range the piano gives.'),
+      h('h3', { class: 'small' }, 'Dampers as the pedal lifts'),
+      h('p', { class: 'small' }, pedal || '—'),
+      h('h3', { class: 'small' }, 'Keys out of line'),
+      bad.length ? h('ul', { class: 'flag-list small' }, bad.map((k) => h('li', null, h('strong', null, U.noteName(k.key)), ': ', calFlagWords(k, c))))
+        : h('p', { class: 'muted small' }, 'None.'),
+      moved.length > 0 && [h('h3', { class: 'small' }, 'Changed since the last test'),
+        h('ul', { class: 'flag-list small' }, moved.map((x) => h('li', null, h('strong', null, U.noteName(x.key)), ': ', calChangeWords(x))))],
+      h('p', { class: 'muted small' }, 'These figures include the room and the iPhone’s microphone, so they mean most from one test to the next, recorded from the same place. Nothing on the piano is changed: a suggested trim is for Piano → Voicing, to try by ear.'));
+  }
+
   function chartCard(res) {
     const canvas = h('canvas', { class: 'listen-chart', height: 160 });
     requestAnimationFrame(() => drawCurve(canvas, res));
@@ -328,6 +461,40 @@ export function listenResultScreen(root, params, ui) {
   }
 
   return { unmount() { alive = false; clearTimeout(timer); }, onListen: load };
+}
+
+let calMetric = 'even';
+
+function calKeyWords(k, c) {
+  const heard = k.heard.filter(Boolean).length;
+  const parts = [`heard at ${heard} of ${k.heard.length} loudnesses`];
+  if (heard) parts.push(`loudness ${signed(k.even_db, 1, ' dB')} against its neighbours`);
+  if (k.strike_ms > -999) parts.push(`strike ${signed(k.strike_off, 0, ' ms')}`);
+  if (k.release_ms > -999) parts.push(`release ${Math.round(k.release_ms)} ms (${signed(k.release_off, 0, ' ms')})`);
+  if (k.slope) parts.push(`${k.slope.toFixed(1)} dB for each doubling of the hammer speed`);
+  return parts.join(', ');
+}
+
+function calFlagWords(k, c) {
+  const out = [];
+  for (const f of k.flags) {
+    if (f === 'uneven') out.push(`${k.even_db > 0 ? 'louder' : 'softer'} than its neighbours by ${Math.abs(k.even_db).toFixed(1)} dB` + (k.trim ? ` (a voicing trim of ${k.trim > 0 ? '+' : '−'}${Math.abs(k.trim)} would even it at mf)` : ''));
+    if (f === 'strike') out.push(`its hammer heard ${Math.abs(Math.round(k.strike_off))} ms ${k.strike_off > 0 ? 'later' : 'earlier'} than its neighbours’`);
+    if (f === 'release') out.push(`its sound stops ${Math.abs(Math.round(k.release_off))} ms ${k.release_off > 0 ? 'later' : 'sooner'} after it is let go`);
+    if (f === 'silent') {
+      const quiet = k.heard.map((x, i) => (x ? null : c.names[i])).filter(Boolean);
+      out.push(quiet.length === c.names.length ? 'never heard, at any loudness: is it playing?' : `not heard at ${quiet.join(', ')}, where its neighbours were`);
+    }
+  }
+  return out.join('; ');
+}
+
+function calChangeWords(x) {
+  const out = [];
+  if (Math.abs(x.even_db) >= 2) out.push(`${x.even_db > 0 ? 'louder' : 'softer'} by ${Math.abs(x.even_db).toFixed(1)} dB`);
+  if (Math.abs(x.strike_ms) >= 10) out.push(`hammer ${Math.abs(Math.round(x.strike_ms))} ms ${x.strike_ms > 0 ? 'later' : 'earlier'}`);
+  if (Math.abs(x.release_ms) >= 30) out.push(`damper ${Math.abs(Math.round(x.release_ms))} ms ${x.release_ms > 0 ? 'slower' : 'quicker'}`);
+  return out.join(', ');
 }
 
 function keyWords(k) {

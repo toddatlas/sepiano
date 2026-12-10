@@ -1504,3 +1504,15 @@ the Goldberg again, and the other list items in parallel.
   switch, "Loudness as recorded"): 23 fortissimo notes become 1
   (docs/AUDIO.md). Installed 36db958 (21:13, with the owner's OK, the
   piano idle); 114 pieces covered.
+- **The calibration test** (the owner chose it next; docs/LISTEN.md, "The
+  calibration test, as built"): `listen.CalibrationTest` (every key alone
+  at five loudnesses, held and let go; chords let go by the damper's lift
+  in five registers; 6 min 19 s; within the strike limits), Listen →
+  Calibration test (play it, record with the iPhone, add it), and
+  `listen.Calibrate` key by key (loudness against the neighbours at each
+  loudness, response, strike, release; flags uneven, strike, release,
+  silent; a suggested voicing trim), by register, the dampers, and what
+  changed since the last test. Analysis results are version 2 (each
+  damper lift kept), so older recordings are analysed again once.
+  Tested with synthetic recordings and in the simulator.
+

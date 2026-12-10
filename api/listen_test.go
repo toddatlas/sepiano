@@ -177,3 +177,113 @@ func TestListenAPI(t *testing.T) {
 		t.Errorf("after delete: %d", code)
 	}
 }
+
+// The calibration test: made once into the library (hidden), recorded,
+// analysed key by key; a second recording is compared with the first.
+func TestCalibrationAPI(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("FFmpeg is not installed")
+	}
+	e := newEnv(t)
+	var made struct {
+		Piece   library.Piece
+		Seconds float64
+	}
+	for range 2 {
+		code, b := e.do("POST", "/api/v1/listen/calibration", nil)
+		var m struct {
+			Piece   library.Piece
+			Seconds float64
+		}
+		json.Unmarshal(b, &m)
+		if code != 200 || m.Piece.ID == "" || (made.Piece.ID != "" && m.Piece.ID != made.Piece.ID) {
+			t.Fatalf("make: %d %s", code, b)
+		}
+		made = m
+	}
+	if !made.Piece.Hidden || made.Piece.Collection != "Calibration tests" || made.Seconds < 300 {
+		t.Fatalf("the test piece: %+v, %.0f s", made.Piece, made.Seconds)
+	}
+	dir, base, _ := e.lib.Files(made.Piece.ID)
+	perf, err := se.Load(dir + "/" + base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The recording: C4 never sounds.
+	played := *perf
+	kb := *perf.KB
+	kb.Events = nil
+	for _, ev := range perf.KB.Events {
+		if ev.Key != 60 {
+			kb.Events = append(kb.Events, ev)
+		}
+	}
+	played.KB = &kb
+	wav := wavOf(&played, 1.5)
+
+	type calResult struct {
+		Recording struct{ Status, Error string }
+		Result    *struct {
+			Calibration *struct {
+				Flagged  int
+				Previous string
+				Keys     []struct {
+					Key   int
+					Flags []string
+				}
+			}
+		}
+	}
+	record := func() (string, calResult) {
+		t.Helper()
+		code, b := e.postListen(map[string]string{"kind": "piece", "id": made.Piece.ID}, "test.wav", wav)
+		var added struct{ Recording struct{ ID string } }
+		json.Unmarshal(b, &added)
+		if code != 201 {
+			t.Fatalf("upload: %d %s", code, b)
+		}
+		var got calResult
+		deadline := time.Now().Add(120 * time.Second)
+		for {
+			_, b := e.do("GET", "/api/v1/listen/"+added.Recording.ID, nil)
+			json.Unmarshal(b, &got)
+			if got.Recording.Status == "done" || got.Recording.Status == "failed" {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("not analysed: %s", b)
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		if got.Result == nil || got.Result.Calibration == nil {
+			t.Fatalf("no calibration figures: %+v", got.Recording)
+		}
+		return added.Recording.ID, got
+	}
+	first, a := record()
+	silent := false
+	for _, k := range a.Result.Calibration.Keys {
+		if k.Key == 60 {
+			for _, f := range k.Flags {
+				silent = silent || f == "silent"
+			}
+		}
+	}
+	if !silent || a.Result.Calibration.Previous != "" {
+		t.Fatalf("first test: C4 silent %v, previous %q", silent, a.Result.Calibration.Previous)
+	}
+	time.Sleep(1100 * time.Millisecond) // added a second later
+	_, b := record()
+	if b.Result.Calibration.Previous != first {
+		t.Fatalf("second test compared with %q, want %q", b.Result.Calibration.Previous, first)
+	}
+	code, body := e.do("GET", "/api/v1/listen/calibration", nil)
+	var view struct {
+		Piece *library.Piece
+		Tests []struct{ ID string }
+	}
+	json.Unmarshal(body, &view)
+	if code != 200 || view.Piece == nil || view.Piece.ID != made.Piece.ID || len(view.Tests) != 2 {
+		t.Fatalf("view: %d %s", code, body)
+	}
+}

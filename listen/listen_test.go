@@ -12,12 +12,16 @@ import (
 // sounds louder than asked, one whose damper lands late.
 type fault struct {
 	strikeMs, extraDB, releaseMs float64
+	silent                       bool // never sounds
 }
 
 func synth(ex Expected, lead float64, faults map[int]fault) []float32 {
 	end := lead
 	for _, n := range ex.Notes {
 		end = math.Max(end, lead+n.Off+1.5)
+	}
+	if l := lead + float64(len(ex.Damper))/100 + 1; l > end {
+		end = l // a recording runs on past the pedal's last lift
 	}
 	out := make([]float32, int(end*SampleRate))
 	rng := rand.New(rand.NewPCG(1, 2))
@@ -26,10 +30,18 @@ func synth(ex Expected, lead float64, faults map[int]fault) []float32 {
 	}
 	for _, n := range ex.Notes {
 		f := faults[n.Key]
+		if f.silent {
+			continue
+		}
 		f0 := 440 * math.Pow(2, float64(n.Key-69)/12)
 		amp := 0.02 * (640 / float64(n.Vel)) * math.Pow(10, f.extraDB/20)
 		on := lead + n.On + f.strikeMs/1000
-		off := lead + n.Off + f.releaseMs/1000
+		// Let go: damped then, or when the damper pedal next comes up.
+		up := n.Off
+		for up < n.Off+30 && ex.damperAt(up) >= 128 {
+			up += 0.01
+		}
+		off := lead + up + f.releaseMs/1000
 		for i := int(on * SampleRate); i < len(out); i++ {
 			t := float64(i)/SampleRate - on
 			env := math.Exp(-t / 1.5)

@@ -183,6 +183,9 @@ code {
 }
 
 .brand-row { margin-top: 8px; }
+.cal-steps { margin: 8px 0 12px 1.2em; padding: 0; }
+.cal-steps li { margin: 2px 0; }
+.cal-table td:first-child { white-space: nowrap; }
 .audio-fix { margin: 12px 0 0; }
 .audio-fix .fit-on { margin: 0; }
 .audio-fix p { margin: 2px 0 0 26px; }
@@ -1816,4 +1819,10 @@ body.editor-focus .ed-bar .ed-size { min-height: 30px; font-size: 13px; }
   .listen-table { font-size: 13px; }
   .listen-table th, .listen-table td { padding: 5px 4px; }
   .listen-table td:nth-child(2) { min-width: 8.5em; }
+  .cal-table td:nth-child(2) { min-width: 0; }
+  /* The views two by two, every name whole; the keyboard fits the card. */
+  .listen-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; border-radius: 24px; }
+  .listen-metrics button { min-width: 0; padding: 0 8px; }
+  .keystrip { min-width: 0; gap: 0; grid-template-columns: repeat(88, minmax(0, 1fr)); }
 }
+.listen-table th.num { text-align: right; }

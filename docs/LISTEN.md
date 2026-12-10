@@ -311,3 +311,61 @@ transcriptions play, each with a switch (docs/AUDIO.md, "What the piano's
 own recording showed"). The next recording of the listening play list
 measures them: the Listen tab's expected notes are what was played,
 corrections included.
+
+## The calibration test, as built (2026-12-09)
+
+The owner chose it next ("Calibration test"). Step C of the plan, brought
+forward: recorded with the iPhone and uploaded, as the listening test was,
+rather than waiting for the Pi's microphone (step B).
+
+**The test** (`listen.CalibrationTest`, version 1; 6 min 19 s): every key
+alone, A0 to C8, at five loudnesses (SE velocity 35, 60, 100, 170, 280:
+ff, f, mf, p, pp, from about the Zenph files' loudest 0.1% to their
+softest 1%), each held 0.4 s and let go with the pedal up, the next 0.70
+to 0.82 s later (uneven, so the recording lines up one way only); then
+chords in five registers (bass, tenor, middle, upper, treble), twice, each
+held by the damper pedal (down and up in 80 ms ramps, 32 a sample) and let
+go by its lift. Notes are kept within each key's strike limit (from the
+newest table backup). Single notes, one at a time: the room and shared
+partials cannot blur a key the way they do in music.
+
+**In the app** (Listen → Calibration test): what it does, four steps (the
+level at "As recorded", warned if not; the iPhone in the same place as
+every test; play the test; stop recording a few seconds after the end and
+add it), "Play the test" (`POST /listen/calibration` makes the piece,
+hidden in the collection "Calibration tests", then plays it, asking
+before it takes over), "Add its recording" (chooses the test in the form),
+and the tests so far.
+
+**The result** (`listen.Calibrate`, kept in the result as `calibration`),
+for each key: the level heard at each loudness, against its neighbours
+(four either side) and the median of that (`even_db`); how many dB it
+gains for each doubling of the hammer speed (`slope`); its strike (against
+the recording's median, and its neighbours); its release (the sound 12 dB
+down after the key is let go; keys with dampers). Flags: `uneven` (3 dB or
+more from the neighbours at most loudnesses, the same way), `strike`
+(15 ms), `release` (40 ms), `silent` (not heard at a loudness both
+neighbours were). For an uneven key, a software voicing trim that would
+even it at mezzo-forte (piano.Voicing steps; only a suggestion). By
+register, the level at each loudness and the span from ff to pp; the
+dampers as the pedal lifts, register by register. Since the last test (the
+newest earlier recording of it): keys that moved 2 dB, 10 ms (strike) or
+30 ms (release). The screen: a keyboard strip with four views (Loudness,
+Strike, Release, Since last), the register table, the dampers, the keys
+out of line and what changed.
+
+**Tested:** `listen/calibration_test.go` (the test's notes, limits,
+length and pedal speed; a synthetic recording with a key 6 dB loud, one
+striking 30 ms late, one whose damper lands 80 ms late and one silent:
+each found, eight keys flagged at most, the registers in order, every lift
+measured; the loud key fixed in a second recording reported as changed);
+`api/listen_test.go` `TestCalibrationAPI` (made once, hidden; recorded
+twice; C4 silent; the second compared with the first). In the simulator
+at 390 px: the card, Play the test (6:19), two synthetic recordings
+uploaded and analysed (3 and 2 keys flagged, D3 "softer by 6.0 dB" since
+the first), Add its recording.
+
+**Not yet:** a real recording at the piano. The figures include the room
+and the iPhone, so they matter most from one test to the next, from the
+same place.
+

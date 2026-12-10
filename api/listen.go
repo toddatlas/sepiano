@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"sepiano/deck"
+	"sepiano/library"
 	"sepiano/listen"
 	"sepiano/se"
 )
@@ -26,6 +28,8 @@ func (s *Server) listenRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/listen", s.listListen)
 	m.HandleFunc("POST /api/v1/listen", s.addListen)
 	m.HandleFunc("GET /api/v1/listen/compare", s.compareListen)
+	m.HandleFunc("GET /api/v1/listen/calibration", s.getCalibration)
+	m.HandleFunc("POST /api/v1/listen/calibration", s.makeCalibration)
 	m.HandleFunc("GET /api/v1/listen/{id}", s.getListen)
 	m.HandleFunc("GET /api/v1/listen/{id}/audio", s.listenAudio)
 	m.HandleFunc("POST /api/v1/listen/{id}/analyse", s.reanalyseListen)
@@ -387,6 +391,10 @@ func (s *Server) analyseOne(id string) {
 		return
 	}
 	res := listen.Analyze(samples, ex)
+	if listen.IsCalibration(res) {
+		prev, prevID := s.calibrationBefore(rec)
+		res.Calibration = listen.Calibrate(res, prev, prevID)
+	}
 	if _, err := ls.store.SaveResult(id, res); err != nil {
 		failWith(err)
 		return
@@ -404,4 +412,93 @@ func countFound(res listen.Result) int {
 		}
 	}
 	return n
+}
+
+// The calibration test (listen/calibration.go; docs/LISTEN.md): a piece
+// the service makes, every key alone at five loudnesses and the pedal, kept
+// hidden in the library ("Calibration tests") and played from the Listen
+// tab; each recording of it compared with the one before.
+
+// calibrationPiece is the test for this piano now (its notes kept within
+// the keys' strike limits), added to the library if it is not there yet.
+func (s *Server) calibrationPiece() (library.Piece, error) {
+	lim := s.strikeLimits()
+	perf := listen.CalibrationTest(func(k int) int {
+		if lim == nil || k < 0 || k >= len(lim) {
+			return 0
+		}
+		return int(lim[k])
+	})
+	kb, lp, sp, err := perf.Encode()
+	if err != nil {
+		return library.Piece{}, err
+	}
+	p, _, err := s.Lib.AddSet(fmt.Sprintf("Calibration test %d", listen.CalibrationVersion), kb, lp, sp, library.OriginImport, "Calibration test")
+	if err != nil {
+		return library.Piece{}, err
+	}
+	if p.Collection == listen.CalibrationCollection {
+		return p, nil
+	}
+	title, coll, grade, notes, hidden := "Calibration test", listen.CalibrationCollection, library.GradeNative,
+		"Made by the app: every key alone at five loudnesses (ff, f, mf, p, pp), held and let go with the pedal up, then chords held by the damper pedal and let go by its lift. Play it from the Listen tab and record it there.", true
+	kw := []string{"calibration"}
+	return s.Lib.Update(p.ID, library.Patch{Title: &title, Collection: &coll, Grade: &grade, Notes: &notes, Hidden: &hidden, Keywords: &kw})
+}
+
+// calibrationBefore is the calibration figures of the last test recorded
+// before rec, if any.
+func (s *Server) calibrationBefore(rec listen.Recording) (*listen.Calibration, string) {
+	ls := s.listening()
+	var best listen.Recording
+	for _, r := range ls.store.List() {
+		if r.ID == rec.ID || !r.Calibration || r.Status != listen.Done || !r.Added.Before(rec.Added) {
+			continue
+		}
+		if best.ID == "" || r.Added.After(best.Added) {
+			best = r
+		}
+	}
+	if best.ID == "" {
+		return nil, ""
+	}
+	res, err := ls.store.Result(best.ID)
+	if err != nil || res == nil || res.Calibration == nil {
+		return nil, ""
+	}
+	return res.Calibration, best.ID
+}
+
+// getCalibration says whether the test is in the library (without adding
+// it), how long it plays, and the tests recorded so far, newest first.
+func (s *Server) getCalibration(w http.ResponseWriter, r *http.Request) {
+	var newest *library.Piece
+	s.Lib.Each(func(p library.Piece) {
+		if p.Collection == listen.CalibrationCollection && (newest == nil || p.AddedAt.After(newest.AddedAt)) {
+			newest = &p
+		}
+	})
+	var piece any
+	seconds := 0.0
+	if newest != nil {
+		piece, seconds = *newest, float64(newest.DurationMs)/1000
+	}
+	tests := []listen.Recording{}
+	for _, rec := range s.listening().store.List() {
+		if rec.Calibration {
+			tests = append(tests, rec)
+		}
+	}
+	writeJSON(w, 200, map[string]any{"piece": piece, "seconds": seconds, "tests": tests,
+		"levels": listen.CalibrationLevels, "names": listen.CalibrationLevelNames})
+}
+
+// makeCalibration adds the test to the library (or finds it) and returns it.
+func (s *Server) makeCalibration(w http.ResponseWriter, r *http.Request) {
+	p, err := s.calibrationPiece()
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"piece": p, "seconds": float64(p.DurationMs) / 1000})
 }

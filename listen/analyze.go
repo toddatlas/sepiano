@@ -12,7 +12,7 @@ import (
 
 // ResultVersion changes when the analysis does, so older results are
 // analysed again.
-const ResultVersion = 1
+const ResultVersion = 2
 
 // Note is one note the file asked for, on the performance's clock.
 type Note struct {
@@ -94,6 +94,14 @@ type TrackResult struct {
 	Releases  int     `json:"releases"`
 	LandingMs float64 `json:"landing_ms"` // median: from the damper pedal's lift in the file to the ringing stopping
 	Landings  int     `json:"landings"`
+	Lifts     []Lift  `json:"lifts,omitempty"` // each lift measured
+}
+
+// Lift is one damper pedal lift measured: when (performance time, s) and
+// how long until the ringing it let go dropped 10 dB (ms).
+type Lift struct {
+	At float64 `json:"at"`
+	Ms float64 `json:"ms"`
 }
 
 // KeyResult is one key's result over the whole recording.
@@ -139,6 +147,9 @@ type Result struct {
 	Pairs    []PairResult  `json:"pairs,omitempty"`
 	Heard    float64       `json:"heard"`    // share of the notes heard
 	Loudness float64       `json:"loudness"` // median over the tracks found
+	// Calibration: for a recording of the calibration test, its figures
+	// key by key and since the last test (calibration.go).
+	Calibration *Calibration `json:"calibration,omitempty"`
 }
 
 // Analyze checks a recording (mono, SampleRate) against what played.
@@ -187,8 +198,12 @@ func Analyze(samples []float32, ex Expected) Result {
 		r.StrikeMs = median(strikes)
 		r.ReleaseMs, r.Releases = median(rels), len(rels)
 		if m.found {
-			land := landings(sp, floor, &ex, t, m)
-			r.LandingMs, r.Landings = median(land), len(land)
+			r.Lifts = landings(sp, floor, &ex, t, m)
+			ms := make([]float64, len(r.Lifts))
+			for i, l := range r.Lifts {
+				ms[i] = l.Ms
+			}
+			r.LandingMs, r.Landings = median(ms), len(ms)
 		}
 		res.Tracks = append(res.Tracks, r)
 	}
@@ -577,9 +592,9 @@ func releaseDelay(sp *Spectrum, floor [keys]float64, ex *Expected, i int, m trac
 // landings measures, for each damper pedal lift in a track (from 128 or
 // more to below, after at least 0.3 s down), how long until the notes it
 // held ring 10 dB quieter.
-func landings(sp *Spectrum, floor [keys]float64, ex *Expected, t int, m trackMap) []float64 {
+func landings(sp *Spectrum, floor [keys]float64, ex *Expected, t int, m trackMap) []Lift {
 	tr := ex.Tracks[t]
-	var out []float64
+	var out []Lift
 	d := ex.Damper
 	for i := int(tr.Start*100) + 30; i < min(len(d), int(tr.End*100)); i++ {
 		if !(d[i-1] >= 128 && d[i] < 128) {
@@ -647,7 +662,7 @@ func landings(sp *Spectrum, floor [keys]float64, ex *Expected, t int, m trackMap
 		}
 		for f := fp; f <= fp+52; f++ {
 			if sum(f) <= level-10 {
-				out = append(out, (float64(f)-frameOf(m.audio(tp)))*FrameSec*1000)
+				out = append(out, Lift{At: tp, Ms: (float64(f) - frameOf(m.audio(tp))) * FrameSec * 1000})
 				break
 			}
 		}

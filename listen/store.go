@@ -42,6 +42,9 @@ type Recording struct {
 	Tracks   int     `json:"tracks,omitempty"`
 	Found    int     `json:"found,omitempty"`
 	Pairs    int     `json:"pairs,omitempty"`
+	// A recording of the calibration test, and its keys flagged.
+	Calibration bool `json:"calibration,omitempty"`
+	Flagged     int  `json:"flagged,omitempty"`
 }
 
 // Statuses.
@@ -234,6 +237,10 @@ func (s *Store) SaveResult(id string, res Result) (Recording, error) {
 		r.Status, r.Error = Done, ""
 		r.Seconds, r.Heard, r.Loudness = res.Seconds, res.Heard, res.Loudness
 		r.Tracks, r.Found, r.Pairs = len(res.Tracks), 0, len(res.Pairs)
+		r.Calibration, r.Flagged = res.Calibration != nil, 0
+		if res.Calibration != nil {
+			r.Flagged = res.Calibration.Flagged
+		}
 		for _, t := range res.Tracks {
 			if t.Found {
 				r.Found++

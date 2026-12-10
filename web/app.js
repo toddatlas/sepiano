@@ -1329,7 +1329,7 @@ function frame() {
 
 // What the editor (editor.js) uses from this file.
 const UI = { h, fill, setText, icon, api, command, toast, noteName, isBlackKey, app, isStatus, applyReplyStatus, pieceHref, interruptible,
-  API, albumHref, playlistHref, fmtTime, fmtDateTime, loadFailed, confirmDialog };
+  API, albumHref, playlistHref, fmtTime, fmtDateTime, loadFailed, confirmDialog, playPiece };
 
 // `back: true` goes to the library section last shown; an object names its own.
 const ROUTES = [

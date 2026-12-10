@@ -634,14 +634,15 @@ The owner listed several and asked to take them one at a time.
 
 The owner asked to return to the large plan. Built without the owner,
 then tried by them:
-- [ ] **A calibration test with the iPhone** (docs/LISTEN.md, step C,
+- [x] **A calibration test with the iPhone** (docs/LISTEN.md, step C,
       brought forward: the iPhone instead of waiting for the Pi's
       microphone): a test piece the app makes (each key alone at several
       loudnesses, held and let go; pedal lifts), recorded and uploaded
       like the listening test; per key, loudness against velocity, strike
       and release timing, kept as a trend from month to month. Single
       notes, so the room and shared partials cannot blur the key flags
-      the way they do in music.
+      the way they do in music. Built 2026-12-09 (docs/LISTEN.md, "The
+      calibration test, as built"); waits for the owner's first recording.
 - [ ] **The in-depth checks in the Listen tab**: what was worked out by
       hand on 2026-12-08 (loudness by register, balance within chords,
       the soft pedal's tone, the kinds of missing notes, the sound after

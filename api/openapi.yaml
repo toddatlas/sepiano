@@ -257,6 +257,33 @@ paths:
         "201": { description: "{recording: ListenRecording}, queued" }
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /listen/calibration:
+    get:
+      summary: The calibration test (without adding it), how long it plays, and the tests recorded so far, newest first
+      description: |
+        The calibration test (listen/calibration.go; docs/LISTEN.md): every
+        key alone at five loudnesses (`levels`, SE velocity; `names` ff to
+        pp), held and let go with the pedal up, then chords held by the
+        damper pedal and let go by its lift; a piece kept hidden in the
+        collection "Calibration tests". A recording of it is analysed key by
+        key (ListenResult `calibration`) and compared with the test before.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  piece: { oneOf: [{ $ref: "#/components/schemas/Piece" }, { type: "null" }] }
+                  seconds: { type: number }
+                  tests: { type: array, items: { $ref: "#/components/schemas/ListenRecording" } }
+                  levels: { type: array, items: { type: integer } }
+                  names: { type: array, items: { type: string } }
+    post:
+      summary: Add the test to the library (its notes within the keys' strike limits), or find it; play it with /deck/play
+      responses:
+        "200": { description: "{piece, seconds}" }
   /listen/compare:
     get:
       summary: Two tracks of recordings compared note by note (a=ID&at=N&b=ID&bt=M; the same recording twice is allowed)
@@ -2127,6 +2154,8 @@ components:
         tracks: { type: integer }
         found: { type: integer, description: Tracks found in the recording }
         pairs: { type: integer, description: Pairs of tracks found to be the same piece }
+        calibration: { type: boolean, description: A recording of the calibration test }
+        flagged: { type: integer, description: "Its keys out of line (calibration test)" }
     ListenResult:
       type: object
       description: |
@@ -2137,7 +2166,15 @@ components:
         t, key k, on (s from its track's start), velocity v, level l (dB),
         rise r, strike s and release re (ms; -1000 not measured), heard h),
         curve ([recording seconds, dB]), pairs ([{a, b, compare}]), heard,
-        loudness.
+        loudness. Tracks also list each damper lift measured (`lifts`:
+        [{at, ms}]). A recording of the calibration test has `calibration`:
+        version, levels, names, keys (88: heard, level and even (dB, against
+        the neighbours) at each loudness, even_db, slope (dB a doubling of
+        hammer speed), strike, strike_ms, strike_off, release_ms,
+        release_off, trim (a suggested software voicing trim), flags:
+        uneven, strike, release, silent), registers ([{name, level}]),
+        pedal ([{register, ms}]), previous (the test before), changes
+        ([{key, even_db, strike_ms, release_ms}]), flagged.
     ListenCompare:
       type: object
       properties:
