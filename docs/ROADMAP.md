@@ -448,11 +448,12 @@ Waiting for the owner's choice (downloaded by the other session, kept in
       next, 2026-11-26): the 1,279 that MAESTRO lacks, 170 hours, named and
       with prizes (docs/LIBRARIES.md, "The competition's original files").
       Their release speeds and key-position data are set aside.
-- [ ] **ATEPP** (12,011 transcriptions of 49 famous pianists),
+- [x] **ATEPP** (12,011 transcriptions of 49 famous pianists),
       **Aria-MIDI** (32,522, the roughest) and **GiantMIDI-Piano** (10,855
       from YouTube). Together about 55,000 pieces: decide first how big the
       library and its backups should grow (now 6,916 pieces; a backup of
-      about 230 MB).
+      about 230 MB). Done 2026-11-29 with the "high quality" ones: 39,816
+      pieces (the requests of 2026-11-28).
 - [x] **Terry Smythe's reproducing rolls** (imported 2026-11-29: 1,431; the owner chose "Reproducing
       rolls only", 2026-11-28; docs/LIBRARIES.md): Ampico, Duo-Art and
       Welte, 1,439 to import with the 26 very heavy ones (the owner's
@@ -593,13 +594,15 @@ The owner listed several and asked to take them one at a time.
       loudness was dropped (the owner: the sudden changes can be the
       interpretation; Rachmaninoff's playing jumps 17% note to note).
       The Goldberg's 0.68 is mostly Zenph's reading of the 1955 tape.
-- [ ] **Listening and audio analysis with iPhone recordings** (the owner,
+- [x] **Listening and audio analysis with iPhone recordings** (the owner,
       2026-12-07: "simply audio analysis"): record the piano playing a
       converted piece and its Zenph original, and compare the sound.
       Prepared 2026-12-08: the starred play list "Listening test: Zenph
       original, then transcription (Rachmaninoff)" (seven pairs, 38 min)
-      and the PC tool (docs/AUDIO.md, "Listening tests"). Waits for the
-      owner's recording.
+      and the PC tool (docs/AUDIO.md, "Listening tests"). Recorded by the
+      owner 2026-12-08 and analysed in the Listen tab and in depth
+      (docs/LISTEN.md): four consistent transcription problems, three put
+      right at playback 2026-12-09 (docs/AUDIO.md).
 - [ ] **Audio analysis in the app** (the owner, 2026-12-08: "critical to
       this project ... seamless, repeatable, and regular"): a Listen tab;
       recordings checked against the file that played, note by note and
@@ -626,6 +629,37 @@ The owner listed several and asked to take them one at a time.
       transcribed again without its CD. `sepianod audio` keeps each rip as
       FLAC once transcribed, checked to give the very same audio
       (docs/AUDIO.md). A disk clean-up later if space runs short.
+
+## What can be worked on next (2026-12-09)
+
+The owner asked to return to the large plan. Built without the owner,
+then tried by them:
+- [ ] **A calibration test with the iPhone** (docs/LISTEN.md, step C,
+      brought forward: the iPhone instead of waiting for the Pi's
+      microphone): a test piece the app makes (each key alone at several
+      loudnesses, held and let go; pedal lifts), recorded and uploaded
+      like the listening test; per key, loudness against velocity, strike
+      and release timing, kept as a trend from month to month. Single
+      notes, so the room and shared partials cannot blur the key flags
+      the way they do in music.
+- [ ] **The in-depth checks in the Listen tab**: what was worked out by
+      hand on 2026-12-08 (loudness by register, balance within chords,
+      the soft pedal's tone, the kinds of missing notes, the sound after
+      pedal lifts), reported for every recording; a pair's missing notes
+      shown.
+- [ ] **Cool-running playback** (idea 2 above): keys let go early under
+      a full damper pedal, for less solenoid heat and wear; a switch, off
+      until heard.
+- [ ] **Repeated notes in transcriptions**: a detector for a key struck
+      again while it still sounds (the Étude-tableau lost 17% of its
+      notes), measured against the CD studies' answer keys.
+- [ ] **Storage**: the research below, with a recommendation.
+
+Waiting for the owner: a second recording of the listening play list
+(the corrections measured; original against original for the
+measurement's own spread); the Goldberg listening test; which of Wayne's
+series to star; the Pi's measurement microphone (step B); HTTPS for
+recording in the app (step E); the technician's work.
 
 ## Later: storage and working from any computer (the owner, 2026-12-07)
 
