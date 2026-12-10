@@ -1584,4 +1584,18 @@ the Goldberg again, and the other list items in parallel.
   of the dropped come back, 9 ms from where they were played. Trills and
   fast repeats need MusicXML next; a real test needs a score for a CD
   piece with Zenph's notes. Scripts: `deploy/windows/study/score/`.
+- **Notes from the score, MusicXML** (the owner: "Yes, continue";
+  docs/AUDIO.md, "Notes from the score: the full scores"):
+  `xmlscore.py` reads ties, grace notes, ornaments and repeats. On 160
+  performances, 49% of added notes right overall, 71 to 76% without
+  Islamey; 66% of the dropped back. Written trills played out: 19%. The
+  score alone stops about three in four; the next step confirms each note
+  with a second transcriber's weak strikes, on a real recording with a
+  score (needs a download the owner approves).
+- **Recording age** (the owner's idea, same day; docs/AUDIO.md, "Recording
+  age and dynamic range"): on the 1955 Goldberg tape against Zenph's 2007
+  re-performance, Transkun hears no compression (spread 2.47 against
+  2.21). Planned, not built: a recorded year in the details boxes, each
+  recording's range measured, contrast set for old recordings, calibrated
+  with the original 1920s-40s Rachmaninoff or Gershwin recordings.
 

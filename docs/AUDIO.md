@@ -809,6 +809,102 @@ skips real repeats.
 3. Then into the converter, for pieces whose score is found: restored
    notes marked, with a switch.
 
+## Notes from the score: the full scores (MusicXML) (2026-12-10)
+
+The owner: "Yes, continue". `xmlscore.py` reads ASAP's MusicXML scores:
+each struck note, repeats and first and second endings played out, and
+what the MIDI copies lose: a tie's continuation (never struck again),
+grace notes, and trill, mordent, turn and tremolo signs (106 of ASAP's
+scores have written trills, 5 tremolos). Played out, 83 scores give the
+same notes as ASAP's MIDI copies within 0.5%, 136 within 10%; the rest
+differ in the repeats taken. Lined up with the playing, they find as many
+written notes as the MIDI copies (98.4% against 98.6%).
+
+**Tried as before** (Transkun's misses applied, then put back; 160
+performances, 283,056 notes, 8,342 dropped; `restore3.py`, `same160.py`,
+`tight3.py`):
+
+| | Right | Dropped notes recovered |
+|---|---|---|
+| the score MIDI, tie-like and grace notes skipped | 47% | 47% |
+| MusicXML (ties and grace notes known) | 49% | 66% |
+| MusicXML, without Balakirev's Islamey | 71% | 73% |
+| the same, timing rules tighter | 76% | 59% |
+
+The 80% of the first results was that set of pieces, not the method: by
+composer here, Bach 76 to 80% right, Beethoven 63 to 70%, Islamey 23 to
+29% (its fast repeated notes; the score and the playing slip apart).
+MusicXML brings back far more of the quick repeats (65%) and soft inner
+notes (75 to 85%), since real repeats are no longer mistaken for ties.
+
+**Why the wrong ones are wrong** (`whywrong3.py`): the pianist played
+that note 0.15 to 0.5 s from where it was put (22% of all added: the
+timing between matched notes is not even in fast passages), 0.5 to 2 s
+away (15%, mostly Islamey), a kept note close by (6%), or not at all
+(6%: a pianist's change).
+
+**Written trills played out** from the transcription's own trill notes
+(their rate and phase): 19% within 60 ms. Not usable; the trill notes
+Transkun keeps are too few to set the phase.
+
+**What this means.** The score alone gets about three in four added
+notes right on most music; the owner's target is nine in ten or better.
+The remaining step needs the recording: a note the score says is there,
+confirmed where a second transcriber (Kong's, whose onset threshold can
+be lowered) hears even a weak strike at that key and time. That is
+"score-informed transcription", and it needs a real test: a recording,
+its score, and an answer key. None of the owner's CD pieces with Zenph's
+notes has an ASAP score (the Rachmaninoff CD's pieces are not in ASAP;
+the Goldberg is not). Candidates: the Goldberg (Zenph's notes, both CDs;
+a score from Mutopia or IMSLP, a download for the owner to approve), or
+the Rachmaninoff Étude-tableau Op. 33 No. 2 (448 missed trill notes; its
+score only as a PDF).
+
+## Recording age and dynamic range (the owner, 2026-12-10)
+
+The owner: "The older the recording, the less dynamic range will be
+exhibited ... the translation can and should know the approximate
+recording date ... we could interpret the recording based on its
+expected quality based on age."
+
+**First measurement, already possible:** Gould's 1955 Goldberg is one
+performance recorded twice: the 1955 mono tape (the owner's Columbia CD)
+and Zenph's re-performance of it on a piano in 2007 (stereo and
+binaural). Transkun on each, against Zenph's reading (`era.py`; SE
+scale, smaller is louder):
+
+| Recording | Spread (10% to 90%) | Loudest 1% | Middle | Softest 1% |
+|---|---|---|---|---|
+| Zenph's reading (the answer key) | 2.15× | 56 | 91 | 220 |
+| 1955 mono tape | 2.47× | 44 | 87 | 232 |
+| 2007 stereo | 2.21× | 60 | 99 | 235 |
+| 2007 binaural | 2.14× | 64 | 106 | 235 |
+
+The 1955 tape is not compressed: Transkun hears a slightly *wider* range
+there than in 2007 (and its loud notes louder). Within a track it follows
+the loudness less closely (0.86 against 1.04), the tape's noise and
+resonance. So the year alone would have misled here: 1950s studio tape
+was already good. The owner's idea should hold for the oldest
+recordings (acoustic and early electrical 78s, before about 1950, and
+some live and broadcast recordings), and modern remasters can compress
+too.
+
+**Plan, if the owner chooses it:**
+1. Keep the recording's year: the details box (CD and YouTube) gets a
+   "Recorded" field, filled from MusicBrainz's recording dates and the
+   YouTube description ("recorded in 1928", "(1942)"); `recorded_on` on
+   the piece already exists.
+2. Measure each recording rather than trust the year: the spread of
+   Transkun's loudness, the noise floor and the top end's frequency
+   limit; the year decides only when a quiet piece and a compressed
+   recording look alike.
+3. Calibrate with real pairs: Rachmaninoff's own 1921 to 1942 recordings
+   (the very performances on Zenph's Rachmaninoff CD, whose files are the
+   answer key) and Gershwin's 1926 to 1934 (Zenph files on the Desktop
+   too). With the original discs' transfers, Transkun's reading against
+   Zenph's gives the compression of each era exactly. Then album
+   Contrast (built: 50 to 200%) is set from it for old recordings.
+
 ## Later, if wanted
 
 - Upload audio in the app, transcribed by the PC (the PC would need to

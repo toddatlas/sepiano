@@ -665,6 +665,16 @@ then tried by them:
       results"): on ASAP's scores and performances, 80% of the notes put
       back are right and 57 to 71% of the dropped come back; trills and
       repeats wait for MusicXML (ties, trill signs), then a real test.
+      MusicXML done the same day ("Notes from the score: the full
+      scores"): about three in four right on most music, 66% back. Next:
+      each added note confirmed by a second transcriber's weak strikes,
+      tested on a real recording with a score (a download to approve).
+- [ ] **Recording age** (the owner, 2026-12-10; docs/AUDIO.md, "Recording
+      age and dynamic range"): keep each recording's year, measure its
+      dynamic range, and widen the contrast of old recordings. Measured
+      first: the 1955 Goldberg tape is not compressed (wider than the
+      2007 recording). Calibration needs the original 1920s-40s
+      Rachmaninoff or Gershwin recordings beside Zenph's files.
 - [ ] **Storage**: the research below, with a recommendation.
 
 Waiting for the owner: a second recording of the listening play list
