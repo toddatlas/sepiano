@@ -45,6 +45,26 @@ type Recording struct {
 	// A recording of the calibration test, and its keys flagged.
 	Calibration bool `json:"calibration,omitempty"`
 	Flagged     int  `json:"flagged,omitempty"`
+	// Version is the analysis's (ResultVersion) that made its result: an
+	// older one is analysed again (Stale).
+	Version int `json:"result_version,omitempty"`
+}
+
+// Stale says whether a recording's result was made by an older analysis.
+func (r Recording) Stale() bool { return r.Status == Done && r.Version < ResultVersion }
+
+// Requeue queues again the recordings left analysing (the service stopped
+// during one) and those analysed by an older analysis. It returns how many.
+func (s *Store) Requeue() int {
+	n := 0
+	for _, rec := range s.List() {
+		if rec.Status == Analysing || rec.Stale() {
+			if _, err := s.Update(rec.ID, func(r *Recording) { r.Status = Queued }); err == nil {
+				n++
+			}
+		}
+	}
+	return n
 }
 
 // Statuses.
@@ -243,6 +263,7 @@ func (s *Store) SaveResult(id string, res Result) (Recording, error) {
 	}
 	return s.Update(id, func(r *Recording) {
 		r.Status, r.Error = Done, ""
+		r.Version = res.Version
 		r.Seconds, r.Heard, r.Loudness = res.Seconds, res.Heard, res.Loudness
 		r.Tracks, r.Found, r.Pairs = len(res.Tracks), 0, len(res.Pairs)
 		r.Calibration, r.Flagged = res.Calibration != nil, 0

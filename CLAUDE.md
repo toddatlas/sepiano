@@ -1556,4 +1556,11 @@ the Goldberg again, and the other list items in parallel.
   it against today's corrected transcriptions. Recordings added before
   the corrections (`transkunFixesSince`) are worked out as they played
   then. Results are version 3 (everything analysed once more).
+- **Installed on the Pi** (6f92353, 2026-12-09 23:37, with the owner's
+  OK, the piano idle). Seen there: the 8 December recording still held
+  its first result (version 1). The version was written but never
+  checked, so nothing was analysed again (the earlier "analysed again
+  once" was not true). Now `listen.Store.Requeue` queues, at start, every
+  recording analysed by an older version (`Recording.Stale`, the version
+  kept in `recording.json`) and any left analysing; `TestRequeue`.
 

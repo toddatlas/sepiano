@@ -351,13 +351,13 @@ func (s *Server) compareListen(w http.ResponseWriter, r *http.Request) {
 }
 
 // watchListen analyses queued recordings, one at a time, while the piano
-// is idle. A recording left analysing (the service stopped) starts again.
+// is idle. A recording left analysing (the service stopped) starts again,
+// and one analysed by an older analysis (listen.ResultVersion) is
+// analysed again.
 func (s *Server) watchListen() {
 	ls := s.listening()
-	for _, rec := range ls.store.List() {
-		if rec.Status == listen.Analysing {
-			ls.store.Update(rec.ID, func(r *listen.Recording) { r.Status = listen.Queued })
-		}
+	if n := ls.store.Requeue(); n > 0 {
+		s.logf("listen: %d recording(s) to analyse again", n)
 	}
 	go func() {
 		tick := time.NewTicker(time.Minute)
