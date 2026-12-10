@@ -981,6 +981,61 @@ differ from the recording, not from Transkun: they would not improve the
 converter, and they are not an answer key. The Rachmaninoff CD, whose
 answer key is exact, stays the yardstick.
 
+## Sokolov's Brahms Op. 117 No. 2 against its score (2026-12-10)
+
+The owner: "A nice Sokolov performance from YouTube was butchered by the
+translater - please check the score from the Brahms - we need to find a
+way to fix the wrong notes, and add the missing notes." The score: a
+Breitkopf & Haertel edition of about 1930 (rowy.net), downloaded by the
+owner (IMSLP now puts a "verify you are human" check in front of every
+download, which only a person may pass), read by Audiveris. Scripts:
+`deploy/windows/study/score/sokolov/`.
+
+**Ruled out first.**
+- *Tuning.* The recording plays 15 to 45 cents sharp (an old tape run
+  fast, or a sped-up upload), at times nearly half a semitone. Slowed
+  back by 20 and 35 cents and transcribed again, Transkun's notes did not
+  change (1,189 of 1,194 the same, none moved a semitone): it copes with
+  tuning by itself (`retune_compare.py`).
+- *Loudness.* Played through `TranskunVelocity`, the notes span the same
+  range as the Rachmaninoff Etude-tableau (middle 136 against 137; almost
+  none too soft to sound).
+- *Transkun's pitches.* Kong's transcriber, heard independently, agrees:
+  it hears no strike at only 24 of Transkun's notes, and Transkun lacks
+  only 28 of Kong's clear strikes (`twohear.py`).
+
+**Reading the score.** Audiveris read the key, clefs and notes, but the
+rhythm wrong in 56 of the 85 bars (32nd-note arpeggios, grace notes,
+notes across the staves), and it missed some of the right hand's changes
+into bass clef (bars 32 to 34 read more than an octave low). Each bar is
+now held to its written 3/8 with its notes spread in proportion, and the
+line-up starts at the first real music (a stray sound at 0:08.5 had put
+bar 1 ten seconds early): Transkun then agrees with 69% of the written
+notes, and in the 61 bars read well with 85 to 100% in most.
+
+**Where Transkun and the score disagree**, Kong decides (`vsscore.py`):
+- a semitone apart: Kong hears Transkun's pitch 38 times of 39 (the
+  reading's double flats and accidentals were wrong, not Transkun);
+  an octave apart: Transkun's 10 of 12;
+- written notes Transkun lacks that Kong hears struck: 37, and one
+  re-strike inside a note Transkun held;
+- Transkun's notes neither written nor heard by Kong: 9, and the stray
+  loud F-sharp at 0:08.5 before the music (Kong hears nothing there);
+- **written notes neither transcriber hears**: 106 in the bars read well
+  (12% of their notes), mostly soft middle-register notes inside chords
+  and arpeggios under the pedal. This is the "missing notes" the owner
+  hears, the same weakness as the Rachmaninoff Etude-tableau's; only the
+  score can supply them, and nothing in the recording can confirm them.
+
+**A corrected copy** (`correct.py`): the stray note and the 9 out, the 38
+in (at Kong's strike, loudness from the notes around, a held note of the
+key ended just before), Transkun's pitches kept. Prepared as the album
+"Grigory Sokolov - Brahms Intermezzo Op. 117 No. 2 (corrected from the
+score)" beside the first in `audio\YouTube\`, to compare by ear; checked
+with `sepianod audio -check` (densest moment 6 notes in 0.1 s). The 106
+unheard written notes are not in it: putting them back on the score's
+word alone is the next question.
+
 ## Recording age and dynamic range (the owner, 2026-12-10)
 
 The owner: "The older the recording, the less dynamic range will be

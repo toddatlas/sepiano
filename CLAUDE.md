@@ -1634,4 +1634,13 @@ the Goldberg again, and the other list items in parallel.
   `Convert-YouTube.before-20261210.ps1`). Not yet tried on a real video.
 - The score research went on in its own session (Rachmaninoff CD scores
   from IMSLP, read by Audiveris, tested against the exact answer key).
+- **Sokolov's Brahms Op. 117 No. 2 against its score** (the owner:
+  "butchered ... fix the wrong notes, and add the missing notes";
+  docs/AUDIO.md, the section of that name): tuning (15-45 cents sharp)
+  and loudness ruled out; Transkun's pitches right (Kong sides with them
+  38 of 39 times against the score reading); 37 written notes Kong hears
+  put back, 10 stray or invented taken out; 106 soft inner notes neither
+  transcriber hears are the real gap. IMSLP downloads now need a person
+  (a CAPTCHA): the owner downloads scores in their browser. A corrected
+  copy is prepared on the PC, not yet on the piano.
 
