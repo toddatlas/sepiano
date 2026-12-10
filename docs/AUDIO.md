@@ -1068,6 +1068,17 @@ confirms (Kong hearing the strike) can be considered, and even that rule
 waits for the exact test on the Rachmaninoff CD before it goes into the
 converter.
 
+**The corrected copy, heard at the piano: better than the original**
+(the owner, 2026-12-10 evening, played from the app at their request:
+"Better than original"). It is the original with the stray note before
+the music and 9 notes neither written nor heard taken out, and 38
+written notes Kong hears struck put back; nothing from the score alone.
+It stays in the album (`8x6dnyy5`); the original (`yq7vdmbm`) and the
+inner-notes version (`cru9x48j`) stay hidden. The first evidence by ear
+that the rule "the score proposes, the recording confirms" helps; the
+exact test on the Rachmaninoff CD decides whether it goes into the
+converter.
+
 ## Recording age and dynamic range (the owner, 2026-12-10)
 
 The owner: "The older the recording, the less dynamic range will be

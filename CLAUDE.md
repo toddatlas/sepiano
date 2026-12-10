@@ -1648,5 +1648,8 @@ the Goldberg again, and the other list items in parallel.
   and missed ties) was heard at the piano and is **worse** (the owner:
   "the inside chords are not right, made up notes are present"); hidden
   (`cru9x48j`). Lesson: never add notes on a score's word alone; only
-  notes the recording confirms, and only after the exact test.
+  notes the recording confirms, and only after the exact test. The
+  corrected copy itself (38 Kong-confirmed notes in, 10 out; `8x6dnyy5`,
+  in the album) was then played at the owner's request and judged
+  **"Better than original"**: it stays.
 
