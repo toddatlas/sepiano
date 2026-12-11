@@ -1189,7 +1189,7 @@ What it shows:
   (0.3 s or more: 400 to 99 on the Rachmaninoff; no piece has more cut
   off by 0.1 s or more) but
   more ring on (2,143 to 2,512), with the mean error about the same: a
-  trade, for the ear to judge.
+  trade, not a fix.
 - **A trap in the measure:** a fit on the counts at 0.15 s chose lifting
   80-140 ms early. That cuts thousands of notes short by just under the
   line (5,643 by more than 0.05 s, against 999 now), so they were not
@@ -1199,6 +1199,15 @@ What it shows:
 Rachmaninoff but not on every piece, so it fails the owner's bar
 (improve every piece, harm none). It would also mean running a second
 transcriber on the PC for every recording. Nothing on the piano changed.
+
+**The owner's decision** (2026-12-10, on the offer to hear it at the
+piano): "we shouldn't do that if it's not improving a known problem in
+all instances ... I am looking for a consistent path". So neither Kong's
+pedal nor an earlier press goes to the piano, and neither is offered for
+listening. A change is made only when it fixes a known problem, is
+measured against an exact answer key on several different pieces, and
+makes none of them worse. Listening at the piano comes after that, not
+instead of it. The pedal stays as the Pi plays it now.
 
 ## Recording age and dynamic range (the owner, 2026-12-10)
 

@@ -1670,5 +1670,12 @@ the Goldberg again, and the other list items in parallel.
   found (Rachmaninoff mean error 96 to 72 ms, cut-offs the same), about
   even on the Goldberg, and a little worse on 11 of 77 recordings. Not
   built (fails the owner's bar). Pressing Transkun's pedal earlier trades
-  cut-offs for ringing; for the ear to judge.
+  cut-offs for ringing: a trade, not a fix.
+- **The owner's rule for transcription changes** (2026-12-10): "we
+  shouldn't do that if it's not improving a known problem in all
+  instances ... I am looking for a consistent path". A change must fix a
+  known problem, be measured against an exact answer key (Zenph's files)
+  on several different pieces, and make none worse. Never offer to try at
+  the piano something that failed that test, or a trade between two
+  faults.
 
