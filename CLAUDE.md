@@ -1662,4 +1662,13 @@ the Goldberg again, and the other list items in parallel.
   notes Kong hears still sounding trades one cut-off for one blur; a
   gentler early lift does nothing. Not built; the Pi's damper shift is
   the best balance found (2.0% cut off, 11.5% ringing on too long).
+- **Kong's damper pedal against Transkun's** (the owner: "Yes, test it";
+  docs/AUDIO.md, the section of that name; `deploy/windows/study/pedal/`):
+  scored against Zenph's exact damper on the Rachmaninoff CD and Zenph's
+  2007 Goldberg (stereo and binaural). Kong hears more of the pianist's
+  lifts but invents more; pressed 40 ms earlier it is the best pedal
+  found (Rachmaninoff mean error 96 to 72 ms, cut-offs the same), about
+  even on the Goldberg, and a little worse on 11 of 77 recordings. Not
+  built (fails the owner's bar). Pressing Transkun's pedal earlier trades
+  cut-offs for ringing; for the ear to judge.
 

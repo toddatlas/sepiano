@@ -1133,6 +1133,73 @@ stay as they are. The larger error is the other way: 11.5% of notes ring
 on too long against Zenph's, from Transkun's damper (held longer, lifted
 late) and late key releases.
 
+## Kong's damper pedal against Transkun's (2026-12-10)
+
+The owner: "Yes, test it". Kong's transcriber reads the damper too
+(`run_kong.py` keeps it in each `.kong.notes.json`). The same notes
+(always Transkun's, what the converter plays) were scored with each pedal,
+against Zenph's exact keys and damper, on two CDs with an answer key: the
+Rachmaninoff CD (13 pieces, this piano, 28,728 notes matched) and Zenph's
+2007 Goldberg (32 tracks, 17,793 notes; its stereo and its binaural
+recording, which agree). Zenph's Goldberg damper was dumped from the `.lp`
+files like the Rachmaninoff's, with a temporary program never committed.
+Each note's sound end on the piano is compared with Zenph's: cut off or
+ringing on by more than 0.1, 0.3 or 1 s, and the mean error (each capped
+at 2 s). "Worse in" counts pieces whose mean error is larger than now.
+Script: `deploy/windows/study/pedal/kongpedal.py`.
+
+| Rachmaninoff CD | Cut off >0.1 / 0.3 / 1 s | Rings on >0.1 / 0.3 / 1 s | Mean error | Worse in |
+|---|---|---|---|---|
+| Transkun, as the Pi plays it now | 663 / 400 / 78 | 3,843 / 2,143 / 531 | 96 ms | |
+| Kong, with the Pi's timing | 1,518 / 874 / 136 | 2,183 / 1,048 / 254 | 75 ms | 4 of 13 |
+| Kong, pressed 40 ms earlier | 654 / 370 / 74 | 2,932 / 1,415 / 299 | 72 ms | 2 of 13 |
+| Transkun now, plus Kong's other lifts | 1,158 / 720 / 128 | 2,505 / 1,152 / 244 | 73 ms | 2 of 13 |
+| Transkun, pressed 40 ms earlier | 201 / 99 / 31 | 4,456 / 2,512 / 600 | 99 ms | 8 of 13 |
+
+| Goldberg 2007 (stereo) | Cut off >0.1 / 0.3 / 1 s | Rings on >0.1 / 0.3 / 1 s | Mean error | Worse in |
+|---|---|---|---|---|
+| Transkun, as the Pi plays it now | 284 / 105 / 2 | 231 / 93 / 24 | 20 ms | |
+| Kong, with the Pi's timing | 325 / 110 / 7 | 209 / 66 / 10 | 19 ms | 6 of 32 |
+| Kong, pressed 40 ms earlier | 240 / 70 / 4 | 271 / 94 / 15 | 18 ms | 3 of 32 (binaural: 6) |
+| Transkun now, plus Kong's other lifts | 318 / 114 / 4 | 188 / 66 / 13 | 18 ms | 0 of 32 (binaural: 1) |
+| Transkun, pressed 40 ms earlier | 218 / 67 / 2 | 281 / 121 / 27 | 20 ms | 2 of 32 |
+
+What it shows:
+- **Kong hears more of the pianist's lifts, and invents more.** It finds
+  89% of Zenph's lifts on the Rachmaninoff (Transkun 79%), 72-76% on the
+  Goldberg (62-67%), but 11-16% of its lifts are not Zenph's (Transkun's
+  4-6%). With the Pi's timing it cuts off twice as many notes.
+- **Kong's presses come late.** Pressed 40 ms earlier, it is the best pedal
+  found: on the Rachmaninoff the mean error falls from 96 to 72 ms, notes
+  ringing on 0.3 s or more from 2,143 to 1,415, with cut-offs about the
+  same. On the Goldberg, which has little pedal, it is about even: fewer
+  cut-offs, a few more notes ringing on. Eleven of the 77 recordings come
+  out a little worse (on the Rachmaninoff the Étude-tableau in E-flat and
+  the Partita's Gigue). The 40 ms was chosen looking at these same
+  recordings.
+- **Only Kong's extra lifts, added to Transkun's pedal:** about 65% of them
+  are real, and nothing tells them apart (the gap before the next press,
+  how long the pedal was down, chords struck just before). Cut-offs nearly
+  double on the Rachmaninoff.
+- **Dropping Transkun's lifts that Kong does not hear** changes nothing:
+  there are 9 on the Rachmaninoff, 2 on the Goldberg. Where Transkun
+  invents a lift, Kong hears one too.
+- **The press time is the knob between the two faults.** Transkun's own
+  pedal pressed 40 ms earlier (now 10 ms later) cuts off far fewer notes
+  (0.3 s or more: 400 to 99 on the Rachmaninoff; no piece has more cut
+  off by 0.1 s or more) but
+  more ring on (2,143 to 2,512), with the mean error about the same: a
+  trade, for the ear to judge.
+- **A trap in the measure:** a fit on the counts at 0.15 s chose lifting
+  80-140 ms early. That cuts thousands of notes short by just under the
+  line (5,643 by more than 0.05 s, against 999 now), so they were not
+  counted. Hence the several sizes and the mean error above.
+
+**Not built.** Kong's pedal, pressed 40 ms earlier, is a clear gain on the
+Rachmaninoff but not on every piece, so it fails the owner's bar
+(improve every piece, harm none). It would also mean running a second
+transcriber on the PC for every recording. Nothing on the piano changed.
+
 ## Recording age and dynamic range (the owner, 2026-12-10)
 
 The owner: "The older the recording, the less dynamic range will be
