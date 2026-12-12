@@ -2017,7 +2017,16 @@ components:
           description: "With `facets=1`: for composer, performer, instrument, origin, grade and collection, each value and how many pieces have it"
           additionalProperties:
             type: array
-            items: { type: object, properties: { value: { type: string }, count: { type: integer }, rank: { type: integer, description: "collections only: the best tier among its pieces (0 best)" } } }
+            items:
+              type: object
+              properties:
+                value: { type: string }
+                count: { type: integer }
+                rank: { type: integer, description: "collections only: the best tier among its pieces (0 best)" }
+                own:
+                  type: string
+                  enum: [se, recorded, audio]
+                  description: "collections only: the owner's own library, by what most of its pieces are: their SE files (no collection), recordings made on this piano, or their recordings transcribed by `sepianod audio` (CDs, YouTube). Absent for imported collections."
 
     Work:
       type: object

@@ -1701,3 +1701,30 @@ the Goldberg again, and the other list items in parallel.
   Not yet seen at the piano: the first piece played should show "The
   piano's own volume was turned down (−N)", confirming the diagnosis.
 
+## Status (2026-12-12: away from the piano; the Library decluttered)
+
+- The owner is travelling with the laptop; the Pi cannot be reached.
+  **The practice copy**: the app with the simulated piano on the laptop,
+  `C:\Users\todd\sepiano\simdata` (outside the repository; launch config
+  "sepiano-travel", port 8083), filled from an earlier test copy, samples
+  of each collection, the owner's CD and YouTube transcriptions and the
+  nightly data backup (docs/ROADMAP.md, "The owner's requests of
+  2026-12-12").
+- **The Library, decluttered** (the owner: the sideways row of libraries
+  "goes on so long", "too much clutter"; their SE files and CD and YouTube
+  transcriptions first): `library.Facet.Own` marks the owner's own
+  libraries; Pieces and Favorites show them on a wrapping bar with "More
+  libraries" (a pop-up of every library), and "Sort and filter" (a
+  pop-up: order, Best first, Favorites first, the five menus, hidden)
+  beside the search box, with what is on shown as removable buttons
+  (`sheetDialog`, `renderLibraries`, `renderTools`). `TestOwnLibraries`.
+  Tried in the practice copy at phone and laptop sizes. **Not installed
+  on the Pi.**
+- The Browser pane's screenshots come out doubled while the pane is
+  hidden; phone-size screenshots were taken through a hidden Edge instead
+  (DevTools protocol, a scratch script).
+- Lesson: `sepianod audio` transcribes any track without a `.notes.json`.
+  Filling the practice copy from the Rachmaninoff CD's folder started
+  Transkun on 26 tracks; it was stopped after four, and the four new
+  files were moved out of the folder. Check with `-n` first.
+

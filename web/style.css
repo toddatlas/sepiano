@@ -1509,11 +1509,73 @@ body.wide-screen main { max-width: none; padding-left: 20px; padding-right: 20px
 .chip-toggle::after { display: none; }
 .chip-toggle.active { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 .chip-toggle:disabled { opacity: 0.45; cursor: default; }
-/* Library → Pieces: a button per library, with its count. */
-.lib-row { padding-bottom: 0; }
-.lib-chip { gap: 8px; align-items: center; }
+/* Library → Pieces and Favorites (the owner, 2026-12-12: the sideways row
+   "that goes on so long", "too much clutter"): the owner's own libraries
+   on a bar that wraps, the imported ones in a pop-up; sort and filter in a
+   pop-up, what is on shown beside it as buttons that take it off. */
+.lib-row, .lib-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.lib-tools { margin-top: 8px; }
+.lib-tools[hidden] { display: none; }
+.lib-chip, .lib-more, .lib-pill { gap: 8px; align-items: center; }
 .lib-count-n { font-size: 13px; opacity: 0.7; font-variant-numeric: tabular-nums; }
-@media (min-width: 1000px) { .lib-row { flex-wrap: wrap; overflow-x: visible; } }
+.lib-pill { gap: 6px; }
+.lib-pill .pill-x { width: 14px; height: 14px; opacity: 0.8; }
+/* The search box with Sort & filter's round button beside it. */
+.search-row { display: flex; gap: 8px; align-items: center; }
+.search-row .search-wrap { flex: 1; min-width: 0; }
+.lib-filter-btn {
+  position: relative; flex: none; display: grid; place-items: center; width: 46px; height: 46px; padding: 0;
+  border: 1px solid var(--line-strong); border-radius: 50%; background: var(--bg-elev); color: var(--ink); cursor: pointer;
+}
+.lib-filter-btn .icon { width: 22px; height: 22px; }
+.lib-filter-btn.active { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.lib-filter-n {
+  position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+  background: var(--accent, #9a6b1f); color: #fff; font-size: 12px; font-weight: 600; line-height: 20px; text-align: center;
+}
+/* The count, Clear and Select on one line. */
+.lib-count-row { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; min-height: 36px; }
+.lib-count-row .lib-count { margin: 0; flex: 1; }
+.lib-count-row .lib-count-none { visibility: hidden; }
+.lib-count-row .chip-clear { min-height: 36px; padding: 0 8px; }
+.lib-count-row .chip-toggle { min-height: 36px; font-size: 14px; }
+
+/* A pop-up of live controls (sheetDialog): the middle scrolls, Done stays. */
+dialog.confirm.sheet { width: min(calc(100vw - 32px), 440px); }
+dialog.confirm.sheet[open] { overflow: hidden; display: flex; }
+.sheet-inner {
+  display: flex; flex-direction: column; width: 100%; min-height: 0;
+  max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+  padding: 20px 20px 16px;
+}
+.sheet-title { flex: none; }
+.sheet-body { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0 -20px; padding: 2px 20px 4px; }
+.sheet-actions { flex: none; margin-top: 14px; }
+.sheet-stack { display: grid; gap: 10px; }
+.sheet-label { margin: 10px 0 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.sheet-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sheet-stack .chip:not(.chip-toggle) { display: flex; }
+.sheet-stack .chip-select { width: 100%; max-width: none; }
+.sheet-stack > .chip-toggle { justify-self: start; }
+.sheet-seg { display: flex; }
+.sheet-seg button { flex: 1; }
+.sheet-count, .sheet-note { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.lib-sheet { display: grid; gap: 6px; }
+.lib-sheet .sheet-note { margin: 0 0 4px; }
+.lib-pick {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 8px 12px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--bg-elev);
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.lib-pick:hover { border-color: var(--line-strong); }
+.lib-pick.on { border-color: var(--ink); }
+.lib-pick-box {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px;
+  border: 1.5px solid var(--line-strong); border-radius: 6px;
+}
+.lib-pick.on .lib-pick-box { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.lib-pick-box .icon { width: 16px; height: 16px; }
+.lib-pick-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 /* The library's six sections: one line where they fit, each taking the
    room its name needs; on a phone two rows of three, every name whole. */

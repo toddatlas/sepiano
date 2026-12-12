@@ -99,6 +99,7 @@ const ICONS = {
   undo: { stroke: ['M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11'] },
   redo: { stroke: ['M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13'] },
   search: { stroke: ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4'] },
+  sliders: { stroke: ['M4 7h9M17 7h3M4 17h3M11 17h9', 'M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'] },
   back: { stroke: ['M15 5l-7 7 7 7'] },
   up: { stroke: ['M5 15l7-7 7 7'] },
   forward: { stroke: ['M9 5l7 7-7 7'] },
@@ -356,6 +357,68 @@ function bestFirstChip(onchange) {
 // owner's own files (the Zenph renderings and uploads).
 const NO_COLLECTION = '(none)';
 function libraryName(v) { return v === NO_COLLECTION ? 'Your own SE files' : v; }
+
+// libraryShort is a library's name on the Library's bar, kept short so the
+// owner's own fit a phone's width: "My SE files", "My CDs", "YouTube".
+function libraryShort(v) {
+  if (v === NO_COLLECTION) return 'My SE files';
+  if (v === 'Recorded on this piano') return 'Recorded here';
+  return v.replace(/\s*\(transcribed\)$/i, '').replace(/^From /, '');
+}
+
+// ownPlace orders a library (a collection facet) among the owner's own,
+// from the Pi's `own` (library.Facet): their SE files (0), their CD and
+// YouTube transcriptions (1), both on the Library's bar; their recordings
+// (2) and test transcriptions (3), in the pop-up's "Yours"; 9 for an
+// imported collection.
+function ownPlace(f) {
+  const own = f.own || (f.value === NO_COLLECTION ? 'se' : '');
+  if (own === 'se') return 0;
+  if (own === 'audio') return /\btests?\b/i.test(f.value) ? 3 : 1;
+  if (own === 'recorded') return 2;
+  return 9;
+}
+// byOwnPlace sorts by ownPlace, the bigger first among the transcriptions;
+// otherwise as they were (the best first).
+function byOwnPlace(a, b) {
+  const pa = ownPlace(a);
+  return pa - ownPlace(b) || (pa === 1 || pa === 3 ? b.count - a.count : 0);
+}
+
+// sheetDialog shows live controls (`body`, kept by the caller and shown
+// again next time) in a pop-up with a title and Done; `foot` adds buttons
+// beside Done. A tap outside it or Escape closes it too.
+function sheetDialog({ title, body, foot = [], onclose }) {
+  let backdrop = null;
+  let done = false;
+  const close = () => {
+    if (done) return;
+    done = true;
+    if (dlg.open) dlg.close();
+    dlg.remove();
+    if (backdrop) backdrop.remove();
+    if (onclose) onclose();
+  };
+  // The inner box covers the whole dialog, so only a tap on the backdrop
+  // reaches the dialog itself; its middle scrolls, Done stays in view.
+  const dlg = h('dialog', { class: 'confirm sheet', 'aria-label': title },
+    h('div', { class: 'sheet-inner' },
+      h('h2', { class: 'sheet-title' }, title),
+      h('div', { class: 'sheet-body' }, body),
+      h('div', { class: 'confirm-actions sheet-actions' }, foot,
+        h('button', { type: 'button', class: 'btn btn-primary', onclick: close }, 'Done'))));
+  dlg.addEventListener('close', close);
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); }); // the backdrop
+  document.body.append(dlg);
+  if (typeof dlg.showModal === 'function') {
+    dlg.showModal();
+  } else {
+    backdrop = h('div', { class: 'dialog-backdrop', onclick: close });
+    dlg.before(backdrop);
+    dlg.setAttribute('open', '');
+  }
+  return close;
+}
 
 // starButton stars or un-stars a piece, album or play list (`kind`, `id`);
 // item.favorite is kept in step. `large` makes a page button with words.
@@ -2235,18 +2298,15 @@ function libraryScreen(root, _params, ctx, opts = {}) {
   // keeps the best on top of either.
   if (st.sort !== 'new') st.sort = 'az';
   if (!Array.isArray(st.collections)) st.collections = [];
-  const sortSel = h('select', {
-    class: 'chip-select', 'aria-label': 'Order',
-    onchange: () => { st.sort = sortSel.value; load(); },
-  }, h('option', { value: 'az' }, 'A to Z'), h('option', { value: 'new' }, 'Newest first'));
-  sortSel.value = st.sort;
-  const sortChip = h('label', { class: 'chip' }, sortSel);
   const favChip = !favs && favFirstChip(() => load());
   const bestChip = bestFirstChip(() => load());
-  // The libraries (collections), with counts, best first: tap one or
-  // several to show only those.
-  const libRow = h('div', { class: 'filters lib-row', role: 'group', 'aria-label': 'Libraries' });
-  // Hidden pieces: a chip that shows them instead, when there are any.
+  // The libraries (collections), with counts: the owner's own on a bar
+  // that wraps, the imported ones in a pop-up (More libraries). Tap one or
+  // several to show only those. The owner (2026-12-12): the row "that goes
+  // on so long" left their CD and YouTube transcriptions hard to reach.
+  const libRow = h('div', { class: 'lib-row', role: 'group', 'aria-label': 'Libraries' });
+  let libSheet = null; // the More libraries pop-up's list, while it is open
+  // Hidden pieces: a switch that shows them instead, when there are any.
   const hiddenBtn = h('button', { class: 'chip chip-toggle', type: 'button', hidden: true, 'aria-pressed': 'false',
     onclick: () => { st.hidden = !st.hidden; load(); } });
   const countEl = h('p', { class: 'lib-count', 'aria-live': 'polite' });
@@ -2278,12 +2338,38 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     selAdd,
     h('button', { class: 'btn btn-small', type: 'button', onclick: () => { selecting = false; picked.clear(); render(); } }, 'Done'));
 
+  // Sort and filter: the order, Best first, Favorites first, the five
+  // menus and the hidden pieces, in a pop-up (the owner, 2026-12-12: "too
+  // much clutter on the screen"). Its controls act at once; what is on
+  // shows beside the button, each a button that takes it off.
+  const orderBtns = [['az', 'A to Z'], ['new', 'Newest first']].map(([v, label]) => h('button', {
+    type: 'button', 'data-v': v, onclick: () => { if (st.sort !== v) { st.sort = v; load(); } },
+  }, label));
+  const sheetCount = h('p', { class: 'sheet-count', 'aria-live': 'polite' });
+  const sheetClear = h('button', { class: 'btn', type: 'button', hidden: true, onclick: clearFilters }, 'Clear filters');
+  const filterBody = h('div', { class: 'sheet-stack' },
+    h('h3', { class: 'sheet-label' }, 'Order'),
+    h('div', { class: 'segmented sheet-seg', role: 'group', 'aria-label': 'Order' }, orderBtns),
+    h('div', { class: 'sheet-row' }, bestChip, favChip),
+    h('h3', { class: 'sheet-label' }, 'Show only'),
+    filters.map((f) => f.el),
+    hiddenBtn,
+    sheetCount);
+  // Beside the search box: a round button, with how many are on.
+  const filterBtn = h('button', {
+    class: 'lib-filter-btn', type: 'button', 'aria-haspopup': 'dialog', title: 'Sort and filter',
+    onclick: () => sheetDialog({ title: 'Sort and filter', body: filterBody, foot: [sheetClear] }),
+  });
+  const toolRow = h('div', { class: 'lib-tools', hidden: true }); // what is on
+  // The count, then Clear and Select at its right: no row of their own.
+  const countRow = h('div', { class: 'lib-count-row' }, countEl, clearBtn, selectBtn);
+
   root.append(
     ...libraryHead(favs ? 'favorites' : 'library'),
-    h('div', { class: 'search-wrap' }, icon('search', 'icon search-icon'), search),
+    h('div', { class: 'search-row' }, h('div', { class: 'search-wrap' }, icon('search', 'icon search-icon'), search), filterBtn),
     libRow,
-    h('div', { class: 'filters' }, selectBtn, favChip, bestChip, filters.map((f) => f.el), sortChip, hiddenBtn, clearBtn),
-    countEl,
+    toolRow,
+    countRow,
     body,
     sentinel,
     selBar);
@@ -2313,9 +2399,45 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     const all = cur && !values.includes(cur) ? [cur, ...values] : values;
     fill(f.sel,
       h('option', { value: '' }, f.allLabel),
-      all.map((v) => h('option', { value: v }, f.key === 'instrument' ? instrumentLabel(v) : f.key === 'origin' ? (ORIGINS[v] || v) : f.key === 'grade' ? (GRADES[v] || v) : v)));
+      all.map((v) => h('option', { value: v }, filterLabel(f.key, v))));
     f.sel.value = cur;
     f.el.classList.toggle('active', !!cur);
+  }
+
+  function filterLabel(key, v) {
+    return key === 'instrument' ? instrumentLabel(v) : key === 'origin' ? (ORIGINS[v] || v) : key === 'grade' ? (GRADES[v] || v) : v;
+  }
+
+  // What Sort and filter has on, beyond the usual: each with a way off.
+  function activeFilters() {
+    const on = [];
+    for (const f of filters) if (st[f.key]) on.push({ label: filterLabel(f.key, st[f.key]), off: () => { st[f.key] = ''; } });
+    if (st.hidden) on.push({ label: 'Hidden pieces', off: () => { st.hidden = false; } });
+    if (st.sort === 'new') on.push({ label: 'Newest first', off: () => { st.sort = 'az'; } });
+    return on;
+  }
+
+  function clearFilters() {
+    for (const f of filters) st[f.key] = '';
+    st.hidden = false;
+    load();
+  }
+
+  // Sort & filter's button (with how many are on), and under the
+  // libraries what is on, each a button that takes it off.
+  function renderTools() {
+    const on = activeFilters();
+    fill(filterBtn, icon('sliders', 'icon'), on.length > 0 && h('span', { class: 'lib-filter-n' }, String(on.length)));
+    filterBtn.classList.toggle('active', on.length > 0);
+    filterBtn.setAttribute('aria-label', on.length ? `Sort and filter (${on.length} on)` : 'Sort and filter');
+    for (const b of orderBtns) b.setAttribute('aria-pressed', String(b.dataset.v === st.sort));
+    sheetClear.hidden = !(filters.some((f) => st[f.key]) || st.hidden);
+    setText(sheetCount, total === 1 ? '1 performance' : `${total.toLocaleString()} performances`);
+    toolRow.hidden = !on.length;
+    fill(toolRow, on.map((x) => h('button', {
+      class: 'chip chip-toggle active lib-pill', type: 'button', 'aria-label': `Take off: ${x.label}`,
+      onclick: () => { x.off(); load(); },
+    }, x.label, icon('close', 'icon pill-x'))));
   }
 
   // The list's query: view rows (a page from offset) or ids (every row).
@@ -2415,25 +2537,65 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     }
   }
 
-  // renderLibraries draws a button per library, the best first (its best
-  // tier, then the biggest), each with its count among the other filters.
-  // Chosen ones stay even when nothing matches now, so they can be cleared.
+  // renderLibraries draws the bar: All, the owner's own libraries (their
+  // SE files, then their CD and YouTube transcriptions, the biggest first),
+  // any other chosen ones, and More libraries, which lists every library in
+  // a pop-up (theirs, then the imported ones best first: their best tier,
+  // then the biggest). Each has its count among the other filters. Chosen
+  // ones stay even when nothing matches now, so they can be cleared.
   function renderLibraries() {
     const fs = ((facets && facets.collection) || []).slice()
       .sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9) || b.count - a.count || cmpText(a.value, b.value));
     for (const c of st.collections) if (!fs.some((f) => f.value === c)) fs.push({ value: c, count: 0 });
     const chosen = new Set(st.collections);
-    const toggle = (v) => {
-      st.collections = chosen.has(v) ? st.collections.filter((c) => c !== v) : [...st.collections, v];
-      load();
-    };
+    const bar = fs.filter((f) => ownPlace(f) < 2 || chosen.has(f.value)).sort(byOwnPlace);
+    const more = fs.filter((f) => !bar.includes(f));
     fill(libRow,
       h('button', { class: 'chip chip-toggle' + (chosen.size ? '' : ' active'), type: 'button', 'aria-pressed': String(!chosen.size),
-        onclick: () => { if (chosen.size) { st.collections = []; load(); } } }, 'All libraries'),
-      fs.map((f) => h('button', { class: 'chip chip-toggle lib-chip' + (chosen.has(f.value) ? ' active' : ''), type: 'button',
-        'aria-pressed': String(chosen.has(f.value)), onclick: () => toggle(f.value) },
-      libraryName(f.value), h('span', { class: 'lib-count-n' }, f.count.toLocaleString()))));
+        'aria-label': 'All libraries', onclick: allLibraries }, 'All'),
+      bar.map((f) => h('button', { class: 'chip chip-toggle lib-chip' + (chosen.has(f.value) ? ' active' : ''), type: 'button',
+        'aria-pressed': String(chosen.has(f.value)), title: libraryName(f.value), onclick: () => toggleLibrary(f.value) },
+      libraryShort(f.value), h('span', { class: 'lib-count-n' }, f.count.toLocaleString()))),
+      more.length > 0 && h('button', { class: 'chip chip-toggle lib-more', type: 'button', 'aria-haspopup': 'dialog', onclick: openLibraries },
+        'More libraries', h('span', { class: 'lib-count-n' }, String(more.length))));
     libRow.hidden = fs.length < 2 && !chosen.size;
+    if (libSheet) renderLibrarySheet(fs, chosen);
+  }
+
+  // The pop-up: every library, ticked when chosen; it stays open while
+  // several are ticked, the list behind it following at once.
+  function openLibraries() {
+    libSheet = h('div', { class: 'lib-sheet' });
+    sheetDialog({ title: 'Libraries', body: libSheet, onclose: () => { libSheet = null; } });
+    renderLibraries();
+  }
+
+  function renderLibrarySheet(fs, chosen) {
+    const mine = fs.filter((f) => ownPlace(f) < 9).sort(byOwnPlace);
+    const others = fs.filter((f) => ownPlace(f) === 9);
+    const item = (label, on, count, onclick) => h('button', {
+      class: 'lib-pick' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on), onclick,
+    }, h('span', { class: 'lib-pick-box' }, on && icon('check')), h('span', { class: 'lib-pick-name' }, label),
+    count != null && h('span', { class: 'lib-count-n' }, count.toLocaleString()));
+    const lib = (f) => item(libraryName(f.value), chosen.has(f.value), f.count, () => toggleLibrary(f.value));
+    fill(libSheet,
+      h('p', { class: 'sheet-note' }, 'Tick one or several to show only those.'),
+      item('All libraries', !chosen.size, null, allLibraries),
+      mine.length > 0 && h('h3', { class: 'sheet-label' }, 'Yours'),
+      mine.map(lib),
+      others.length > 0 && h('h3', { class: 'sheet-label' }, 'Imported collections'),
+      others.map(lib));
+  }
+
+  function toggleLibrary(v) {
+    st.collections = st.collections.includes(v) ? st.collections.filter((c) => c !== v) : [...st.collections, v];
+    load();
+  }
+
+  function allLibraries() {
+    if (!st.collections.length) return;
+    st.collections = [];
+    load();
   }
 
   function renderMore() {
@@ -2454,11 +2616,12 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     hiddenBtn.hidden = !nHidden;
     hiddenBtn.classList.toggle('active', st.hidden);
     hiddenBtn.setAttribute('aria-pressed', String(st.hidden));
-    setText(hiddenBtn, st.hidden ? `Showing hidden (${nHidden}) ✕` : `Hidden (${nHidden})`);
+    setText(hiddenBtn, st.hidden ? `Showing only the hidden pieces (${nHidden})` : `Show the hidden pieces (${nHidden})`);
+    renderTools();
 
     renderSelect();
     setText(countEl, total === 1 ? '1 performance' : `${total.toLocaleString()} performances`);
-    countEl.hidden = !total;
+    countEl.classList.toggle('lib-count-none', !total);
 
     const collFirst = withFavFirst(() => 0);
     const albums = ((colls && colls.albums) || []).slice().sort(collFirst);

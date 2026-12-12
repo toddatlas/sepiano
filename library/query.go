@@ -306,11 +306,38 @@ type Row struct {
 
 // Facet is one value of a filter menu and how many pieces have it, given
 // the other filters. For collections, Rank is the best tier among its
-// pieces, so the app can list the best libraries first.
+// pieces, so the app can list the best libraries first, and Own says
+// whether the library is the owner's own (OwnSE, OwnRecorded, OwnAudio),
+// so the app can keep those within reach and the imported ones in a
+// pop-up (the owner, 2026-12-12).
 type Facet struct {
 	Value string `json:"value"`
 	Count int    `json:"count"`
 	Rank  int    `json:"rank"`
+	Own   string `json:"own,omitempty"`
+}
+
+// The owner's own libraries (Facet.Own): their SE files (in no collection:
+// the Zenph renderings, Wayne's files, uploads), recordings made on this
+// piano, and recordings transcribed on their PC by `sepianod audio` (CDs,
+// YouTube).
+const (
+	OwnSE       = "se"
+	OwnRecorded = "recorded"
+	OwnAudio    = "audio"
+)
+
+// ownKind is what makes a piece the owner's own, or "".
+func ownKind(p *Piece) string {
+	switch {
+	case p.Collection == "":
+		return OwnSE
+	case p.RecordedHere():
+		return OwnRecorded
+	case p.FromTranskun():
+		return OwnAudio
+	}
+	return ""
 }
 
 // Page is one page of a list.
@@ -701,6 +728,7 @@ func (l *Library) makeList(q Query) cachedList {
 				fc := Facet{Value: idx.values[f][v], Count: int(c)}
 				if f == coll {
 					fc.Rank = int(collRank[v])
+					fc.Own = idx.own[v]
 				}
 				fs = append(fs, fc)
 			}
@@ -854,6 +882,7 @@ type listIndex struct {
 	facet  [numFacets][]int32  // the value number of ps[i] for facetKeys[f]; -1: none
 	values [numFacets][]string // the values, in order (natCompare, folded)
 	ids    [numFacets]map[string]int32
+	own    []string         // each collection's Facet.Own: the kind most of its pieces are
 	works  worksIndex       // the work of ps[i] (works.go)
 	pos    map[string]int32 // a piece id's place in ps
 }
@@ -928,6 +957,35 @@ func (l *Library) listIndex() *listIndex {
 			if v := facetValue(p, key); v != "" {
 				idx.facet[f][i] = idx.ids[f][v]
 			}
+		}
+	}
+	// A library is the owner's own when most of its pieces are (an
+	// imported collection with one stray piece stays imported).
+	kinds := make([]map[string]int, len(idx.values[facetCollection]))
+	sizes := make([]int, len(kinds))
+	for i, p := range idx.ps {
+		v := idx.facet[facetCollection][i]
+		if v < 0 {
+			continue
+		}
+		sizes[v]++
+		if k := ownKind(p); k != "" {
+			if kinds[v] == nil {
+				kinds[v] = map[string]int{}
+			}
+			kinds[v][k]++
+		}
+	}
+	idx.own = make([]string, len(kinds))
+	for v, ks := range kinds {
+		best := 0
+		for _, k := range []string{OwnSE, OwnRecorded, OwnAudio} {
+			if n := ks[k]; n > best {
+				idx.own[v], best = k, n
+			}
+		}
+		if 2*best <= sizes[v] {
+			idx.own[v] = ""
 		}
 	}
 	idx.works = buildWorks(idx.ps)

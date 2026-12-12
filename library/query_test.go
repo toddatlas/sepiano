@@ -137,7 +137,7 @@ func TestQuery(t *testing.T) {
 	if got := rowIDs(all); !reflect.DeepEqual(got, want) {
 		t.Fatalf("A–Z: %v, want %v", got, want)
 	}
-	if f := all.Facets["collection"]; len(f) != 2 || f[0] != (Facet{NoCollection, 4, TierThisPiano}) || f[1] != (Facet{"MAESTRO v3", 2, TierPerformance}) {
+	if f := all.Facets["collection"]; len(f) != 2 || f[0] != (Facet{NoCollection, 4, TierThisPiano, OwnSE}) || f[1] != (Facet{"MAESTRO v3", 2, TierPerformance, ""}) {
 		t.Fatalf("collection facet: %+v", f)
 	}
 	if f := all.Facets["instrument"]; len(f) != 2 {
@@ -235,6 +235,53 @@ func TestRelatedAndValues(t *testing.T) {
 	}
 }
 
+// The owner's own libraries (2026-12-12: their SE files and CD and YouTube
+// transcriptions were hard to reach among the imported ones): their SE
+// files, recordings made here and their own transcriptions are marked; an
+// imported collection stays imported even with a stray piece of theirs.
+func TestOwnLibraries(t *testing.T) {
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := func(v string) *string { return &v }
+	mine := "notes found by software (Transkun) in your own recording's audio"
+	for i, sp := range []struct {
+		origin string
+		p      Patch
+	}{
+		{OriginUpload, Patch{Title: s("zenph")}},
+		{OriginRecorded, Patch{Title: s("take"), Collection: s("Recorded on this piano")}},
+		{OriginMIDI, Patch{Title: s("cd"), Grade: s(GradeTranscribed), GradeWhy: s(mine), Collection: s("My CDs (transcribed)")}},
+		{OriginMIDI, Patch{Title: s("yt"), Grade: s(GradeTranscribed), GradeWhy: s(mine), Collection: s("From YouTube (transcribed)")}},
+		{OriginMIDI, Patch{Title: s("m1"), Grade: s(GradePerformance), Collection: s("MAESTRO v3")}},
+		{OriginMIDI, Patch{Title: s("m2"), Grade: s(GradePerformance), Collection: s("MAESTRO v3")}},
+		{OriginMIDI, Patch{Title: s("stray"), Grade: s(GradeTranscribed), GradeWhy: s(mine), Collection: s("MAESTRO v3")}},
+		{OriginMIDI, Patch{Title: s("giant"), Grade: s(GradeTranscribed), Collection: s("GiantMIDI-Piano")}},
+	} {
+		kb, lp, sp2 := set(t, 3+i)
+		p, _, err := l.AddSet(*sp.p.Title, kb, lp, sp2, sp.origin, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := l.Update(p.ID, sp.p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := map[string]string{}
+	for _, fc := range l.Query(Query{Facets: true}).Facets["collection"] {
+		got[fc.Value] = fc.Own
+	}
+	want := map[string]string{
+		NoCollection: OwnSE, "Recorded on this piano": OwnRecorded,
+		"My CDs (transcribed)": OwnAudio, "From YouTube (transcribed)": OwnAudio,
+		"MAESTRO v3": "", "GiantMIDI-Piano": "",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("own libraries: %v, want %v", got, want)
+	}
+}
+
 // The owner's "Best first" (2026-11-28): this piano's native SE, other native
 // SE, prizes, SE via MIDI, rolls, performances, transcriptions by score,
 // sequenced; held with A–Z or Newest within, and in any choice of
@@ -294,7 +341,7 @@ func TestBestFirstTiersAndLibraries(t *testing.T) {
 			none = fc
 		}
 	}
-	if maestro != (Facet{"MAESTRO v3", 2, TierPrize}) || none != (Facet{NoCollection, 1, TierThisPiano}) || len(p.Facets["collection"]) != 7 {
+	if maestro != (Facet{"MAESTRO v3", 2, TierPrize, ""}) || none != (Facet{NoCollection, 1, TierThisPiano, OwnSE}) || len(p.Facets["collection"]) != 7 {
 		t.Fatalf("library counts: %+v", p.Facets["collection"])
 	}
 	if got := rowIDs(l.Query(Query{Collections: []string{NoCollection}})); !reflect.DeepEqual(got, []string{ids[8]}) {

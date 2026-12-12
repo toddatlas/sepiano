@@ -155,7 +155,9 @@ Everything is drawn small, even on a laptop. To do (no piano needed):
       at its top right, up to 4 times, for fine pedal and loudness work.
 - [x] Bigger note handles and lane drag areas; larger fonts in the panel
       (2026-11-27: docs/RECORDING-EDITOR.md, "Easier to grab").
-- [ ] Then the owner tries it and says what is still awkward.
+- [ ] Then the owner tries it and says what is still awkward. Asked for
+      again 2026-12-12 ("we need to work on the usability of the
+      editor"): see "The owner's requests of 2026-12-12" below.
 
 ## Idea 4: broad libraries of good content
 
@@ -691,6 +693,53 @@ Waiting for the owner: a second recording of the listening play list
 measurement's own spread); the Goldberg listening test; which of Wayne's
 series to star; the Pi's measurement microphone (step B); HTTPS for
 recording in the app (step E); the technician's work.
+
+## The owner's requests of 2026-12-12 (away from the piano)
+
+Asked from a plane, with the laptop but not the Pi or the piano:
+- [x] **The Library less cluttered, the owner's own libraries first**
+      ("the swipe to the right that goes on so long has a lot of my
+      imported transcriptions hard to reach... too much clutter";
+      "Perhaps those selections should be in a pop-up, but at the very
+      least ... my SE files, and my CD/YouTube transcriptions ... should
+      be prioritized"). Built 2026-12-12 for Pieces and Favorites:
+      - the Pi marks each library as the owner's own (`library.Facet.Own`:
+        their SE files, recordings made here, their CD and YouTube
+        transcriptions);
+      - a bar that wraps instead of scrolling sideways: All, My SE files,
+        My CDs, YouTube, then "More libraries", a pop-up listing every
+        library (theirs, then the imported collections best first), ticked
+        to show only those;
+      - the order, Best first, Favorites first, the five menus and the
+        hidden pieces in a "Sort and filter" pop-up (a round button beside
+        the search box), what is on shown under the libraries as buttons
+        that take it off;
+      - the count, Clear and Select on one line.
+
+      Tried in the practice copy on the laptop (below). Not yet installed
+      on the Pi (it is out of reach from the plane).
+- [ ] **The editor's usability** (idea 3's last step: "the owner tries it
+      and says what is still awkward"). The owner can look at it away
+      from the piano in the practice copy. First things seen there
+      (2026-12-12, for the owner to confirm or set aside):
+      - it opens at the top of the keyboard (C8 down to about C5), so a
+        piece in the middle and low registers looks nearly empty until
+        Fit keys;
+      - on a laptop, the side panel is mostly help text, with the tools
+        below it;
+      - on a phone, six rows of buttons fill the screen before the roll.
+- **Working away from the piano.** The app runs on the laptop with the
+  simulated piano (nothing is heard): the "practice copy",
+  `C:\Users\todd\sepiano\simdata` (never in the repository). It holds the
+  2,537 pieces of an earlier test copy (the owner's 592 SE files among
+  them), samples of every imported collection, all the CD and YouTube
+  transcriptions, and the owner's own data from the nightly backup
+  (recordings, favorites, play lists, settings). Start it from the
+  working copy's `.claude/launch.json` (not committed; "sepiano-travel",
+  http://127.0.0.1:8083), or run
+  `simdata\sepianod.exe -simulate -demo=false -addr 127.0.0.1:8083 -data simdata\data`.
+  Anything built away is installed on the Pi on return, with the owner's
+  OK; the Pi cannot be reached from outside the home network.
 
 ## Later: storage and working from any computer (the owner, 2026-12-07)
 
