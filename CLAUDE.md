@@ -1737,8 +1737,13 @@ the Goldberg again, and the other list items in parallel.
     not sound"), with a key and a switch under the roll.
 
   Tried in the practice copy, laptop and phone. **Not installed on the
-  Pi.** Next: a piano sound in the browser for hearing edits away from
-  the piano (being researched).
+  Pi.**
+- **A piano sound in the browser** (the owner: hearing edits away from
+  the piano is "pretty important"): researched, docs/PIANO-SOUND.md. Our
+  own small Web Audio player in the editor (no MIDI; the pedals as
+  continuous depths), with VCSL's Steinway B samples (CC0), kept out of
+  the repository in the data folder. Waits for the owner's OK to
+  download them.
 - The Browser pane's screenshots come out doubled while the pane is
   hidden; phone-size screenshots were taken through a hidden Edge instead
   (DevTools protocol, a scratch script).
