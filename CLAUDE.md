@@ -1696,4 +1696,8 @@ the Goldberg again, and the other list items in parallel.
   player reporting its own level below 0 is brought back to 0 with Up,
   with a notice in the app. `TestPiLevelRestoresThePlayers` (simulator
   with `KeepLevel`) failed before the fix and passes after.
+- **Installed on the Pi** (115f766, 2026-12-11 23:16, with the owner's
+  OK, the piano idle): started in 3.8 s, link online, level 0 on the Pi.
+  Not yet seen at the piano: the first piece played should show "The
+  piano's own volume was turned down (−N)", confirming the diagnosis.
 
