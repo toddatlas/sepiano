@@ -77,6 +77,8 @@ const STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 30
 // toolbar) is drawn this much bigger. Remembered in this browser.
 const SIZES = [['Comfortable', 1], ['Large', 1.25], ['Extra large', 1.5]];
 const SIZE_KEY = 'editor.size';
+const HELP_KEY = 'editor.help'; // "1": the panel's help is unfolded
+const MORE_KEY = 'editor.more'; // "1": a phone's toolbar shows every button
 function savedScale() {
   const v = parseFloat(localStorage.getItem(SIZE_KEY));
   return SIZES.some(([, s]) => s === v) ? v : 1;
@@ -92,6 +94,36 @@ let clipboard = null; // copied notes (and pedals): pasted into this piece or an
 function loud(vel) {
   if (vel <= 0) return 0; // no hammer reading: played as a silent press
   return Math.min(1, Math.max(0, (Math.log(128000 / vel) - L_MIN) / (L_MAX - L_MIN)));
+}
+
+// Loudness as colour (the owner, 2026-12-12: louder notes a hotter colour,
+// softer ones a cooler colour, to find the notes that may not sound): blue,
+// teal, green, amber, orange and red along loud(), the same for every
+// piece. Softer than this piano's calibration covers (velocity over 400,
+// deck.SoftLimit), a note may not sound: violet, outlined.
+const HEAT = [[0, [47, 93, 158]], [0.25, [31, 138, 138]], [0.5, [76, 150, 42]], [0.7, [196, 134, 0]], [0.85, [214, 94, 16]], [1, [190, 24, 43]]];
+const FAINT = 400;
+const FAINT_RGB = [124, 77, 190];
+const HEAT_KEY = 'editor.heat'; // "0": notes in one colour, as before
+const heatCache = [];
+function heatColor(vel) {
+  if (heatCache[vel]) return heatCache[vel];
+  let rgb = FAINT_RGB;
+  if (vel <= FAINT) {
+    const f = loud(vel);
+    let i = 1;
+    while (i < HEAT.length - 1 && f > HEAT[i][0]) i++;
+    const [a, ca] = HEAT[i - 1];
+    const [b, cb] = HEAT[i];
+    const t = Math.min(1, Math.max(0, (f - a) / (b - a)));
+    rgb = ca.map((v, j) => Math.round(v + (cb[j] - v) * t));
+  }
+  heatCache[vel] = `rgb(${rgb.join(',')})`;
+  return heatCache[vel];
+}
+// The colour key under the roll: soft to loud, then violet.
+function heatGradient() {
+  return 'linear-gradient(to right, ' + HEAT.map(([f, rgb]) => `rgb(${rgb.join(',')}) ${Math.round(f * 100)}%`).join(', ') + ')';
 }
 
 function velOfLoud(f) {
@@ -155,6 +187,8 @@ export function editorScreen(root, [id], ui) {
   let range = null; // a time range {a, b} in ticks: a drag along the ruler
   let ghost = null; // the original's notes [key, on, off, vel], for comparing
   let showGhost = false;
+  let heatOn = true; // notes coloured by loudness (HEAT)
+  try { heatOn = localStorage.getItem(HEAT_KEY) !== '0'; } catch { /* private browsing */ }
   const view = { t0: 0, ppt: 0.05, rowH: 10, y: 0 };
   let cssW = 0;
   let cssH = 0;
@@ -176,6 +210,15 @@ export function editorScreen(root, [id], ui) {
   const bar = h('div', { class: 'ed-bar', role: 'toolbar', 'aria-label': 'Editor' });
   const insp = h('aside', { class: 'ed-insp', 'aria-label': 'Selection' });
   const statusEl = h('p', { class: 'ed-status', 'aria-live': 'polite' });
+  // Under the roll: the colours' switch, and their key (soft to loud, and
+  // violet for notes that may not sound).
+  const heatBtn = h('button', { class: 'btn btn-small ed-heat-btn', type: 'button', onclick: toggleHeat,
+    title: 'Colour the notes by loudness: blue soft to red loud; violet may not sound' });
+  const legendKey = h('span', { class: 'ed-legend-key' },
+    h('span', null, 'Soft'), h('span', { class: 'ed-legend-bar', style: `background: ${heatGradient()}` }), h('span', null, 'Loud'),
+    h('span', { class: 'ed-legend-faint', style: `border-color: rgb(${FAINT_RGB.join(',')})` }),
+    h('span', null, 'Softer than the piano’s calibration: may not sound'));
+  const legend = h('div', { class: 'ed-legend' }, heatBtn, legendKey);
   const HELP = [
     ['Select', 'click a note; drag a box; Shift adds. Click a key at the left for all its notes.'],
     ['Change', 'drag a note to move it, its right end to move the release; drag a stalk in Loudness; draw in Damper or Soft.'],
@@ -230,7 +273,8 @@ export function editorScreen(root, [id], ui) {
       // The title and the toolbar: one slim row in full screen.
       h('div', { class: 'ed-top' }, head, bar),
       narrow && h('div', { class: 'message message-warn' }, h('p', null, 'The editor is easier on a computer. Here you can look, select, make small changes and play from a point.')),
-      h('div', { class: 'ed-main' }, h('div', { class: 'ed-left' }, wrap, statusEl), insp));
+      h('div', { class: 'ed-main' }, h('div', { class: 'ed-left' }, wrap, statusEl, legend), insp));
+    showHeat();
     buildBar();
     renderBar();
     renderInspector();
@@ -260,15 +304,33 @@ export function editorScreen(root, [id], ui) {
   }
 
   // Rows fit the keys the piece uses, within limits; the rest scrolls.
+  // When every key used would make the rows cramped (one glissando to C8
+  // in Liebesleid), the rows fit the keys that hold 98% of the notes; when
+  // even those do not fit (a phone), the middle of the music is in view.
+  // Before (2026-12-12) it opened at the top of the keyboard, the music
+  // out of sight below.
   function fitRows() {
-    let lo = HIGH;
-    let hi = LOW;
-    for (const n of doc.notes) { lo = Math.min(lo, n.key); hi = Math.max(hi, n.key); }
-    if (lo > hi) { lo = 48; hi = 84; }
+    const keys = doc.notes.map((n) => n.key).sort((a, b) => a - b);
+    let lo = 48;
+    let hi = 84;
+    if (keys.length) {
+      lo = keys[0];
+      hi = keys[keys.length - 1];
+    }
+    const rowsOf = (a, b) => rollH / (Math.min(HIGH, b + 3) - Math.max(LOW, a - 3) + 1);
+    if (keys.length > 50 && rowsOf(lo, hi) < 9) {
+      lo = keys[Math.floor((keys.length - 1) * 0.01)];
+      hi = keys[Math.ceil((keys.length - 1) * 0.99)];
+    }
     lo = Math.max(LOW, lo - 3);
     hi = Math.min(HIGH, hi + 3);
     view.rowH = Math.max(7, Math.min(22, Math.floor(rollH / (hi - lo + 1)))); // at least 7: if more keys are used than fit, the roll scrolls
-    view.y = (HIGH - hi) * view.rowH;
+    if ((hi - lo + 1) * view.rowH <= rollH || !keys.length) {
+      view.y = (HIGH - hi) * view.rowH;
+    } else {
+      const mid = keys[keys.length >> 1];
+      view.y = (HIGH - mid) * view.rowH + view.rowH / 2 - rollH / 2;
+    }
   }
 
   function readColors() {
@@ -329,23 +391,52 @@ export function editorScreen(root, [id], ui) {
     tb.copy = button('Save as new copy', () => save(true));
     tb.apply = button('Apply corrections', applyCorrections, { title: 'Put the recording corrections into the notes (undoable)' });
     tb.ghost = button('Show the original', toggleGhost, { title: 'Draw the notes of the piece this copy was made from, as outlines' });
+    // On a phone the view buttons (Time, Notes, size, full screen) wait
+    // behind More, so the roll is in sight (2026-12-12: six rows of
+    // buttons filled the screen). Pinch and drag still zoom and move.
+    tb.more = button('More', () => {
+      const on = !bar.classList.contains('ed-bar-open');
+      bar.classList.toggle('ed-bar-open', on);
+      tb.more.setAttribute('aria-expanded', String(on));
+      setText(tb.more.lastChild, on ? 'Fewer' : 'More');
+      try { localStorage.setItem(MORE_KEY, on ? '1' : '0'); } catch { /* private browsing */ }
+      resizeSoon();
+    }, { cls: 'ed-more', title: 'The view buttons: zoom, rows, size, full screen' });
+    let moreOn = false;
+    try { moreOn = localStorage.getItem(MORE_KEY) === '1'; } catch { /* private browsing */ }
+    bar.classList.toggle('ed-bar-open', moreOn);
+    tb.more.setAttribute('aria-expanded', String(moreOn));
+    setText(tb.more.lastChild, moreOn ? 'Fewer' : 'More');
     fill(bar,
       h('div', { class: 'ed-group' }, tb.undo, tb.redo),
-      h('div', { class: 'ed-group' },
+      h('div', { class: 'ed-group ed-extra' },
         h('span', { class: 'ed-label' }, 'Time'),
         button('', () => zoomAt(1 / 1.6, zoomX()), { icon: 'zoom-out', title: 'Zoom out in time, every lane together (−)', aria: 'Zoom out in time' }),
         button('', () => zoomAt(1.6, zoomX()), { icon: 'zoom-in', title: 'Zoom in in time, every lane together (+)', aria: 'Zoom in in time' }),
         button('Whole piece', fitAll, { title: 'Show the whole piece (0)' })),
-      h('div', { class: 'ed-group' },
+      h('div', { class: 'ed-group ed-extra' },
         h('span', { class: 'ed-label' }, 'Notes'),
         button('', () => rowsBy(-1), { icon: 'shorter', title: 'Shorter rows: more keys (Alt+wheel)', aria: 'Shorter note rows' }),
         button('', () => rowsBy(1), { icon: 'taller', title: 'Taller rows: bigger notes (Alt+wheel)', aria: 'Taller note rows' }),
-        button('Fit keys', () => { fitRows(); clampView(); schedule(); }, { title: 'Rows just for the keys this piece uses, as tall as fits (K)' })),
-      h('div', { class: 'ed-group' }, sizeSelect(),
+        button('Fit keys', () => { fitRows(); clampView(); schedule(); }, { title: 'Rows for the keys this piece uses, as tall as fits (K)' })),
+      h('div', { class: 'ed-group ed-extra' }, sizeSelect(),
         tb.full = button('Full screen', toggleFull, { title: 'Use the whole screen for the editor (F); Esc leaves' })),
-      h('div', { class: 'ed-group' }, tb.play, tb.stop),
+      h('div', { class: 'ed-group' }, tb.play, tb.stop, tb.more),
       h('div', { class: 'ed-group' }, tb.apply, tb.ghost),
       h('div', { class: 'ed-group ed-save' }, tb.save, tb.copy));
+  }
+
+  function toggleHeat() {
+    heatOn = !heatOn;
+    try { localStorage.setItem(HEAT_KEY, heatOn ? '1' : '0'); } catch { /* private browsing */ }
+    showHeat();
+    schedule();
+  }
+
+  function showHeat() {
+    setText(heatBtn, heatOn ? 'Colours: loudness' : 'Colours: plain');
+    heatBtn.setAttribute('aria-pressed', String(heatOn));
+    legendKey.hidden = !heatOn;
   }
 
   // Where a time zoom from the toolbar centres: the cursor if it is in
@@ -501,9 +592,18 @@ export function editorScreen(root, [id], ui) {
     if (range) parts.push(rangeTools());
     parts.push(cursorTools());
     if (!sel.size && !range) {
-      parts.push(h('dl', { class: 'ed-help' }, HELP.map(([k, v]) => [h('dt', null, k), h('dd', null, v)])));
+      // Folded unless opened (remembered): the tools stay in view.
+      const more = h('details', { class: 'ed-help-fold', open: helpOpen(),
+        ontoggle: () => { try { localStorage.setItem(HELP_KEY, more.open ? '1' : '0'); } catch { /* private browsing */ } } },
+      h('summary', null, 'How to use the editor'),
+      h('dl', { class: 'ed-help' }, HELP.map(([k, v]) => [h('dt', null, k), h('dd', null, v)])));
+      parts.push(more);
     }
     fill(insp, parts);
+  }
+
+  function helpOpen() {
+    try { return localStorage.getItem(HELP_KEY) === '1'; } catch { return false; }
   }
 
   function selectionTools() {
@@ -1669,6 +1769,20 @@ export function editorScreen(root, [id], ui) {
           c.strokeStyle = colors.muted;
           c.lineWidth = 1;
           c.strokeRect(x1 + 0.5, y + 0.5, Math.max(0.5, w - 1), Math.max(0.5, rh - 1));
+        } else if (heatOn && n.vel > FAINT) {
+          // Softer than the calibration covers: may not sound.
+          c.globalAlpha = 0.3;
+          c.fillStyle = heatColor(n.vel);
+          c.fillRect(x1, y, w, rh);
+          c.globalAlpha = 1;
+          c.strokeStyle = heatColor(n.vel);
+          c.lineWidth = 1.5;
+          c.setLineDash([3, 2]);
+          c.strokeRect(x1 + 0.75, y + 0.75, Math.max(0.5, w - 1.5), Math.max(0.5, rh - 1.5));
+          c.setLineDash([]);
+        } else if (heatOn) {
+          c.fillStyle = heatColor(n.vel);
+          c.fillRect(x1, y, w, rh);
         } else {
           c.globalAlpha = 0.3 + 0.7 * loud(n.vel);
           c.fillStyle = colors.accent;
@@ -1705,7 +1819,7 @@ export function editorScreen(root, [id], ui) {
         const w = xOf(n.off) - x1;
         const y = rowTop(n.key) + 1;
         if (w < 26 || y > L.rollBottom || y + rh < L.rollTop) continue;
-        c.fillStyle = sel.has(n) ? colors.onInk : colors.ink;
+        c.fillStyle = sel.has(n) ? colors.onInk : heatOn && n.vel > 0 && n.vel <= FAINT ? '#fff' : colors.ink;
         c.fillText(noteName(n.key), x1 + 3, y + rh / 2 + 0.5);
       }
     }
@@ -1732,7 +1846,7 @@ export function editorScreen(root, [id], ui) {
         if (n.on < ta || sel.has(n) !== pass) continue;
         const x = Math.round(xOf(n.on));
         const hh = Math.max(2, loud(n.vel) * (VEL_H - 8));
-        c.fillStyle = pass ? colors.ink : n.vel === 0 ? colors.danger : n.vel >= SILENT ? colors.muted : colors.accent;
+        c.fillStyle = pass ? colors.ink : n.vel === 0 ? colors.danger : n.vel >= SILENT ? colors.muted : heatOn ? heatColor(n.vel) : colors.accent;
         c.fillRect(pass ? x - 0.5 : x, base - hh, pass ? 2 : 1, hh);
         c.fillRect(x - 2, base - hh - 2, 5, 5); // the head, to grab
       }

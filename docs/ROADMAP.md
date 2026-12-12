@@ -718,16 +718,41 @@ Asked from a plane, with the laptop but not the Pi or the piano:
 
       Tried in the practice copy on the laptop (below). Not yet installed
       on the Pi (it is out of reach from the plane).
+- [x] **Recordings on the bar, and the owner's own pieces first in
+      search** (the owner, the same day: "include 'recordings' on this
+      short list"; "the search of all files to be preferential"). The bar
+      is All, My SE files, My recordings, My CDs, YouTube, More. In Best
+      first, the owner's CD and YouTube transcriptions now come right
+      after their SE files (`BandOwnAudio`, within `TierNative`: other
+      Steinway renderings, no instrument named, their own SE files for
+      other instruments, then their transcriptions, then Vienna's
+      Bösendorfer files); before, they came with the 40,000 imported
+      transcriptions, after every performance and roll. The whole order
+      was set out to the owner, who may adjust it.
 - [ ] **The editor's usability** (idea 3's last step: "the owner tries it
       and says what is still awkward"). The owner can look at it away
-      from the piano in the practice copy. First things seen there
-      (2026-12-12, for the owner to confirm or set aside):
-      - it opens at the top of the keyboard (C8 down to about C5), so a
-        piece in the middle and low registers looks nearly empty until
-        Fit keys;
-      - on a laptop, the side panel is mostly help text, with the tools
-        below it;
-      - on a phone, six rows of buttons fill the screen before the roll.
+      from the piano in the practice copy. Done the same day, with the
+      owner's go-ahead:
+      - [x] it opens on the music: the rows fit the keys that hold 98% of
+            the notes when every key used would be cramped (Liebesleid's
+            one glissando to C8 had put the music out of sight), and on a
+            phone the middle of the music is in view;
+      - [x] the panel's help is folded ("How to use the editor"),
+            remembered when opened;
+      - [x] on a phone the view buttons wait behind "More" (three rows of
+            buttons, not six);
+      - [x] **notes coloured by loudness** (the owner: "louder notes a
+            hotter color, and the softer notes a cooler color"): blue,
+            teal, green, amber, orange, red on one scale for every piece;
+            notes softer than the piano's calibration covers (velocity
+            over 400) violet and outlined, "may not sound"; a key under
+            the roll with a switch back to plain.
+      - [ ] the owner tries it on real editing and says what else.
+- [ ] **Hearing edits away from the piano** (the owner: "a lightweight
+      synth that can emulate the sound of the piano ... this would allow
+      remote editing away from the piano"; "pretty important"): a piano
+      sound in the browser (laptop and iPhone), not on the Pi. Being
+      researched (2026-12-12).
 - **Working away from the piano.** The app runs on the laptop with the
   simulated piano (nothing is heard): the "practice copy",
   `C:\Users\todd\sepiano\simdata` (never in the repository). It holds the

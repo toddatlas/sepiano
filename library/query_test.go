@@ -282,6 +282,47 @@ func TestOwnLibraries(t *testing.T) {
 	}
 }
 
+// Searching everything prefers the owner's own files (2026-12-12): their
+// CD and YouTube transcriptions come right after their SE files (Zenph's,
+// Wayne's, then their own Bösendorfer renderings), before Vienna's
+// Bösendorfer files and every imported performance, roll and
+// transcription.
+func TestOwnTranscriptionsFirst(t *testing.T) {
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := func(v string) *string { return &v }
+	mine := "notes found by software (Transkun) in your own recording's audio"
+	var ids []string
+	for i, sp := range []struct {
+		origin string
+		p      Patch
+	}{
+		{OriginMIDI, Patch{Title: s("F dataset"), Grade: s(GradeTranscribed), Collection: s("GiantMIDI-Piano")}},
+		{OriginMIDI, Patch{Title: s("E prize"), Grade: s(GradePerformance), Collection: s("MAESTRO v3"), Award: s("1st prize")}},
+		{OriginImport, Patch{Title: s("D vienna"), Instrument: s("Boesendorfer_SE290"), Collection: s("Vienna 4x22")}},
+		{OriginMIDI, Patch{Title: s("C my cd"), Grade: s(GradeTranscribed), GradeWhy: s(mine), Collection: s("My CDs (transcribed)")}},
+		{OriginUpload, Patch{Title: s("B2 my boesendorfer"), Instrument: s("Boesendorfer_SE42251-590-22")}},
+		{OriginUpload, Patch{Title: s("B wayne")}},
+		{OriginUpload, Patch{Title: s("A zenph"), Instrument: s("Steinway_SED133291")}},
+	} {
+		kb, lp, sp2 := set(t, 3+i)
+		p, _, err := l.AddSet(*sp.p.Title, kb, lp, sp2, sp.origin, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := l.Update(p.ID, sp.p); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, p.ID)
+	}
+	want := []string{ids[6], ids[5], ids[4], ids[3], ids[2], ids[1], ids[0]}
+	if got := rowIDs(l.Query(Query{BestFirst: true, Sort: "az"})); !reflect.DeepEqual(got, want) {
+		t.Fatalf("best first:\n%v\nwant\n%v", got, want)
+	}
+}
+
 // The owner's "Best first" (2026-11-28): this piano's native SE, other native
 // SE, prizes, SE via MIDI, rolls, performances, transcriptions by score,
 // sequenced; held with A–Z or Newest within, and in any choice of

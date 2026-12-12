@@ -359,30 +359,32 @@ const NO_COLLECTION = '(none)';
 function libraryName(v) { return v === NO_COLLECTION ? 'Your own SE files' : v; }
 
 // libraryShort is a library's name on the Library's bar, kept short so the
-// owner's own fit a phone's width: "My SE files", "My CDs", "YouTube".
+// owner's own fit a phone's width: "My SE files", "My recordings",
+// "My CDs", "YouTube".
 function libraryShort(v) {
   if (v === NO_COLLECTION) return 'My SE files';
-  if (v === 'Recorded on this piano') return 'Recorded here';
+  if (v === 'Recorded on this piano') return 'My recordings';
   return v.replace(/\s*\(transcribed\)$/i, '').replace(/^From /, '');
 }
 
 // ownPlace orders a library (a collection facet) among the owner's own,
-// from the Pi's `own` (library.Facet): their SE files (0), their CD and
-// YouTube transcriptions (1), both on the Library's bar; their recordings
-// (2) and test transcriptions (3), in the pop-up's "Yours"; 9 for an
-// imported collection.
+// from the Pi's `own` (library.Facet): their SE files (0), their
+// recordings made on the piano (1), their CD and YouTube transcriptions
+// (2), all on the Library's bar; test transcriptions (3), in the pop-up's
+// "Yours"; 9 for an imported collection. The owner (2026-12-12) asked for
+// the recordings on the bar too.
 function ownPlace(f) {
   const own = f.own || (f.value === NO_COLLECTION ? 'se' : '');
   if (own === 'se') return 0;
-  if (own === 'audio') return /\btests?\b/i.test(f.value) ? 3 : 1;
-  if (own === 'recorded') return 2;
+  if (own === 'recorded') return 1;
+  if (own === 'audio') return /\btests?\b/i.test(f.value) ? 3 : 2;
   return 9;
 }
 // byOwnPlace sorts by ownPlace, the bigger first among the transcriptions;
 // otherwise as they were (the best first).
 function byOwnPlace(a, b) {
   const pa = ownPlace(a);
-  return pa - ownPlace(b) || (pa === 1 || pa === 3 ? b.count - a.count : 0);
+  return pa - ownPlace(b) || (pa >= 2 && pa <= 3 ? b.count - a.count : 0);
 }
 
 // sheetDialog shows live controls (`body`, kept by the caller and shown
@@ -2538,7 +2540,8 @@ function libraryScreen(root, _params, ctx, opts = {}) {
   }
 
   // renderLibraries draws the bar: All, the owner's own libraries (their
-  // SE files, then their CD and YouTube transcriptions, the biggest first),
+  // SE files, their recordings, then their CD and YouTube transcriptions,
+  // the biggest first),
   // any other chosen ones, and More libraries, which lists every library in
   // a pop-up (theirs, then the imported ones best first: their best tier,
   // then the biggest). Each has its count among the other filters. Chosen
@@ -2548,7 +2551,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
       .sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9) || b.count - a.count || cmpText(a.value, b.value));
     for (const c of st.collections) if (!fs.some((f) => f.value === c)) fs.push({ value: c, count: 0 });
     const chosen = new Set(st.collections);
-    const bar = fs.filter((f) => ownPlace(f) < 2 || chosen.has(f.value)).sort(byOwnPlace);
+    const bar = fs.filter((f) => ownPlace(f) < 3 || chosen.has(f.value)).sort(byOwnPlace);
     const more = fs.filter((f) => !bar.includes(f));
     fill(libRow,
       h('button', { class: 'chip chip-toggle' + (chosen.size ? '' : ' active'), type: 'button', 'aria-pressed': String(!chosen.size),
@@ -2556,8 +2559,9 @@ function libraryScreen(root, _params, ctx, opts = {}) {
       bar.map((f) => h('button', { class: 'chip chip-toggle lib-chip' + (chosen.has(f.value) ? ' active' : ''), type: 'button',
         'aria-pressed': String(chosen.has(f.value)), title: libraryName(f.value), onclick: () => toggleLibrary(f.value) },
       libraryShort(f.value), h('span', { class: 'lib-count-n' }, f.count.toLocaleString()))),
-      more.length > 0 && h('button', { class: 'chip chip-toggle lib-more', type: 'button', 'aria-haspopup': 'dialog', onclick: openLibraries },
-        'More libraries', h('span', { class: 'lib-count-n' }, String(more.length))));
+      more.length > 0 && h('button', { class: 'chip chip-toggle lib-more', type: 'button', 'aria-haspopup': 'dialog', onclick: openLibraries,
+        'aria-label': `More libraries (${more.length})`, title: 'Every library: tick one or several' },
+      'More', h('span', { class: 'lib-count-n' }, String(more.length))));
     libRow.hidden = fs.length < 2 && !chosen.size;
     if (libSheet) renderLibrarySheet(fs, chosen);
   }

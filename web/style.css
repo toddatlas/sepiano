@@ -1406,6 +1406,24 @@ body.wide-screen main { max-width: none; padding-left: 20px; padding-right: 20px
 .ed-help { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 13px; color: var(--muted); }
 .ed-help dt { font-weight: 600; color: var(--ink-2); }
 .ed-help dd { margin: 0; }
+/* The colour key under the roll: notes coloured by loudness. */
+.ed-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+.ed-legend-key { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ed-legend-key[hidden] { display: none; }
+.ed-legend .ed-heat-btn { min-height: 30px; padding: 3px 10px; font-size: 13px; }
+.ed-legend-bar { width: 120px; height: 10px; border-radius: 5px; }
+.ed-legend-faint { width: 22px; height: 10px; border: 1.5px dashed; border-radius: 3px; margin-left: 10px; }
+/* The panel's help, folded under the tools (2026-12-12). */
+.ed-help-fold { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ed-help-fold > summary { cursor: pointer; font-weight: 600; color: var(--ink-2); padding: 4px 0; }
+.ed-help-fold[open] > summary { margin-bottom: 8px; }
+/* "More" shows the view buttons on a phone; elsewhere they always show. */
+.ed-more { display: none; }
+@media (max-width: 700px) {
+  .ed-more { display: inline-flex; }
+  .ed-bar:not(.ed-bar-open) .ed-extra { display: none; }
+  .ed-bar { gap: 8px 12px; }
+}
 @media (min-width: 1280px) {
   .ed-main { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 16px; align-items: start; }
   .ed-insp { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-elev); }

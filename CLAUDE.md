@@ -1720,6 +1720,25 @@ the Goldberg again, and the other list items in parallel.
   (`sheetDialog`, `renderLibraries`, `renderTools`). `TestOwnLibraries`.
   Tried in the practice copy at phone and laptop sizes. **Not installed
   on the Pi.**
+- **Later the same day** (the owner's go-ahead):
+  - **My recordings on the bar** (All, My SE files, My recordings, My
+    CDs, YouTube, More: two lines on a phone);
+  - **the owner's transcriptions first in search**: in Best first their
+    CD and YouTube transcriptions come right after their SE files
+    (`library.BandOwnOther`, `BandOwnAudio`, `BandOtherInstrument` within
+    `TierNative`), not with the imported transcriptions at the bottom;
+    `TestOwnTranscriptionsFirst`. The whole order was set out to the
+    owner, who may adjust it;
+  - **the editor**: opens on the music (`fitRows`: the keys holding 98%
+    of the notes when all would be cramped; the middle in view on a
+    phone), help folded, a phone's view buttons behind More, and **notes
+    coloured by loudness** (`heatColor`: blue soft to red loud; violet and
+    outlined over velocity 400, softer than the calibration covers, "may
+    not sound"), with a key and a switch under the roll.
+
+  Tried in the practice copy, laptop and phone. **Not installed on the
+  Pi.** Next: a piano sound in the browser for hearing edits away from
+  the piano (being researched).
 - The Browser pane's screenshots come out doubled while the pane is
   hidden; phone-size screenshots were taken through a hidden Edge instead
   (DevTools protocol, a scratch script).

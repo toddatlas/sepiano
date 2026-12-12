@@ -25,6 +25,7 @@ type pieceKeys struct {
 	band                       int      // ScoreBand, within its tier
 	time                       int64    // updated, else added (Unix ns)
 	recorded                   bool     // RecordedHere
+	ownAudio                   bool     // FromTranskun: the owner's own transcription
 	collection                 string   // Collection, or NoCollection
 	inst                       string   // Instrument in lower case (rankKeys)
 	titled                     bool     // its .kb header names it (better)
@@ -39,7 +40,7 @@ func (p *Piece) prepare() {
 			p.SourceName, p.Instrument, p.RecordedOn, p.HeaderText, p.Award, strings.Join(p.Keywords, " ")}, " ")),
 		composer: fold(p.Composer), title: fold(p.Title), performer: fold(p.Performer),
 		perf: "id:" + p.ID, tier: qualityTier(p), band: scoreBand(p), recorded: p.RecordedHere(),
-		collection: p.Collection, inst: strings.ToLower(p.Instrument),
+		ownAudio: p.FromTranskun(), collection: p.Collection, inst: strings.ToLower(p.Instrument),
 		titled: ParseHeader(p.HeaderText).Title != "",
 		marked: strings.HasPrefix(p.SourceName, "_") || strings.HasPrefix(p.SourceName, "@"),
 		cat:    readCatalogue(p),
@@ -131,6 +132,15 @@ func scoreBand(p *Piece) int {
 // recordings made here) first; and its band within the tier: for other
 // native SE, Steinway renderings, then files naming no instrument, then
 // the rest (Bösendorfer); for transcriptions, the score band.
+//
+// Within TierNative: other Steinway renderings (band 0), no instrument
+// named (1: Wayne's), the owner's own SE files for other instruments
+// (BandOwnOther: their Bösendorfer renderings), the owner's own
+// transcriptions of their CDs and YouTube (BandOwnAudio), then other
+// instruments from imported collections (BandOtherInstrument: Vienna's
+// Bösendorfer). The owner (2026-12-12): searching everything should
+// prefer their own files; their transcriptions had come with the 40,000
+// imported ones, after every performance and roll.
 func (p *Piece) rank(preferredLower string) (tier, band int) {
 	k := p.k()
 	if k.tier == TierNative {
@@ -138,10 +148,26 @@ func (p *Piece) rank(preferredLower string) (tier, band int) {
 		if k.recorded || r <= 1 {
 			return TierThisPiano, 0
 		}
+		if r == 4 {
+			if k.collection == NoCollection {
+				return TierNative, BandOwnOther
+			}
+			return TierNative, BandOtherInstrument
+		}
 		return TierNative, r - 2
+	}
+	if k.ownAudio {
+		return TierNative, BandOwnAudio
 	}
 	return k.tier, k.band
 }
+
+// The bands of TierNative after Steinway (0) and no instrument named (1).
+const (
+	BandOwnOther        = 2
+	BandOwnAudio        = 3
+	BandOtherInstrument = 4
+)
 
 // NoCollection stands for pieces in no collection, where collections are
 // listed or chosen (the owner's own files: Zenph renderings, uploads).
