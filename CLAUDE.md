@@ -1679,3 +1679,21 @@ the Goldberg again, and the other list items in parallel.
   the piano something that failed that test, or a trade between two
   faults.
 
+## Status (2026-12-11: the piano stuck quiet after switching the volume method)
+
+- The owner: the volume stayed low after turning it down, even at "as
+  recorded", recordings included; "a problem switching between the pi and
+  the piano". The Pi's settings were all neutral (level 0, no voicing,
+  corrections, shaping or fits) and the evening's two recordings were
+  recorded at normal strength (median velocity 162, as before).
+- **Cause** (docs/SUITE-PROGRAMS.md, "The player's level"): the player
+  keeps its own level in the controller's memory (EE80H) and only its
+  Down and Up keys change it, so it carries from piece to piece. With
+  "Piano's own" (on at 20:03, a level change waiting 3.2 s for the
+  player), the deck pressed Down; back on "On the Pi" (from 20:58), the
+  deck ignored the player's level, which stayed down under everything.
+- **Fixed** (`deck.ownLevel`, `restoreOwn`): with the level on the Pi, a
+  player reporting its own level below 0 is brought back to 0 with Up,
+  with a notice in the app. `TestPiLevelRestoresThePlayers` (simulator
+  with `KeepLevel`) failed before the fix and passes after.
+

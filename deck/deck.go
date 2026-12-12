@@ -275,9 +275,12 @@ type Deck struct {
 	stepping    bool
 	stepDown    bool
 	stepUntil   time.Time
-	havePos     bool
-	prevTS      uint16
-	pos         int64 // ticks
+	// playerOwn: the player's own level as it last reported it, while the
+	// level is on the Pi (ownLevel). Run loop only.
+	playerOwn int
+	havePos   bool
+	prevTS    uint16
+	pos       int64 // ticks
 	// recAt is when "START RECORDING" came. A recording is timed by the
 	// Pi's clock from then: the piano's clock gave no usable position while
 	// recording (the app's timer stood at 0:03, 2026-11-24).
@@ -890,6 +893,7 @@ func (d *Deck) startSession(kind string, j *Job, title string) error {
 	d.st.PositionMs = 0
 	d.st.Message = ""
 	d.resetClock()
+	d.playerOwn = 0   // the player reports its own level as it starts
 	d.applyMethod()   // a method chosen while the last piece played
 	d.release(d.conn) // the idle link: the new connection waits for it to close
 	d.setConn(nil)
@@ -1202,6 +1206,7 @@ func (d *Deck) playerRunning() bool {
 // applyLevel steps the player toward the target level, one key at a time.
 func (d *Deck) applyLevel() {
 	if !d.playerLevel { // the Pi applies it; the player's level stays at 0
+		d.restoreOwn()
 		if !d.stepping {
 			d.resolve("level", nil)
 		}
@@ -1225,7 +1230,8 @@ func (d *Deck) applyLevel() {
 
 func (d *Deck) levelReport(n int) {
 	if !d.playerLevel {
-		return // the player's own level, always 0 here
+		d.ownLevel(n)
+		return
 	}
 	prev := d.st.Level
 	d.st.Level = n
@@ -1237,6 +1243,40 @@ func (d *Deck) levelReport(n int) {
 	}
 	d.publish()
 	d.applyLevel()
+}
+
+// ownLevel takes the player's report of its own level while the level is
+// on the Pi. The player keeps that level in the controller's memory (EE80H)
+// and nothing but its own Down and Up keys changes it: not a new upload,
+// not the end of a piece (play.exe, read 2026-12-11). A level set with the
+// piano's own method therefore stays down for every later piece, under
+// whatever the Pi applies, until Up is pressed. With the level on the Pi it
+// must be 0, so Up is pressed until it is (the owner, 2026-12-11: the piano
+// stuck quiet after going back to the Pi's method, at "as recorded").
+func (d *Deck) ownLevel(n int) {
+	was := d.playerOwn
+	d.playerOwn = n
+	d.stepping = false
+	switch {
+	case n < 0 && was == 0:
+		d.notice("info", "The piano's own volume was turned down (%d); setting it back to normal", n)
+	case n == 0 && was < 0:
+		d.notice("info", "The piano's own volume is back to normal")
+	}
+	d.restoreOwn()
+}
+
+// restoreOwn presses the player's Up key once, while the level is on the
+// Pi and the player's own level is below 0. Its report (ownLevel) leads to
+// the next press; the player takes keys once it has started playing.
+func (d *Deck) restoreOwn() {
+	if d.playerLevel || d.playerOwn >= 0 || d.stepping || !d.playerRunning() {
+		return
+	}
+	d.stepping = true
+	d.stepDown = false
+	d.stepUntil = time.Now().Add(d.cfg.ConfirmTimeout)
+	d.key(host.KeyUp)
 }
 
 // floor records that the player goes no lower than n.

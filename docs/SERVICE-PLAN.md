@@ -345,6 +345,10 @@ export) and the API end to end.
 - **Down** subdues: "LEVEL=-1" … "LEVEL=-16". **The lowest level is −16**;
   Down at −16 prints nothing, and the deck takes the silence as the floor.
 - Each upload starts at "LEVEL=0 (NORMAL)" (seen at every program start).
+  **Corrected 2026-12-11:** the level is kept in the controller's memory
+  and only Down and Up change it, so by the code it carries from piece to
+  piece; those starts must have followed a level already back at 0
+  (docs/SUITE-PROGRAMS.md, "The player's level").
 - Two bugs the simulator could not show, both fixed: a new connection could
   open the serial port before the previous one had closed ("Serial port
   busy"), and a link that went silent was dropped without closing the port,

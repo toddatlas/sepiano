@@ -405,6 +405,29 @@ the repository.
   E1 is also the only key in the calibration range, so the last
   calibration or adjustment was probably of that key alone.
 
+### The player's level (read 2026-12-11)
+
+Read from `play.exe`'s Z80 program and the firmware dump, after the owner
+found the piano stuck quiet (2026-12-11; nothing was run at the piano):
+- **EE80H holds the level** as a count from 0 to 16. Down adds 1, never
+  past 16 (0635–064C); Up takes 1 off, never below 0 (064F–066E). Each
+  calls 0993, which prints "LEVEL=0 (NORMAL)" or "LEVEL=-n" from EE80H.
+  The player also calls 0993 as it starts (02C5), before "START PLAYING".
+- **Nothing else writes it.** The player never sets it at its start or
+  its end, and the firmware has no reference to EE80H. So a level set in
+  one piece stays in the controller's memory for every later program,
+  probably until the piano is switched off. The early note "each upload
+  starts at 0" (docs/SERVICE-PLAN.md) is not what the code shows: those
+  starts must have followed a level already back at 0. The first piece
+  played after the fix will show it (the deck's notice, below).
+- **What went wrong:** with the volume set by "Piano's own", the deck
+  presses Down on the player. Switched back to "On the Pi", it ignored the
+  player's level, so the player stayed turned down under whatever the Pi
+  applied, and "as recorded" in the app could not reach it. Now
+  (`deck.ownLevel`), with the level on the Pi, a player that reports its
+  own level below 0 is brought back to 0 with Up, and the app says so.
+  `TestPiLevelRestoresThePlayers` (the simulator's `KeepLevel`).
+
 ### Warning: `play.exe` checks the table version
 
 At start-up `play.exe` (V50.45) reads the word at FW#47. **If it is not

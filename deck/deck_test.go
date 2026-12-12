@@ -764,3 +764,80 @@ func TestSwitchLevelMethod(t *testing.T) {
 		t.Fatalf("after the piece: %+v", st)
 	}
 }
+
+// TestPiLevelRestoresThePlayers: the player keeps its own level in the
+// controller's memory (EE80H), and nothing but its Down and Up keys changes
+// it, so a level set by the piano's own method stays for every later piece.
+// With the level on the Pi, a piece that starts with the player's own level
+// down is brought back to 0 (the owner, 2026-12-11: stuck quiet after going
+// back to the Pi's method and setting "as recorded").
+func TestPiLevelRestoresThePlayers(t *testing.T) {
+	f := newFixture(t, func(i *sim.Instrument) { i.KeepLevel = true }, func(c *Config) { c.PlayerLevel = true })
+	if err := f.d.SetLevel(f.ctx(), -4); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.d.Play(f.ctx(), f.piece(60)); err != nil {
+		t.Fatal(err)
+	}
+	f.wait(Playing, 5*time.Second)
+	deadline := time.Now().Add(5 * time.Second)
+	for f.d.Status().Level != -4 {
+		if time.Now().After(deadline) {
+			t.Fatalf("the player's level never reached -4: %+v", f.d.Status())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	f.d.Stop(f.ctx())
+	f.wait(Idle, 5*time.Second)
+
+	// Back to the Pi, the level as recorded; the player's own is still -4.
+	if err := f.d.SetLevelMethod(f.ctx(), false); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.d.SetLevel(f.ctx(), 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.d.Play(f.ctx(), f.piece(60)); err != nil {
+		t.Fatal(err)
+	}
+	f.wait(Playing, 5*time.Second)
+	lastLevel := func() string {
+		last := ""
+		for _, line := range f.d.Info().Console {
+			if strings.HasPrefix(line, "LEVEL=") {
+				last = line
+			}
+		}
+		return last
+	}
+	deadline = time.Now().Add(5 * time.Second)
+	for !strings.HasPrefix(lastLevel(), "LEVEL=0") {
+		if time.Now().After(deadline) {
+			t.Fatalf("the player's own level stayed down: last %q, status %+v", lastLevel(), f.d.Status())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if st := f.d.Status(); st.Level != 0 || st.TargetLevel != 0 || !st.LevelOnPi {
+		t.Fatalf("status %+v", st)
+	}
+	if !f.sawNotice("piano's own volume") {
+		t.Fatal("no notice that the player's level was put back")
+	}
+	f.d.Stop(f.ctx())
+	f.wait(Idle, 5*time.Second)
+
+	// The next piece starts at 0: nothing more to press.
+	n := len(f.d.Info().Console)
+	if err := f.d.Play(f.ctx(), f.piece(60)); err != nil {
+		t.Fatal(err)
+	}
+	f.wait(Playing, 5*time.Second)
+	time.Sleep(300 * time.Millisecond)
+	for _, line := range f.d.Info().Console[n:] {
+		if strings.HasPrefix(line, "LEVEL=") && !strings.HasPrefix(line, "LEVEL=0") {
+			t.Fatalf("the next piece: %q", line)
+		}
+	}
+	f.d.Stop(f.ctx())
+	f.wait(Idle, 5*time.Second)
+}

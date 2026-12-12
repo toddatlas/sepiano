@@ -42,9 +42,11 @@ type Instrument struct {
 	// MinLevel is the lowest level the player goes down to: -16 on the real
 	// piano, which prints nothing when Down is pressed there.
 	MinLevel int
-	// KeepLevel makes the level survive from one program to the next, as it
-	// might if the player keeps it in firmware RAM. The real behaviour is not
-	// known yet; by default each upload starts at 0.
+	// KeepLevel makes the level survive from one program to the next, as
+	// play.exe's code shows it does on the real piano: the level is kept in
+	// the controller's memory (EE80H) and only Down and Up change it
+	// (docs/SUITE-PROGRAMS.md, "The player's level"). Off by default, so
+	// each upload starts at 0.
 	KeepLevel bool
 	// InterlockFailure makes the recorder fail as the real one does when the
 	// keyboard interlock is not ready.
