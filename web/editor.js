@@ -222,6 +222,7 @@ export function editorScreen(root, [id], ui) {
   let cursor = 0;
   let playhead = null;
   let hearing = false; // the piano sound plays in this browser
+  let asPlayed = false; // opened as the piano plays it (the playback corrections in the notes)
   let hearRaf = 0;
   if (!sound) sound = pianoSound((p) => api('GET', p));
   let medianVel = 200;
@@ -300,6 +301,7 @@ export function editorScreen(root, [id], ui) {
 
   function start(r) {
     piece = r.piece;
+    asPlayed = !!r.as_played;
     const draft = drafts.get(id);
     if (draft && draft.sha === piece.kb_sha256) {
       ({ doc, orig, undo, redo, ver, savedVer, nextVer, cursor } = draft);
@@ -397,7 +399,6 @@ export function editorScreen(root, [id], ui) {
   // ------------------------------------------------------------- chrome
 
   function dirty() { return ver !== savedVer; }
-  function isCopy() { return piece.origin === 'edited'; }
   // A recording made on this piano, or a copy of one: the corrections apply.
   function recordedHere() { return piece.origin === 'recorded' || !!piece.from_recording; }
   function corrEmpty() { return !corr || (!corr.fill_zero && !corr.keys.some((k) => k.speed || k.press_ms || k.release_ms)); }
@@ -415,10 +416,13 @@ export function editorScreen(root, [id], ui) {
     fill(head,
       h('h1', { class: 'ed-title' }, h('a', { href: ui.pieceHref(id) }, piece.title || 'Untitled')),
       h('p', { class: 'ed-sub' },
-        isCopy() ? 'Edited copy: Save writes over this copy.' : 'Original: saving makes an edited copy; this piece stays as it is.',
+        piece.version ? `Version ${piece.version}` : 'The original',
+        piece.replaced_by ? ' (not in use: another version plays in its place)' : '',
+        '. Saving makes a new version; nothing is written over.',
         ` ${doc.notes.length.toLocaleString()} notes · ${fmtClock(doc.end, 0)}`,
         othersText(),
         dirty() && h('span', { class: 'ed-dirty' }, ' · Unsaved changes')),
+      asPlayed && h('p', { class: 'ed-sub' }, 'Opened as the piano plays it: this piece’s playback corrections (its transcription’s, its library’s loudness and pedals) are in the notes, so what you see and hear here is what the piano plays, and a saved version plays exactly as drawn.'),
       recordedHere() && h('p', { class: 'ed-sub ed-rec' }, 'Recorded on this piano. ',
         doc.corrected ? 'The recording corrections are in these notes.'
           : corr && corr.active ? h('span', null, 'It plays with the ', h('a', { href: '#/record/corrections' }, 'recording corrections'), ` (${corr.summary}); “Apply corrections” puts them into the notes.`)
@@ -444,8 +448,7 @@ export function editorScreen(root, [id], ui) {
     tb.hear.hidden = true;
     sound.available().then((ok) => { if (alive) tb.hear.hidden = !ok; }, () => {});
     tb.stop = button('Stop', () => { if (sound.playing()) stopHear(); else stopPlay(); }, { icon: 'stop' });
-    tb.save = button('Save', () => save(false), { title: 'Ctrl+S' });
-    tb.copy = button('Save as new copy', () => save(true));
+    tb.save = button('Save…', () => save(), { title: 'Save a new version (Ctrl+S): nothing is written over' });
     tb.apply = button('Apply corrections', applyCorrections, { title: 'Put the recording corrections into the notes (undoable)' });
     tb.ghost = button('Show the original', toggleGhost, { title: 'Draw the notes of the piece this copy was made from, as outlines' });
     // On a phone the view buttons (Time, Notes, size, full screen) wait
@@ -480,7 +483,7 @@ export function editorScreen(root, [id], ui) {
         tb.full = button('Full screen', toggleFull, { title: 'Use the whole screen for the editor (F); Esc leaves' })),
       h('div', { class: 'ed-group' }, tb.play, tb.hear, tb.stop, tb.more),
       h('div', { class: 'ed-group' }, tb.apply, tb.ghost),
-      h('div', { class: 'ed-group ed-save' }, tb.save, tb.copy));
+      h('div', { class: 'ed-group ed-save' }, tb.save));
   }
 
   // The switch goes round: this piece's range, the piano's, off.
@@ -628,12 +631,10 @@ export function editorScreen(root, [id], ui) {
     tb.undo.disabled = !undo.length;
     tb.redo.disabled = !redo.length;
     tb.stop.disabled = !hearing && !(s && ['playing', 'paused', 'loading', 'stopping'].includes(s.state));
-    const label = saving ? 'Saving…' : isCopy() ? 'Save' : 'Save a copy';
+    const label = saving ? 'Saving…' : 'Save…';
     if (tb.save.lastChild.textContent !== label) tb.save.lastChild.textContent = label;
-    tb.save.disabled = saving || (isCopy() && !dirty());
-    tb.save.classList.toggle('btn-primary', dirty() || !isCopy());
-    tb.copy.hidden = !isCopy();
-    tb.copy.disabled = saving;
+    tb.save.disabled = saving || !dirty();
+    tb.save.classList.toggle('btn-primary', dirty());
     tb.apply.hidden = !recordedHere() || doc.corrected || corrEmpty();
     tb.ghost.hidden = !piece.edited_from;
     tb.ghost.setAttribute('aria-pressed', showGhost ? 'true' : 'false');
@@ -1096,29 +1097,43 @@ export function editorScreen(root, [id], ui) {
     }
   }
 
-  async function save(asNew) {
-    if (saving) return;
-    const replace = isCopy() && !asNew;
+  // Saving makes a new version: nothing is written over, and every
+  // version stays under Versions on the piece's page (the owner,
+  // 2026-12-15). The question: use it in this piece's place (its album,
+  // play lists, star and Up next), or keep it as a separate copy; and a
+  // note of what changed.
+  async function save() {
+    if (saving || !dirty()) return;
+    const choice = await ui.choiceDialog({
+      title: 'Save a new version',
+      text: `Nothing is written over: this version of “${piece.title}” stays as it is, under Versions on the piece’s page, and you can go back to it at any time.`,
+      input: { label: 'What did you change? (optional)', placeholder: 'For example: softer left hand at 1:20' },
+      choices: [
+        { value: 'replace', label: 'Save and use it in this piece’s place', sub: 'Its album, play lists, star and Up next play the new version' },
+        { value: 'copy', label: 'Save as a separate copy', sub: 'This piece stays in its album and play lists; the copy is listed beside it' },
+      ],
+    });
+    if (!choice || !alive) return;
+    const replace = choice.value === 'replace';
     saving = true;
     renderBar();
     try {
       const body = requestBody();
       body.replace = replace;
+      body.note = choice.text;
       // What was sent, taken before the request: an edit made while it is
       // on its way is not in this save, so it must still count as unsaved.
       const sentVer = ver;
-      const sent = { damper: doc.damper, soft: doc.soft };
       const r = await api('POST', path + '/edits', body);
       savedVer = sentVer;
       if (!dirty()) drafts.delete(id);
-      if (replace) {
-        piece = r.piece;
-        orig = sent;
-        toast(dirty() ? 'Saved, except what you changed while it saved: save again.' : 'Saved.');
+      const where = replace ? 'It now plays in this piece’s place.' : 'A separate copy: this piece stays where it was.';
+      if (r.duplicate) {
+        toast(`Nothing has changed since “${r.piece.title}”${r.piece.version ? ` (version ${r.piece.version})` : ''}: nothing new was saved.`);
       } else if (dirty()) {
-        toast(`Saved as “${r.piece.title}”, without what you changed while it saved. You are still editing this one.`);
+        toast(`Saved as version ${r.piece.version}, without what you changed while it saved. ${where} You are still editing the one before.`);
       } else {
-        toast(r.duplicate ? `The library already holds this version: “${r.piece.title}”.` : `Saved as “${r.piece.title}”. You are now editing the copy.`);
+        toast(`Saved as version ${r.piece.version}. ${where} You are now editing it.`);
         handoff = { id: r.piece.id, view: { ...view }, cursor };
         location.hash = editHref(r.piece.id);
       }
@@ -1726,7 +1741,7 @@ export function editorScreen(root, [id], ui) {
     let handled = true;
     if (mod && (k === 'z' || k === 'Z')) { if (e.shiftKey) doRedo(); else doUndo(); }
     else if (mod && (k === 'y' || k === 'Y')) doRedo();
-    else if (mod && (k === 's' || k === 'S')) save(false);
+    else if (mod && (k === 's' || k === 'S')) save();
     else if (mod && (k === 'a' || k === 'A')) select(doc.notes, false);
     else if (mod && (k === 'c' || k === 'C')) copySelection();
     else if (mod && (k === 'x' || k === 'X')) cutSelection();

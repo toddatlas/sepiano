@@ -298,6 +298,9 @@ type Query struct {
 	Favorite    bool   // starred pieces only
 	Recorded    bool   // recordings made on this piano, and copies of them
 	Hidden      string // "" leaves hidden pieces out, "only", "all"
+	// Older: "" leaves out versions another has replaced (versions.go),
+	// "only" lists only them.
+	Older string
 	// Sort is "az" (composer, title, performer) or "new" (newest first);
 	// "best" (the default) is "az" with BestFirst.
 	Sort string
@@ -374,6 +377,9 @@ type Page struct {
 	// Hidden is how many hidden pieces the search (and Favorite, Recorded)
 	// matches, whatever Hidden asks for: the app's "Hidden (N)" button.
 	Hidden int `json:"hidden"`
+	// Older is how many versions replaced by another the search matches:
+	// the app's "Older versions (N)".
+	Older int `json:"older"`
 	// Facets, if asked for: the values of composer, performer, instrument,
 	// origin, grade and collection among the pieces the other filters leave.
 	Facets map[string][]Facet `json:"facets,omitempty"`
@@ -456,6 +462,7 @@ type cachedList struct {
 	works  []*Work // each row's work, or nil
 	inside []*Work // each row's piece found inside it (Row.Inside), or nil
 	hidden int
+	older  int // replaced versions the search matches
 	facets map[string][]Facet
 	used   time.Time
 }
@@ -464,7 +471,7 @@ const cachedLists = 4
 
 func (q Query) cacheKey() string {
 	return strings.Join([]string{q.Q, q.Composer, q.Performer, q.Instrument, q.Origin, q.Grade, strings.Join(q.Collections, "\x01"),
-		strconv.FormatBool(q.Favorite), strconv.FormatBool(q.Recorded), q.Hidden, q.Sort, strconv.FormatBool(q.BestFirst),
+		strconv.FormatBool(q.Favorite), strconv.FormatBool(q.Recorded), q.Hidden, q.Older, q.Sort, strconv.FormatBool(q.BestFirst),
 		strconv.FormatBool(q.FavoritesFirst), strconv.FormatBool(q.Each),
 		q.Work, q.ComposerKey, strconv.FormatBool(q.NoWork),
 		q.preferredInstrument}, "\x00")
@@ -503,7 +510,7 @@ func (l *Library) Query(q Query) Page {
 		l.cache.mu.Unlock()
 		hit = &e
 	}
-	page := Page{Rows: []Row{}, Total: len(hit.rows), Hidden: hit.hidden}
+	page := Page{Rows: []Row{}, Total: len(hit.rows), Hidden: hit.hidden, Older: hit.older}
 	if q.Facets {
 		page.Facets = hit.facets
 	}
@@ -641,6 +648,13 @@ func (l *Library) makeList(q Query) cachedList {
 			out.hidden++
 		}
 		if q.Hidden == "" && p.Hidden || q.Hidden == "only" && !p.Hidden {
+			continue
+		}
+		// A version another has replaced is listed only when asked for.
+		if p.ReplacedBy != "" {
+			out.older++
+		}
+		if (p.ReplacedBy != "") != (q.Older == "only") {
 			continue
 		}
 		// Which filters does p fail? A facet counts the pieces every other

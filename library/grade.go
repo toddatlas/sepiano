@@ -223,5 +223,6 @@ func editedGrade(from *Piece) (string, string) {
 	if from == nil || from.Grade == "" {
 		return GradeNative, "an edited copy of SE files"
 	}
-	return from.Grade, "an edited copy: " + from.GradeWhy
+	// A copy of a copy (a version of a version) says it once.
+	return from.Grade, "an edited copy: " + strings.TrimPrefix(from.GradeWhy, "an edited copy: ")
 }

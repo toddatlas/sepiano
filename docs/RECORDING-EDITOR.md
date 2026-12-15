@@ -334,7 +334,7 @@ How it works:
 - The recorder's own file header (title and time) is unchanged.
 - Everything can be changed later on the piece's page (Edit).
 
-## Versions and replacing (proposed 2026-12-15)
+## Versions and replacing (proposed and built 2026-12-15)
 
 The owner: "when we make an edit to a piece, we should ask if we should
 'replace' the one in the playlist, and then simply save the older version
@@ -393,12 +393,45 @@ For the owner to decide: Replace as the suggested answer; whether older
 versions stay out of the Pieces list (suggested: yes, shown under
 Versions and with a "Older versions" filter, as hidden pieces are).
 
-How it would be built: the files of a version never change (so backups
-stay incremental and the history stays true); a piece that has been
-replaced records which version replaced it (lists leave it out, as they
-leave out hidden pieces); Replace and Use this version move the album
-place, the play-list entries, the star and Up next in one change;
-versions record their number and the piece they belong to.
+The owner: "Yes, build it".
+
+### As built
+
+- **The library** (`library/versions.go`): `SaveVersion` adds a version
+  (`version_of` the original, `version` its number, `as_drawn`, the
+  piece's details, collection and keywords kept; its note "Version N:
+  what changed"); `Replace` moves the album and track, the star and every
+  play-list entry to it and marks the old one `replaced_by`; `UseVersion`
+  follows `replaced_by` to the version in use and puts the chosen one in
+  its place; `Versions` lists the original and every version (copies
+  saved before versions included, by their `edited_from`). The list query
+  and the albums leave replaced versions out (`Query.Older` "only" lists
+  just them; the page counts them). Files are never written over (the
+  service no longer calls `ReplaceEdited`).
+- **The service**: `GET /pieces/{id}/performance` gives the piece as the
+  piano plays it (`loadAsPlayed`: `fitPiece` on the stored notes;
+  `as_played`), and saving and preview start from the same, so pedals
+  left unchanged are the corrected ones and preview does not correct
+  twice; `POST /pieces/{id}/edits` saves a version (`replace`, `note`)
+  and moves Up next with it; `GET /pieces/{id}/versions`;
+  `POST /pieces/{id}/use`. A version (`as_drawn`) plays with no fit, map
+  or transcription correction, only the guard and the pedal speed limits;
+  a recording's corrections still apply until they are put in.
+- **The app**: Save… asks "Save a new version" with "What did you
+  change?", **Save and use it in this piece's place** and **Save as a
+  separate copy**, then opens the new version; the editor's header says
+  which version it is and that it opened as the piano plays it. A piece's
+  page lists its versions (number, date, in use or not, the note) with
+  Open, Edit, Play and **Use this version**, and a version not in use says
+  so at the top. The Library's Sort and filter has "Show older versions".
+- **Tested**: `TestVersionsReplace` (library: album, play list, star,
+  lists, going back and forward, a separate copy, an unchanged save),
+  `TestEditor` (service: Replace, the original unchanged, versions, use),
+  `TestEditorOpensAsPlayed` (a transcription opens with Transkun's soft
+  pedal let up, and its saved version keeps exactly that and plays as
+  drawn); in the practice copy with Zimerman's Ballade (YouTube): the
+  album, a play list and the star followed version 2, and came back with
+  Use this version.
 
 ## Next steps, for the owner to choose
 

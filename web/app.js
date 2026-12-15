@@ -387,6 +387,46 @@ function byOwnPlace(a, b) {
   return pa - ownPlace(b) || (pa >= 2 && pa <= 3 ? b.count - a.count : 0);
 }
 
+// choiceDialog asks a question with several answers (buttons, the first
+// the main one, each with an optional line under it) and an optional line
+// of text. It resolves to { value, text }, or null when cancelled.
+function choiceDialog({ title, text, input = null, choices }) {
+  return new Promise((resolve) => {
+    let done = false;
+    let backdrop = null;
+    const field = input && h('input', { class: 'input', type: 'text', autocomplete: 'off', placeholder: input.placeholder || '', 'aria-label': input.label || title });
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      if (dlg.open) dlg.close();
+      dlg.remove();
+      if (backdrop) backdrop.remove();
+      resolve(value === null ? null : { value, text: field ? field.value.trim() : '' });
+    };
+    const dlg = h('dialog', { class: 'confirm sheet choice', 'aria-label': title },
+      h('div', { class: 'sheet-inner' },
+        h('h2', { class: 'sheet-title' }, title),
+        h('div', { class: 'sheet-body' },
+          text && h('p', { class: 'choice-text' }, text),
+          field && h('label', { class: 'confirm-phrase-row' }, input.label || '', field),
+          h('div', { class: 'choice-list' }, choices.map((c, i) => h('button', {
+            type: 'button', class: 'btn choice-btn' + (i === 0 ? ' btn-primary' : ''), onclick: () => finish(c.value),
+          }, h('span', { class: 'choice-label' }, c.label), c.sub && h('span', { class: 'choice-sub' }, c.sub))))),
+        h('div', { class: 'confirm-actions sheet-actions' }, h('button', { type: 'button', class: 'btn', onclick: () => finish(null) }, 'Cancel'))));
+    dlg.addEventListener('close', () => finish(null));
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) finish(null); });
+    document.body.append(dlg);
+    if (typeof dlg.showModal === 'function') {
+      dlg.showModal();
+    } else {
+      backdrop = h('div', { class: 'dialog-backdrop', onclick: () => finish(null) });
+      dlg.before(backdrop);
+      dlg.setAttribute('open', '');
+    }
+    if (field) field.focus();
+  });
+}
+
 // sheetDialog shows live controls (`body`, kept by the caller and shown
 // again next time) in a pop-up with a title and Done; `foot` adds buttons
 // beside Done. A tap outside it or Escape closes it too.
@@ -1394,7 +1434,7 @@ function frame() {
 
 // What the editor (editor.js) uses from this file.
 const UI = { h, fill, setText, icon, api, command, toast, noteName, isBlackKey, app, isStatus, applyReplyStatus, pieceHref, interruptible,
-  API, albumHref, playlistHref, fmtTime, fmtDateTime, loadFailed, confirmDialog, playPiece };
+  API, albumHref, playlistHref, fmtTime, fmtDateTime, loadFailed, confirmDialog, choiceDialog, playPiece };
 
 // `back: true` goes to the library section last shown; an object names its own.
 const ROUTES = [
@@ -2237,7 +2277,7 @@ function libraryHead(active) {
 }
 
 // Kept across visits so coming back from a piece restores search and scroll.
-const libState = { q: '', composer: '', performer: '', instrument: '', origin: '', grade: '', collections: [], sort: 'az', hidden: false, scroll: 0 };
+const libState = { q: '', composer: '', performer: '', instrument: '', origin: '', grade: '', collections: [], sort: 'az', hidden: false, older: false, scroll: 0 };
 const favState = { ...libState };
 
 // Where a piece's data comes from (library.Grade*), best first.
@@ -2311,6 +2351,11 @@ function libraryScreen(root, _params, ctx, opts = {}) {
   // Hidden pieces: a switch that shows them instead, when there are any.
   const hiddenBtn = h('button', { class: 'chip chip-toggle', type: 'button', hidden: true, 'aria-pressed': 'false',
     onclick: () => { st.hidden = !st.hidden; load(); } });
+  // Versions replaced by another (the editor's Replace): shown instead,
+  // when there are any.
+  const olderBtn = h('button', { class: 'chip chip-toggle', type: 'button', hidden: true, 'aria-pressed': 'false',
+    onclick: () => { st.older = !st.older; load(); } });
+  let nOlder = 0;
   const countEl = h('p', { class: 'lib-count', 'aria-live': 'polite' });
   const list = h('ul', { class: 'list', role: 'list' });
   // Reaching the end of the rows fetched asks for the next page.
@@ -2356,6 +2401,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     h('h3', { class: 'sheet-label' }, 'Show only'),
     filters.map((f) => f.el),
     hiddenBtn,
+    olderBtn,
     sheetCount);
   // Beside the search box: a round button, with how many are on.
   const filterBtn = h('button', {
@@ -2415,6 +2461,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     const on = [];
     for (const f of filters) if (st[f.key]) on.push({ label: filterLabel(f.key, st[f.key]), off: () => { st[f.key] = ''; } });
     if (st.hidden) on.push({ label: 'Hidden pieces', off: () => { st.hidden = false; } });
+    if (st.older) on.push({ label: 'Older versions', off: () => { st.older = false; } });
     if (st.sort === 'new') on.push({ label: 'Newest first', off: () => { st.sort = 'az'; } });
     return on;
   }
@@ -2422,6 +2469,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
   function clearFilters() {
     for (const f of filters) st[f.key] = '';
     st.hidden = false;
+    st.older = false;
     load();
   }
 
@@ -2433,7 +2481,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     filterBtn.classList.toggle('active', on.length > 0);
     filterBtn.setAttribute('aria-label', on.length ? `Sort and filter (${on.length} on)` : 'Sort and filter');
     for (const b of orderBtns) b.setAttribute('aria-pressed', String(b.dataset.v === st.sort));
-    sheetClear.hidden = !(filters.some((f) => st[f.key]) || st.hidden);
+    sheetClear.hidden = !(filters.some((f) => st[f.key]) || st.hidden || st.older);
     setText(sheetCount, total === 1 ? '1 performance' : `${total.toLocaleString()} performances`);
     toolRow.hidden = !on.length;
     fill(toolRow, on.map((x) => h('button', {
@@ -2453,6 +2501,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     if (favs) p.set('favorite', '1');
     else if (favFirstOn()) p.set('favfirst', '1');
     if (st.hidden) p.set('hidden', 'only');
+    if (st.older) p.set('older', 'only');
     if (view === 'rows') {
       p.set('offset', String(offset));
       p.set('limit', String(limit));
@@ -2493,6 +2542,12 @@ function libraryScreen(root, _params, ctx, opts = {}) {
       total = page.total || 0;
       facets = page.facets || {};
       nHidden = page.hidden || 0;
+      nOlder = page.older || 0;
+      if (st.older && !nOlder) { // none left: back to the list
+        st.older = false;
+        load(keep);
+        return;
+      }
       render();
     } catch (err) {
       if (!alive || my !== seq) return;
@@ -2615,12 +2670,16 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     if (!rows || !alive) return;
     for (const f of filters) fillSelect(f, ((facets && facets[f.key]) || []).map((x) => x.value));
     renderLibraries();
-    const anyFilter = !!(st.composer || st.performer || st.instrument || st.origin || st.grade || st.collections.length || st.hidden);
+    const anyFilter = !!(st.composer || st.performer || st.instrument || st.origin || st.grade || st.collections.length || st.hidden || st.older);
     clearBtn.hidden = !anyFilter;
     hiddenBtn.hidden = !nHidden;
     hiddenBtn.classList.toggle('active', st.hidden);
     hiddenBtn.setAttribute('aria-pressed', String(st.hidden));
     setText(hiddenBtn, st.hidden ? `Showing only the hidden pieces (${nHidden})` : `Show the hidden pieces (${nHidden})`);
+    olderBtn.hidden = !nOlder;
+    olderBtn.classList.toggle('active', !!st.older);
+    olderBtn.setAttribute('aria-pressed', String(!!st.older));
+    setText(olderBtn, st.older ? `Showing only older versions (${nOlder})` : `Show older versions (${nOlder})`);
     renderTools();
 
     renderSelect();
@@ -2756,6 +2815,7 @@ function libraryScreen(root, _params, ctx, opts = {}) {
     st.grade = '';
     st.collections = [];
     st.hidden = false;
+    st.older = false;
     if (st.q) {
       st.q = '';
       search.value = '';
@@ -3844,21 +3904,45 @@ function relatedOf(p) {
   return api('GET', piecePath(p.id) + '?related=1').then((r) => (r && r.related) || { renderings: [], copies: [], made_from: null });
 }
 
-function versionsCard(p) {
+// useVersion puts a version back in use: its album place, its play lists,
+// its star and Up next (POST /pieces/{id}/use).
+async function useVersion(id, then) {
+  try {
+    const r = await api('POST', piecePath(id) + '/use');
+    toast(`Version ${r.piece.version || 1} is in use again: its album, play lists and star play it.`);
+    if (then) then();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+// The versions of a piece (the owner, 2026-12-15: every save is a new
+// version, any can be put back): the original first, each with its note,
+// whether it is in use, and Use this version for those that are not.
+function versionsCard(p, reload) {
   const body = h('div');
   const card = h('section', { class: 'card', hidden: true },
     h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Versions')), body);
-  relatedOf(p).then((rel) => {
-    const from = rel.made_from || null;
-    const copies = rel.copies || [];
-    if (!p.edited_from && !copies.length) return;
+  api('GET', piecePath(p.id) + '/versions').then((r) => {
+    const vs = (r && r.versions) || [];
+    if (vs.length < 2) return;
     fill(body,
-      from && h('p', null, 'Made from ', h('a', { href: pieceHref(from.id) }, from.title || 'Untitled'), '.'),
-      p.edited_from && !from && h('p', { class: 'muted small' }, 'Made from a piece that is no longer in the library.'),
-      copies.length > 0 && h('p', { class: 'label' }, copies.length === 1 ? 'A copy made from it' : `${copies.length} copies made from it`),
-      copies.length > 0 && h('ul', { class: 'corr-rec-list' }, copies.map((c) => h('li', null,
-        h('a', { href: pieceHref(c.id) }, c.title || 'Untitled'),
-        h('span', { class: 'muted small' }, ` · ${c.corrected ? 'corrected' : 'edited'} · ${fmtDateTime(c.added_at)}`)))));
+      h('p', { class: 'muted small' }, 'Every save in the editor is a new version; nothing is written over. The version in use plays in the piece’s album and play lists.'),
+      h('ul', { class: 'list version-list', role: 'list' }, vs.map((v) => {
+        const q = v.piece;
+        const me = q.id === p.id;
+        const note = (q.notes || '').split('\n')[0].replace(/^Version \d+[:,]\s*/, '');
+        return h('li', { class: 'row version-row' + (me ? ' version-me' : '') },
+          h('div', { class: 'row-main' },
+            h('span', { class: 'row-title' }, `Version ${v.number}`, v.number === 1 ? ' · the original' : '', me ? ' · this page' : ''),
+            h('span', { class: 'row-sub' }, [fmtDateTime(q.added_at), v.current ? 'in use' : 'not in use', q.title !== p.title ? `“${q.title}”` : ''].filter(Boolean).join(' · ')),
+            v.number > 1 && note && h('span', { class: 'row-file' }, note)),
+          h('div', { class: 'version-actions' },
+            !me && h('a', { class: 'btn btn-small', href: pieceHref(q.id) }, 'Open'),
+            h('a', { class: 'btn btn-small', href: editHref(q.id) }, icon('edit'), 'Edit'),
+            !v.current && h('button', { class: 'btn btn-small btn-primary', type: 'button', onclick: () => useVersion(q.id, reload) }, 'Use this version'),
+            h('button', { class: 'row-play', type: 'button', 'aria-label': `Play version ${v.number}`, onclick: (e) => playPiece(q.id, e.currentTarget) }, icon('play'))));
+      })));
     card.hidden = false;
   }, () => {});
   return card;
@@ -3912,6 +3996,9 @@ function pieceScreen(root, [id]) {
         p.performer && h('p', { class: 'piece-performer' }, p.performer)),
       p.hidden && h('p', { class: 'message message-info hidden-note' }, 'Hidden from the library and search. ',
         h('button', { class: 'btn btn-small', type: 'button', onclick: () => setHidden(false) }, 'Show it again')),
+      p.replaced_by && h('p', { class: 'message message-info hidden-note' }, 'Not in use: another version of this piece plays in its album and play lists. ',
+        h('a', { class: 'btn btn-small', href: pieceHref(p.replaced_by) }, 'The version in use'),
+        h('button', { class: 'btn btn-small', type: 'button', onclick: () => useVersion(id, load) }, 'Use this version')),
       h('div', { class: 'piece-actions' },
         playBtn,
         starButton('piece', id, p, `“${p.title || 'Untitled'}”`, { large: true }),
@@ -3940,6 +4027,7 @@ function pieceScreen(root, [id]) {
         ['Added', fmtDateTime(p.added_at)],
         ['Changed', p.updated_at ? fmtDateTime(p.updated_at) : ''],
       ]),
+      versionsCard(p, load),
       insideSection,
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Download')),
@@ -3948,9 +4036,7 @@ function pieceScreen(root, [id]) {
           h('a', { class: 'btn', href: downloadBase + 'midi', download: '' }, icon('download'), 'MIDI'))),
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Piano roll')),
-        h('p', { class: 'muted small' }, p.origin === 'edited'
-          ? 'Change notes, timing, loudness and pedals, and hear it from any point. Saving writes over this edited copy.'
-          : 'Change notes, timing, loudness and pedals, and hear it from any point. Saving makes an edited copy; this piece stays as it is. Easiest on a computer.'),
+        h('p', { class: 'muted small' }, 'Change notes, timing, loudness and pedals, and hear it from any point. Saving makes a new version, in this piece’s place or as a separate copy; nothing is written over, and you can go back to any version. Easiest on a computer.'),
         h('a', { class: 'btn', href: editHref(id) }, icon('edit'), 'Open in the editor')),
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Key check')),
@@ -3964,7 +4050,6 @@ function pieceScreen(root, [id]) {
           h('a', { class: 'btn btn-small', href: toolHref('edit', id) }, 'His editor (edit.exe)'),
           p.has_midi_source && h('a', { class: 'btn btn-small', href: toolHref('playmidi', id) }, 'Play the original MIDI with his MIDI player'),
           h('a', { class: 'btn btn-small', href: toolHref('dump', id) }, 'Dump to tape'))),
-      versionsCard(p),
       renderingsSection,
       h('section', { class: 'card hide-card' },
         h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, p.hidden ? 'Hidden' : 'Hide')),

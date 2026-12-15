@@ -1784,6 +1784,20 @@ the Goldberg again, and the other list items in parallel.
   the two velocities. Violet "may not sound" is unchanged. **Installed on
   the Pi** (2ee56ba, 2026-12-15 15:22, with the owner's OK; the piano
   switched off): started in 3.7 s, the samples still served.
+- **Versions and Replace** (the owner: saving an edit should ask whether
+  to "replace" the piece in its play lists, keeping the older version, so
+  the editor manages versions and you can go back; docs/RECORDING-EDITOR.md,
+  "Versions and replacing"). Every save is a new version
+  (`library.SaveVersion`, never written over); "Save and use it in this
+  piece's place" moves the album place, star, play lists and Up next to it
+  (`Replace`); a piece's page lists its versions with **Use this version**
+  (`UseVersion`); lists leave replaced versions out ("Show older
+  versions"). Found on the way and fixed with it: editing a CD or YouTube
+  transcription dropped its playback corrections (the editor showed the
+  stored notes; a copy played them as drawn). The editor now opens a piece
+  as the piano plays it (`loadAsPlayed`), and a saved version (`as_drawn`)
+  plays exactly that. Copies saved before keep playing as they did.
+  Tested (library, service, practice copy). Not installed on the Pi.
 - Measuring sound without hearing it: in the page, replace
   `window.AudioContext` with a subclass whose `destination` is a gain
   feeding the real one and a ScriptProcessor that records RMS and peak per

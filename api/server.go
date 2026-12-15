@@ -182,6 +182,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/v1/pieces/{id}/inside/{work}", s.getInside)
 	m.HandleFunc("GET /api/v1/keycheck", s.keyCheckMany)
 	m.HandleFunc("GET /api/v1/pieces/{id}/performance", s.getPerformance)
+	m.HandleFunc("GET /api/v1/pieces/{id}/versions", s.getVersions)
+	m.HandleFunc("POST /api/v1/pieces/{id}/use", s.useVersion)
 	m.HandleFunc("POST /api/v1/pieces/{id}/edits", s.saveEdit)
 	m.HandleFunc("POST /api/v1/pieces/{id}/preview", s.preview)
 	m.HandleFunc("GET /api/v1/export", s.export)
@@ -416,7 +418,7 @@ func (s *Server) listPieces(w http.ResponseWriter, r *http.Request) {
 		// One page of rows (docs/LIBRARY-SCALE.md), or every row's id.
 		lq := library.Query{Q: q.Get("q"), Composer: q.Get("composer"), Performer: q.Get("performer"), Instrument: q.Get("instrument"),
 			Origin: q.Get("origin"), Grade: q.Get("grade"), Collections: q["collection"],
-			Favorite: flag(q, "favorite"), Recorded: flag(q, "recorded"), Hidden: hidden, Sort: q.Get("sort"), BestFirst: flag(q, "best"),
+			Favorite: flag(q, "favorite"), Recorded: flag(q, "recorded"), Hidden: hidden, Older: q.Get("older"), Sort: q.Get("sort"), BestFirst: flag(q, "best"),
 			FavoritesFirst: flag(q, "favfirst"), Each: flag(q, "each"), Facets: flag(q, "facets"), Limit: 100,
 			Work: q.Get("work"), ComposerKey: q.Get("composer_key"), NoWork: flag(q, "nowork")}
 		if lq.Sort != "" && lq.Sort != "best" && lq.Sort != "az" && lq.Sort != "new" {

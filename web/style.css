@@ -1919,3 +1919,17 @@ body.editor-focus .ed-bar .ed-size { min-height: 30px; font-size: 13px; }
   .keystrip { min-width: 0; gap: 0; grid-template-columns: repeat(88, minmax(0, 1fr)); }
 }
 .listen-table th.num { text-align: right; }
+
+/* A question with several answers (choiceDialog): saving a version. */
+.choice-text { margin: 0 0 12px; color: var(--ink-2); }
+.choice-list { display: grid; gap: 8px; margin-top: 4px; }
+.choice-btn { display: grid; justify-items: start; gap: 2px; width: 100%; min-height: 52px; padding: 10px 14px; text-align: left; }
+.choice-label { font-weight: 600; }
+.choice-sub { font-size: 13px; font-weight: 400; opacity: 0.8; }
+
+/* A piece's versions (versionsCard). */
+.version-row { align-items: center; flex-wrap: wrap; }
+.version-me .row-title { font-weight: 600; }
+.version-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-left: auto; }
+.version-row .row-sub { white-space: normal; overflow: visible; text-overflow: clip; }
+@media (max-width: 640px) { .version-actions { width: 100%; margin-left: 0; } }

@@ -154,7 +154,7 @@ func (l *Library) albumIndex() *albumIdx {
 	for _, p := range l.pieces {
 		// A hidden piece is out of its album too: an album holding an
 		// older conversion of a track, hidden, plays the newer.
-		if p.Album != "" && !p.Hidden {
+		if p.Album != "" && !p.Hidden && p.ReplacedBy == "" { // a replaced version gives its place to the one that replaced it
 			by[p.Album] = append(by[p.Album], p)
 		}
 	}

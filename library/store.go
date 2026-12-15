@@ -74,6 +74,20 @@ type Piece struct {
 	Corrected bool `json:"corrected,omitempty"`
 	// EditedFrom is the piece an edited or corrected copy was made from.
 	EditedFrom string `json:"edited_from,omitempty"`
+	// Versions (versions.go; the owner, 2026-12-15): VersionOf is the
+	// original a saved version belongs to, and Version its number (the
+	// original is 1). ReplacedBy is the version that took this piece's
+	// place in its album, its play lists and its star ("Replace"); a
+	// replaced piece stays, out of the lists, under its Versions.
+	VersionOf  string `json:"version_of,omitempty"`
+	Version    int    `json:"version,omitempty"`
+	ReplacedBy string `json:"replaced_by,omitempty"`
+	// AsDrawn: a version saved in the editor plays exactly as drawn. The
+	// editor opened its piece as the piano plays it (a transcription's
+	// corrections, a collection's loudness and pedal maps and fit already in
+	// the notes), so playback adds none of them again. Edited copies saved
+	// before versions do not have it, and play as they always did.
+	AsDrawn bool `json:"as_drawn,omitempty"`
 	// Hidden keeps the piece out of the library's list and search. Its
 	// files stay; it can be shown again at any time.
 	Hidden bool `json:"hidden,omitempty"`

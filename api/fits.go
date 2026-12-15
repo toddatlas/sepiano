@@ -158,6 +158,14 @@ func fitLoudness(perf *se.Performance, p library.Piece, fs piano.Fits, ls piano.
 func fitPiece(perf *se.Performance, p library.Piece, fs piano.Fits, ls piano.Loudness) (bool, [2]bool) {
 	n := 0
 	var mapped [2]bool
+	// A version saved in the editor has all of this in its notes already
+	// (it was opened as the piano plays it): only the guard, for safety.
+	if p.AsDrawn {
+		if piano.Converted(p.Grade) {
+			n += piano.GuardConverted(perf)
+		}
+		return n > 0, mapped
+	}
 	// A transcription of the owner's own audio by Transkun takes its own
 	// loudness scale, not its collection's map, then its soft pedal is
 	// dropped, its treble softened and its damper retimed
@@ -192,6 +200,9 @@ func (s *Server) markFixes(job *deck.Job, pieces []library.Piece) {
 	for _, p := range pieces {
 		if c.Active() && p.NeedsCorrection() {
 			job.Corrected = true
+		}
+		if p.AsDrawn {
+			continue // plays as drawn: no fit, map or transcription correction
 		}
 		if _, ok := fs.For(p.Collection); ok {
 			job.Fitted = true

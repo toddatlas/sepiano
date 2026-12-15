@@ -658,7 +658,8 @@ func TestEditor(t *testing.T) {
 		t.Fatalf("save: %d %s", code, b)
 	}
 	cp := saved.Piece
-	if cp.ID == id || cp.Origin != library.OriginEdited || cp.Title != perf.Piece.Title+" (edited)" || !strings.Contains(cp.Notes, "Edited from") {
+	if cp.ID == id || cp.Origin != library.OriginEdited || cp.Title != perf.Piece.Title+" (edited)" || !strings.Contains(cp.Notes, "edited from") ||
+		cp.VersionOf != id || cp.Version != 2 || !cp.AsDrawn {
 		t.Fatalf("copy %+v", cp)
 	}
 	if cp.PerfKey == perf.Piece.PerfKey {
@@ -673,20 +674,53 @@ func TestEditor(t *testing.T) {
 		t.Fatalf("copy's performance: %d %.200s", code, b)
 	}
 
-	// The original is never saved over; the copy is.
+	// Nothing is ever written over (the owner, 2026-12-15): saved with
+	// Replace, a new version takes the piece's place; the piece is kept.
+	all := len(perf.Notes)
 	body["replace"] = true
-	if code, b := e.do("POST", "/api/v1/pieces/"+id+"/edits", body); code != 409 {
-		t.Errorf("replace the original: %d %s", code, b)
-	}
+	body["note"] = "first note left out"
 	perf.Notes = perf.Notes[1:]
 	body["notes"] = perf.Notes
-	if code, b := e.do("POST", "/api/v1/pieces/"+cp.ID+"/edits", body); code != 200 {
-		t.Fatalf("replace the copy: %d %s", code, b)
+	code, b = e.do("POST", "/api/v1/pieces/"+id+"/edits", body)
+	var v3 struct {
+		Piece    library.Piece `json:"piece"`
+		Replaced bool          `json:"replaced"`
 	}
-	code, b = e.do("GET", "/api/v1/pieces/"+cp.ID+"/performance", nil)
+	if code != 201 || json.Unmarshal(b, &v3) != nil || !v3.Replaced || v3.Piece.Title != perf.Piece.Title ||
+		v3.Piece.Version != 3 || !strings.Contains(v3.Piece.Notes, "first note left out") {
+		t.Fatalf("save with replace: %d %s", code, b)
+	}
+	if o, _ := e.lib.Get(id); o.ReplacedBy != v3.Piece.ID {
+		t.Fatalf("the original after replace: %+v", o)
+	}
+	code, b = e.do("GET", "/api/v1/pieces/"+v3.Piece.ID+"/performance", nil)
 	if code != 200 || json.Unmarshal(b, &again) != nil || len(again.Notes) != len(perf.Notes) {
-		t.Fatalf("after replace: %d notes, want %d", len(again.Notes), len(perf.Notes))
+		t.Fatalf("the new version: %d notes, want %d", len(again.Notes), len(perf.Notes))
 	}
+	code, b = e.do("GET", "/api/v1/pieces/"+id+"/performance", nil)
+	if code != 200 || json.Unmarshal(b, &again) != nil || len(again.Notes) != all {
+		t.Fatalf("the original changed: %d notes, want %d", len(again.Notes), all)
+	}
+	// Its versions, and the original put back.
+	code, b = e.do("GET", "/api/v1/pieces/"+cp.ID+"/versions", nil)
+	var vs struct {
+		Versions []library.VersionEntry `json:"versions"`
+	}
+	if code != 200 || json.Unmarshal(b, &vs) != nil || len(vs.Versions) != 3 || vs.Versions[0].Piece.ID != id ||
+		vs.Versions[0].Current || !vs.Versions[1].Current || !vs.Versions[2].Current {
+		t.Fatalf("versions: %d %s", code, b)
+	}
+	if code, b := e.do("POST", "/api/v1/pieces/"+id+"/use", nil); code != 200 {
+		t.Fatalf("use the original: %d %s", code, b)
+	}
+	if o, _ := e.lib.Get(id); o.ReplacedBy != "" {
+		t.Fatalf("the original after use: %+v", o)
+	}
+	if p, _ := e.lib.Get(v3.Piece.ID); p.ReplacedBy != id {
+		t.Fatalf("version 3 after the original was put back: %+v", p)
+	}
+	delete(body, "replace")
+	delete(body, "note")
 
 	// Bad notes are refused.
 	bad := map[string]any{"notes": [][4]int64{{60, 100, 50, 200}}}

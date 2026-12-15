@@ -683,6 +683,7 @@ paths:
         - { name: performer, in: query, schema: { type: string } }
         - { name: instrument, in: query, schema: { type: string } }
         - { name: hidden, in: query, schema: { type: string, enum: [only, all] }, description: "Hidden pieces are left out unless this is `only` (just them) or `all`" }
+        - { name: older, in: query, schema: { type: string, enum: [only] }, description: "Versions another has replaced are left out unless this is `only` (just them); the page's `older` counts them" }
         - { name: view, in: query, schema: { type: string, enum: [rows, ids] } }
         - { name: origin, in: query, schema: { type: string }, description: "With `view`: an exact `origin`" }
         - { name: grade, in: query, schema: { type: string }, description: "With `view`: an exact `grade`" }
@@ -1473,6 +1474,10 @@ paths:
         softer, 640 or more a silent press, 0 no hammer reading). Key events
         outside the keyboard (Zenph's marks) are not listed; `kept` counts
         them, and saving keeps them as they are. docs/RECORDING-EDITOR.md.
+        The piece is given as the piano plays it: its playback corrections
+        (a transcription's, its collection's loudness and pedal maps and
+        fit, the guard) in the notes and pedals (`as_played`), so a version
+        saved from it plays exactly as drawn.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
@@ -1500,18 +1505,71 @@ paths:
                     type: array
                     description: "The events that are not notes: [tick, key, 1 if down, velocity]. Key 0 is the sostenuto pedal (down 1, up 0), 126 a cue mark, others marks outside the keyboard (Zenph's key 11)."
                     items: { type: array, items: { type: integer }, minItems: 4, maxItems: 4 }
+                  as_played: { type: boolean, description: "The piece's playback corrections are in these notes and pedals" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /pieces/{id}/versions:
+    get:
+      summary: A piece's versions
+      description: |
+        Every version of the piece: the original first, then each saved in
+        the editor (and copies made before versions), in the order they were
+        saved. `current`: not replaced by another, so it is in the lists and
+        in the albums and play lists it was put in. docs/RECORDING-EDITOR.md,
+        "Versions and replacing".
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  versions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        piece: { $ref: "#/components/schemas/Piece" }
+                        number: { type: integer, description: "1: the original" }
+                        current: { type: boolean }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /pieces/{id}/use:
+    post:
+      summary: Put a version back in use
+      description: |
+        The version takes the place of the version now in use (following
+        `replaced_by`): its album and track, its star, every play list and
+        Up next. The other is kept, replaced.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  piece: { $ref: "#/components/schemas/Piece" }
         "404": { $ref: "#/components/responses/Error" }
 
   /pieces/{id}/edits:
     post:
-      summary: Save an edited performance
+      summary: Save an edited performance as a new version
       description: |
-        Saves the notes and pedal curves given, applied to the piece's own
-        performance (which keeps its header and the marks outside the
-        keyboard). By default it adds a new edited copy (origin `edited`,
-        its metadata locked from the original); the original never changes.
-        With `replace`, it saves over the piece, which must itself be an
-        edited copy. A pedal left out (or null) is unchanged.
+        Saves the notes and pedal curves given, applied to the piece as the
+        piano plays it (which keeps its header and the marks outside the
+        keyboard), as a new version: a piece of its own (origin `edited`,
+        `version_of` the original, `version` its number, `as_drawn`),
+        keeping the piece's details and collection; nothing is ever written
+        over. With `replace` it takes the piece's place: its album and
+        track, its star, every play list and Up next, the piece kept as
+        `replaced_by` it, out of the lists. Without, it is a separate copy
+        titled "… (edited)". A pedal left out (or null) is unchanged.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -1520,17 +1578,8 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/EditedPerformance" }
       responses:
-        "200":
-          description: Saved over the edited copy
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  piece: { $ref: "#/components/schemas/Piece" }
-                  replaced: { type: boolean }
         "201":
-          description: Saved as a new edited copy (or, with `duplicate`, the library already held the same performance)
+          description: Saved as a new version (or, with `duplicate`, the library already held the same performance, and nothing moved)
           content:
             application/json:
               schema:
@@ -1538,9 +1587,9 @@ paths:
                 properties:
                   piece: { $ref: "#/components/schemas/Piece" }
                   duplicate: { type: boolean }
+                  replaced: { type: boolean, description: It took the piece's place }
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
 
   /pieces/{id}/preview:
     post:
@@ -1950,6 +1999,10 @@ components:
         from_recording: { type: boolean, description: An edited copy of a recording made on this piano }
         corrected: { type: boolean, description: The recording corrections are in this copy }
         edited_from: { type: string, description: The piece an edited or corrected copy was made from }
+        version_of: { type: string, description: The original a saved version belongs to }
+        version: { type: integer, description: "A saved version's number (the original is 1)" }
+        replaced_by: { type: string, description: "The version that took this piece's place; a replaced piece is out of the lists" }
+        as_drawn: { type: boolean, description: "A version saved in the editor: plays exactly as drawn, no playback correction added" }
         grade: { type: string, enum: [native, se-midi, performance, roll, transcribed, sequenced], description: "Where the performance data comes from: SE files (native), an SE recording via MIDI (se-midi, set by the importer), MIDI of a person playing (performance), a reproducing-piano roll (roll, set by the importer), notes transcribed from audio (transcribed, set by the importer), or MIDI made on a computer (sequenced)" }
         collection: { type: string, description: "The collection it came from, set when imported (docs/LIBRARIES.md)" }
         captured_on: { type: string, description: "The instrument that captured the playing" }
@@ -2012,6 +2065,7 @@ components:
         total: { type: integer, description: Rows in the whole list }
         offset: { type: integer }
         hidden: { type: integer, description: Hidden pieces the search matches, whatever `hidden` asks for }
+        older: { type: integer, description: Versions replaced by another that the search matches (the app's Older versions) }
         facets:
           type: object
           description: "With `facets=1`: for composer, performer, instrument, origin, grade and collection, each value and how many pieces have it"
@@ -2411,7 +2465,8 @@ components:
         soft: { type: [array, "null"], items: { type: integer, minimum: 0, maximum: 255 } }
         end: { type: integer, description: The end of the performance in ticks; later notes extend it }
         title: { type: string, description: "A new copy's title (default: the original's, with \" (edited)\")" }
-        replace: { type: boolean, description: Save over this piece, which must be an edited copy }
+        replace: { type: boolean, description: "The new version takes this piece's place (album, star, play lists, Up next)" }
+        note: { type: string, description: What was changed, for the version's notes }
         corrected: { type: boolean, description: The recording corrections are in these notes }
         others:
           type: array

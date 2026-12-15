@@ -1,0 +1,143 @@
+package library
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"sepiano/se"
+)
+
+// Versions (the owner, 2026-12-15): every save is a new version; Replace
+// moves the album place, the star and the play-list entries to it and keeps
+// the replaced one out of the lists; any version can be put back.
+func TestVersionsReplace(t *testing.T) {
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	perf := func(vel uint16) *se.Performance {
+		return &se.Performance{
+			KB:     &se.KB{Format: 0x0F, Model: 0x11, End: 1600, Events: []se.Event{{Tick: 100, Key: 60, On: true, Vel: vel}, {Tick: 300, Key: 60}}},
+			Damper: &se.Pedal{Samples: make([]byte, 201)},
+			Soft:   &se.Pedal{Samples: make([]byte, 101)},
+		}
+	}
+	kb, lp, sp, _ := perf(200).Encode()
+	orig, _, err := l.AddSet("ballade", kb, lp, sp, OriginUpload, "Ballade")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := func(v string) *string { return &v }
+	two, yes := 2, true
+	if orig, err = l.Update(orig.ID, Patch{Album: s("My CD"), Track: &two, Favorite: &yes, Collection: s("My CDs (transcribed)")}); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := l.SavePlaylist(Playlist{Name: "Evening", Pieces: []string{orig.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := func() []string {
+		var ids []string
+		for _, r := range l.Query(Query{Sort: "az"}).Rows {
+			ids = append(ids, r.Piece.ID)
+		}
+		return ids
+	}
+	albumTrack := func() string {
+		a, err := l.Album("My CD")
+		if err != nil || len(a.Tracks) != 1 {
+			t.Fatalf("album: %+v, %v", a, err)
+		}
+		return a.Tracks[0].Piece.ID
+	}
+	inList := func() string {
+		_, ps, err := l.GetPlaylist(pl.ID)
+		if err != nil || len(ps) != 1 {
+			t.Fatalf("play list: %v, %v", ps, err)
+		}
+		return ps[0].ID
+	}
+	check := func(when, current string, older int) {
+		t.Helper()
+		if got := listed(); !reflect.DeepEqual(got, []string{current}) {
+			t.Fatalf("%s: listed %v, want %s", when, got, current)
+		}
+		if got := albumTrack(); got != current {
+			t.Fatalf("%s: album plays %s, want %s", when, got, current)
+		}
+		if got := inList(); got != current {
+			t.Fatalf("%s: play list holds %s, want %s", when, got, current)
+		}
+		p, _ := l.Get(current)
+		if !p.Favorite || p.ReplacedBy != "" {
+			t.Fatalf("%s: current %+v", when, p)
+		}
+		if n := l.Query(Query{Sort: "az"}).Older; n != older {
+			t.Fatalf("%s: %d older versions, want %d", when, n, older)
+		}
+	}
+
+	// Version 2, replacing the original.
+	v2, dup, err := l.SaveVersion(orig, perf(150), NewVersion{Note: "louder melody", Replace: true})
+	if err != nil || dup {
+		t.Fatal(err, dup)
+	}
+	if v2.Title != "Ballade" || v2.VersionOf != orig.ID || v2.Version != 2 || v2.Collection != "My CDs (transcribed)" || !strings.Contains(v2.Notes, "louder melody") {
+		t.Fatalf("version 2: %+v", v2)
+	}
+	check("after version 2", v2.ID, 1)
+	if o, _ := l.Get(orig.ID); o.ReplacedBy != v2.ID || o.Favorite {
+		t.Fatalf("the original: %+v", o)
+	}
+
+	// Version 3, replacing version 2.
+	v3, _, err := l.SaveVersion(v2, perf(140), NewVersion{Replace: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("after version 3", v3.ID, 2)
+	vs, err := l.Versions(v2.ID)
+	if err != nil || len(vs) != 3 || vs[0].Piece.ID != orig.ID || vs[1].Piece.ID != v2.ID || vs[2].Piece.ID != v3.ID ||
+		vs[0].Number != 1 || vs[2].Number != 3 || vs[0].Current || !vs[2].Current {
+		t.Fatalf("versions: %+v, %v", vs, err)
+	}
+
+	// Back to the original.
+	if _, was, err := l.UseVersion(orig.ID); err != nil || was != v3.ID {
+		t.Fatal("going back to the original:", err, was)
+	}
+	check("back to the original", orig.ID, 2)
+	if p, _ := l.Get(v3.ID); p.ReplacedBy != orig.ID {
+		t.Fatalf("version 3 after going back: %+v", p)
+	}
+	// And forward again to version 2, which v3 had replaced.
+	if _, was, err := l.UseVersion(v2.ID); err != nil || was != orig.ID {
+		t.Fatal("version 2 again:", err, was)
+	}
+	check("version 2 again", v2.ID, 2)
+
+	// A separate copy: both listed, nothing moved.
+	cp, _, err := l.SaveVersion(v2, perf(130), NewVersion{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cp.Title != "Ballade (edited)" || cp.Album != "" || cp.Favorite || cp.ReplacedBy != "" {
+		t.Fatalf("separate copy: %+v", cp)
+	}
+	if got := listed(); len(got) != 2 {
+		t.Fatalf("with a separate copy: %v", got)
+	}
+	if albumTrack() != v2.ID || inList() != v2.ID {
+		t.Fatal("a separate copy moved the album or play list")
+	}
+
+	// Nothing changed: the same piece, nothing moved.
+	same, dup, err := l.SaveVersion(v2, perf(150), NewVersion{Replace: true})
+	if err != nil || !dup || same.ID != v2.ID {
+		t.Fatalf("an unchanged save: %+v, dup %v, %v", same, dup, err)
+	}
+	if vs, _ := l.Versions(orig.ID); len(vs) != 4 {
+		t.Fatalf("%d versions, want 4", len(vs))
+	}
+}

@@ -292,3 +292,20 @@ func (it upNextItem) startIn(ids []string) int {
 	}
 	return it.Start
 }
+
+// repointUpNext moves Up next's entries for a piece to the version that
+// took its place (Replace in the editor, or Use this version).
+func (s *Server) repointUpNext(oldID, newID string) {
+	s.unMu.Lock()
+	changed := false
+	for i := range s.upNext {
+		if s.upNext[i].Kind == "piece" && s.upNext[i].ID == oldID {
+			s.upNext[i].ID = newID
+			changed = true
+		}
+	}
+	s.unMu.Unlock()
+	if changed {
+		s.upNextChanged()
+	}
+}
