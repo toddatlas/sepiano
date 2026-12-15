@@ -118,17 +118,70 @@ the loudness; the releases are quiet (about −45 dB).
   marked range, the playhead following), Stop for either, Space as last
   chosen, H to hear here. Leaving the editor stops the sound.
 
-**Checked by measurement** (the sound cannot be heard here; the browser's
-output was recorded in 43 ms windows):
-- middle C alone at velocities 24, 64, 160 and 400: −12.9, −22.1, −29.4
-  and −38.6 dB, louder for louder, 25.7 dB from the loudest to the
-  softest (first tried with 30 dB per tenfold: 38 dB, and a medium note at
-  −40 dB, too quiet; now 21);
+**First checked by measurement** (the sound cannot be heard here; the
+browser's output was recorded in 43 ms windows):
 - a note's key-up: −38.5 dB before, −65.6 dB just after (damped); held by
   the pedal: −46.8 dB after key-up, −55.2 dB later, −72.8 dB once the
   pedal lifts;
-- Liebesleid's first 16 s (chords, pedal): peak −5.3 dB, median −25.8 dB,
-  nothing at full scale.
+- louder for louder; but to make medium notes audible the range was
+  squeezed to 26 dB (21 dB per tenfold). The owner corrects loudness in
+  the editor, so that was wrong: the next section replaces it with this
+  piano's measured range.
+
+## Calibrated against this piano (2026-12-15)
+
+The owner: the 26 dB range "is not enough, since one of the corrections
+I'm trying to make is around volume - can we have the simulator perform
+this accurately"; and "the two main things I'm going to be working on
+inside the editor is volume corrections as well as pedal corrections".
+So both are now measured against this piano, not chosen.
+
+**The answer key**: Zenph's Rachmaninoff CD was recorded on this piano,
+and the owner has Zenph's SE files for the same performances, every
+note's velocity and every pedal movement. The listening analysis
+(`sepianod listen-check`, package `listen`) lines a recording up with its
+SE file and measures each note's level at its key, the release after
+key-up, the dampers' landing after a pedal lift and the loudness over
+time. The player renders a piece silently (`render()`, an
+OfflineAudioContext, a stretch at a time) and its rendering goes through
+the same analysis, note by note against the CD. Five of the CD's pieces
+(the C-sharp minor Prelude, Liebesleid, the Étude-tableau Op. 33 No. 2,
+the Moment musical Op. 16 No. 2, Daisies; about 8,400 notes heard in
+both). For a ceiling, the CD's own second recording of the same
+performances went through the same comparison. Scripts:
+`deploy/windows/study/synth/`.
+
+**This piano's loudness**: on the CD it plays 28.4 dB louder for each
+tenfold step of SE velocity over all the notes heard (11 pieces, 20,922
+notes), 31.1 dB for notes struck alone (770, each within 1.3 dB of the
+line): about 35 dB from velocity 400 to 24, nearly a straight line. The
+first player (26 dB) had squeezed exactly what the owner corrects.
+
+Three rounds of render, measure and correct:
+
+| | First (31.1 dB, no key balance, dampers 0.07 s) | Calibrated | The CD's 2nd recording |
+|---|---|---|---|
+| dB per tenfold velocity (CD 28.4) | 30.6 | **28.8** | 28.6 |
+| note by note, notes clearly heard in both | 0.77 | **0.82** | 0.75 |
+| spread of the level difference | 4.6 dB | **4.1 dB** | 4.8 dB |
+| registers (player minus CD) | bass −1.4 to −2.5, treble +1.6 to +5.3 dB | **−1.3 to +0.6 dB** (top octave +3.5, 53 notes) | −0.7 to +1.3 dB (top −4.8) |
+| a note's fall of 12 dB after key-up, dampers down (CD 231 ms) | 115 ms | **224 ms** | 198 ms |
+| the dampers' landing after a pedal lift (Prelude; CD 519 ms) | 450 ms | **450 ms** | 399 ms |
+| loudness over time while music sounds | | **0.93–0.97** | 0.91–0.97 |
+
+So, note by note and in its dynamics, the player is as close to the CD
+as a second recording of this piano is. What it does not imitate: the
+CD's hall and hiss in the silences (with the pedal up after notes end, or
+in rests, the CD stays 10 to 38 dB above the player's quiet; over a whole
+piece, silences included, the loudness curves agree at 0.74–0.85).
+
+What was changed: 28.9 dB per tenfold (it measures 28.8); a level for
+each key (`KEY_DB`, breakpoints, from `keyfix.py`: the bass and middle up
+2 to 4 dB, around C6 down 2 dB); the dampers' time constant 0.14 s (0.07
+let notes stop twice too fast); the output level set so the loudest
+piece (the Prelude) peaks at −0.8 dB, the browser's limiter catching only
+what would clip. More room reverberation made no difference. Rendering a
+whole piece takes about 10 to 25 s on the laptop.
 
 **Not yet heard by the owner.** Whether it sounds right, the pedal and the
 soft pedal included, is theirs to judge on the laptop. On the Pi it needs

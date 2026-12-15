@@ -1744,11 +1744,23 @@ the Goldberg again, and the other list items in parallel.
   continuous depths) with VCSL's Steinway B samples (CC0), downloaded with
   the owner's OK into the practice copy's data folder (`sounds/`, never in
   the repository, left out of backups) and served by `api/sounds.go`.
-  The editor has **"Hear here"** beside "Play on piano". Checked by
-  measurement (the sound recorded in the browser: louder for louder, 26 dB
-  from loudest to softest, key-ups damped, the pedal holding notes,
-  Liebesleid peaking at −5.3 dB). Not yet heard by the owner; not on the
-  Pi (needs the install and the samples copied).
+  The editor has **"Hear here"** beside "Play on piano".
+- **Calibrated against this piano** (the owner, 2026-12-15: volume and
+  pedal corrections are what they will do in the editor, so the sound
+  must be accurate; docs/PIANO-SOUND.md): Zenph's Rachmaninoff CD,
+  recorded on this piano, against Zenph's SE files, and the player's own
+  silent rendering (`render()`) through the same analysis (`sepianod
+  listen-check`; `deploy/windows/study/synth/`). This piano: 28.4 dB per
+  tenfold velocity (about 35 dB from 400 to 24). The player now: 28.8 dB,
+  note by note 0.82 against the CD (the CD's own second recording: 0.75),
+  registers within about 1.3 dB, notes falling 12 dB 224 ms after key-up
+  (CD 231), loudness over time while music sounds 0.93–0.97 (second
+  recording 0.91–0.97). The first version had squeezed the range to 26 dB;
+  a lesson: never trade the measured dynamics for audibility. Rendering
+  a stretch at a time (`OfflineAudioContext.suspend`) keeps a whole piece
+  to 10–25 s; all at once, finished notes kept the audio thread busy and
+  a piece took minutes. Not yet heard by the owner; not on the Pi (needs
+  the install and the samples copied).
 - Measuring sound without hearing it: in the page, replace
   `window.AudioContext` with a subclass whose `destination` is a gain
   feeding the real one and a ScriptProcessor that records RMS and peak per

@@ -41,3 +41,25 @@ the `wav2se` venv's Python (NumPy), in this order:
 The Go helpers (`sedump/*.go.txt`) are kept as text so the module does
 not build them: copy one to a folder with a `go.mod` that has
 `replace sepiano => <this repository>`.
+
+## `synth/`: the editor's piano sound calibrated against this piano (2026-12-15)
+
+docs/PIANO-SOUND.md, "Calibrated against this piano". The answer key is
+Zenph's Rachmaninoff CD, recorded on this piano, with Zenph's SE files for
+the same performances. Each recording, the CD's and the player's own
+rendering (`pianoSound().render()` in the browser, a WAV through
+`wavOf()`), goes through the same analysis:
+`sepianod listen-check -json tNN.json RECORDING FILE.kb`. Names: the CD's
+`t1.json`, `t2.json`, `t5.json`, `t7.json`, `t8.json`; a rendering round
+`TAG-01.json` and so on; the CD's second recording `cd2-01.json`.
+
+| Script | What it does |
+|---|---|
+| `fit.py DIR` | the piano's loudness against velocity from the CD's analyses (dB per tenfold, key by key taken out) |
+| `compare.py DIR TAG` | a round against the CD: slope, note-by-note level, registers, releases, loudness over time, pedal landings |
+| `keyfix.py DIR TAG [PREV.json]` | the key-by-key level correction for the next round, as breakpoints |
+| `sounding.py DIR TAG...` | loudness over time while music sounds (the CD's silences hold the hall and hiss) |
+| `bypedal.py DIR TAG` | the loudness-over-time difference by pedal state and time since a note |
+
+`sounding.py` and `bypedal.py` also read each piece's notes and pedals,
+saved from `GET /api/v1/pieces/{id}/performance` as `perf-ID.json`.

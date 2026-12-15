@@ -8,38 +8,96 @@
 // repository) and served at /sounds/. No MIDI: notes are times in ticks
 // (1/800 s) and SE velocities (bigger is softer), as in the editor.
 //
+// The owner corrects loudness and pedals in the editor (2026-12-15), so
+// both follow this piano as measured, not a pleasant guess: its loudness
+// for each velocity and its dampers come from Zenph's Rachmaninoff CD,
+// recorded on this piano, against Zenph's SE files for it (the exact
+// notes), with the same analysis run on this player's own rendering
+// (docs/PIANO-SOUND.md, "Calibrated against this piano").
+//
 // The pedals are played as the piano has them, not on or off:
-//   - the damper's depth (0-255) decides each note's end: below DAMPED the
-//     dampers are on the strings (the note stops at key-up), from LIFTED
-//     they are clear (it rings on), between them a part-lifted damper
-//     lets it fade slowly; the top strings have no dampers;
+//   - the damper's depth (0-255) decides each note's end: below `damped`
+//     the dampers are on the strings (the note stops at key-up), from
+//     `lifted` they are clear (it rings on), between them a part-lifted
+//     damper lets it fade slowly; the top strings have no dampers;
 //   - the sostenuto holds the notes whose keys are down as it goes down;
 //   - the soft pedal (una corda) makes a note a little softer and duller.
-// It is a stand-in for hearing which notes sound, when, and how loud
-// against each other: a Steinway B, not this piano's D, and without the
-// corrections the Pi applies as it plays.
+// It is a Steinway B, not this piano's D, and plays the notes as drawn,
+// without the corrections the Pi applies as it plays.
 
 const TICK_HZ = 800;
 const LEAD = 0.25; // s: from the tap to the first note
 const AHEAD = 1.5; // s: notes are scheduled this far ahead
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const SILENT = 640; // this velocity or more (or 0) is a silent press
-const DAMPED = 96; // damper depth below which the dampers rest on the strings
-const LIFTED = 160; // and from which they are clear of them
 const NO_DAMPER = 89; // F6 and up: a grand's top strings have no dampers
-const TAU_DAMPED = 0.07; // s: how fast a damped string falls silent
 const LOUDEST = 24; // velocity: the loudest a note is played (piano.LoudnessGuard)
-// dB between velocity 24 and 24 × 10. Measured 2026-12-15 (middle C, one
-// note at a time): with 30 the range was 38 dB and a medium note (160) came
-// out at −40 dB, too quiet for a laptop or phone; 21 gives about 26 dB from
-// the loudest to the softest, with MASTER lifting the whole.
-const RANGE_DB = 21;
-const MASTER = 2.5; // measured: Liebesleid's first 16 s peak at −5.3 dB, median −25.8 dB
 
-// gainOf is a note's level from its SE velocity: a time, so the hammer's
-// speed is its inverse; RANGE_DB for each tenfold.
-function gainOf(vel) {
-  return Math.pow(10, (RANGE_DB * Math.log10(LOUDEST / Math.max(vel, LOUDEST))) / 20);
+// Each key's level against the others (dB at MIDI keys, straight lines
+// between): the player's own rendering of five of the CD's pieces against
+// the CD, note by note (8,440 notes heard in both), three rounds
+// (2026-12-15). Without it the bass came out 1.5 to 2.5 dB too soft and
+// the treble 1.6 to 5 dB too loud.
+const KEY_DB = { 21: 4.0, 27: 2.9, 33: 0.8, 39: 4.0, 45: 3.6, 51: 2.6, 57: 3.1, 63: 3.3, 69: 0.6, 75: 0.7, 81: -2.2, 87: -1.9, 93: 2.0, 99: -1.7, 105: 0, 108: 0 };
+
+// keyLevels turns breakpoints ({ key: dB }) into a level for every key.
+export function keyLevels(bp) {
+  const pts = Object.entries(bp).map(([k, v]) => [Number(k), v]).sort((a, b) => a[0] - b[0]);
+  const out = new Array(128).fill(0);
+  for (let k = 0; k < 128; k++) {
+    if (k <= pts[0][0]) out[k] = pts[0][1];
+    else if (k >= pts[pts.length - 1][0]) out[k] = pts[pts.length - 1][1];
+    else {
+      const i = pts.findIndex(([x]) => x >= k);
+      const [a, va] = pts[i - 1];
+      const [b, vb] = pts[i];
+      out[k] = va + ((vb - va) * (k - a)) / (b - a);
+    }
+  }
+  return out;
+}
+
+// The settings, measured against this piano: Zenph's Rachmaninoff CD,
+// recorded on it, and Zenph's SE files for the same performances (the
+// exact notes), the player's own rendering put through the same analysis
+// (sepianod listen-check). tune() changes them for a calibration run.
+// Where they ended (docs/PIANO-SOUND.md, "Calibrated against this piano"):
+// note by note the player agrees with the CD at 0.82 (notes clearly heard
+// in both), closer than the CD's second recording of the same
+// performances does (0.75).
+const P = {
+  // Loudness: dB for each tenfold of velocity (SE velocity is a time, so
+  // the hammer's speed is its inverse). This piano on the CD: 28.4 dB over
+  // all the notes heard (31.1 for notes struck alone); the player, at 28.9,
+  // measures 28.3. About 35 dB from velocity 400 to 24, the piano's own
+  // range (a first try had squeezed it to 26 dB: the owner, 2026-12-15,
+  // corrects loudness in the editor, so it must be the piano's).
+  rangeDb: 28.9,
+  // The whole level: the loudest chords (the C-sharp minor Prelude) just
+  // under full scale; the limiter only catches what would clip.
+  master: 2.5,
+  keyDb: keyLevels(KEY_DB),
+  // The dampers: below `damped` on the strings, from `lifted` clear; a
+  // damped string falls silent with this time constant (s): on the CD a
+  // note falls 12 dB 231 ms after its key-up, the player's 224 ms (at
+  // 0.07, 115 ms); a part-lifted damper fades between partMin and partMax.
+  damped: 96,
+  lifted: 160,
+  tauDamped: 0.14,
+  partMin: 0.25,
+  partMax: 1.75,
+  // The room: a little reverberation, as the close-miked samples lack.
+  // (More made no difference to the comparison.)
+  room: 0.16,
+};
+
+// tune changes settings for a calibration run: { rangeDb, master, keyDb, ... }.
+export function tune(p) { Object.assign(P, p); }
+export function settings() { return JSON.parse(JSON.stringify(P)); }
+
+// gainOf is a note's level from its SE velocity and key.
+function gainOf(vel, key) {
+  return Math.pow(10, (P.rangeDb * Math.log10(LOUDEST / Math.max(vel, LOUDEST)) + (P.keyDb[key] || 0)) / 20);
 }
 
 // layerOf chooses among VCSL's loudness layers (2 soft, 3 medium, 4 loud;
@@ -68,7 +126,6 @@ function onPhone() {
 // after /api/v1).
 export function pianoSound(fetchJSON) {
   let ctx = null;
-  let bus = null; // this playing's output: faded and dropped at a stop
   let master = null;
   let set = null; // { name, notes: Map midi -> Map layer -> url, sampled: [midi], releases: same }
   const buffers = new Map(); // url -> Promise<AudioBuffer>
@@ -97,34 +154,20 @@ export function pianoSound(fetchJSON) {
     return set.sampled.length > 0;
   }
 
-  // The audio context: made (or woken) from the tap that starts playing,
-  // as browsers ask, with a little room reverberation (the samples are
-  // close-miked) and a limiter for many notes at once.
-  function wake() {
+  // The live audio context: made (or woken) from the tap that starts
+  // playing, as browsers ask.
+  function context() {
     if (!ctx) {
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older browsers */ }
       const AC = window.AudioContext || window.webkitAudioContext;
       try { ctx = new AC({ latencyHint: 'playback' }); } catch { ctx = new AC(); }
-      const limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.value = -6;
-      limiter.knee.value = 6;
-      limiter.ratio.value = 12;
-      limiter.attack.value = 0.003;
-      limiter.release.value = 0.25;
-      limiter.connect(ctx.destination);
-      master = ctx.createGain();
-      master.gain.value = MASTER;
-      master.connect(limiter);
-      const room = ctx.createConvolver();
-      room.buffer = roomImpulse(ctx, 1.8);
-      const wet = ctx.createGain();
-      wet.gain.value = 0.16;
-      master.connect(room);
-      room.connect(wet);
-      wet.connect(limiter);
+      master = chain(ctx);
     }
-    if (ctx.state !== 'running') ctx.resume();
     return ctx;
+  }
+  function wake() {
+    context();
+    if (ctx.state !== 'running') ctx.resume();
   }
 
   // The nearest sampled key (a semitone at most, more at the very top).
@@ -164,18 +207,21 @@ export function pianoSound(fetchJSON) {
     let next = 0;
     const worker = async () => { while (next < todo.length) await one(todo[next++]); };
     await Promise.all(Array.from({ length: Math.min(parallel, todo.length) }, worker));
+    const resolved = new Map();
+    for (const u of urls) resolved.set(u, await buffers.get(u));
+    return resolved;
   }
 
   function decode(ab) {
     return new Promise((res, rej) => {
-      const p = ctx.decodeAudioData(ab, res, rej);
+      const p = context().decodeAudioData(ab, res, rej);
       if (p && p.then) p.then(res, rej);
     });
   }
 
   function shrink(buf) {
     const n = Math.min(buf.length, Math.round(maxSec * buf.sampleRate));
-    const out = ctx.createBuffer(1, n, buf.sampleRate);
+    const out = context().createBuffer(1, n, buf.sampleRate);
     const o = out.getChannelData(0);
     const ch = buf.numberOfChannels;
     for (let c = 0; c < ch; c++) {
@@ -189,15 +235,8 @@ export function pianoSound(fetchJSON) {
     return out;
   }
 
-  // play sounds the notes from tick `from` to `to` (the end if not given),
-  // with the pedals: doc is the editor's { notes, damper, dp, soft, sp,
-  // others, end }. `progress(done, all)` reports the loading. It returns
-  // { stop(), position() (a tick, or null once ended), done (a promise) }.
-  async function play(doc, from, to, progress) {
-    wake();
-    stop();
-    if (!(await available())) throw new Error('This server has no piano sound yet.');
-    to = to == null ? doc.end : to;
+  // What a stretch needs: its notes (not silent presses), and the samples.
+  function prepare(doc, from, to) {
     const notes = doc.notes.filter((n) => n.on >= from && n.on < to && n.vel > 0 && n.vel < SILENT)
       .sort((a, b) => a.on - b.on);
     const want = new Set();
@@ -206,58 +245,70 @@ export function pianoSound(fetchJSON) {
       const r = releaseFor(n.key);
       if (r && n.key < NO_DAMPER) want.add(r);
     }
-    const ticket = {};
-    current = ticket;
-    await load(want, progress);
-    if (current !== ticket) return null; // stopped, or played again, while loading
+    return { notes, want };
+  }
+
+  // scheduler sets up the notes of doc from tick `from` (at time t0 of
+  // context c) to tick `to`, into `out`: voice(n) schedules one note.
+  function scheduler(c, out, doc, from, to, t0, resolved) {
     const sost = sostenuto(doc.others || []);
     const damper = doc.damper || [];
     const soft = doc.soft || [];
     const at = (arr, period, tick) => (arr.length ? arr[Math.min(arr.length - 1, Math.max(0, Math.floor(tick / period)))] : 0);
-    const out = ctx.createGain();
-    out.connect(master);
-    bus = out;
-    const t0 = ctx.currentTime + LEAD;
     const timeOf = (tick) => t0 + (tick - from) / TICK_HZ;
-    const resolved = new Map();
-    for (const u of want) resolved.set(u, await buffers.get(u));
     const sounding = new Map(); // key -> the voice still sounding
-    let i = 0;
-    let lastEnd = timeOf(from);
-    let resolveDone;
-    const done = new Promise((r) => { resolveDone = r; });
+    const st = { timeOf, lastEnd: timeOf(from) };
+    // Bass to the left, treble to the right, as at the keyboard: one
+    // channel per register, shared by its notes (a panner per note cost
+    // the audio thread more and more as a piece went on).
+    const regs = [];
+    const regOf = (key) => {
+      const i = Math.max(0, Math.min(10, Math.floor((key - 21) / 8)));
+      if (!regs[i]) {
+        const g = c.createGain();
+        if (c.createStereoPanner) {
+          const pan = c.createStereoPanner();
+          pan.pan.value = Math.max(-0.6, Math.min(0.6, (21 + 8 * i + 4 - 64) / 50));
+          g.connect(pan);
+          pan.connect(out);
+        } else {
+          g.connect(out);
+        }
+        regs[i] = g;
+      }
+      return regs[i];
+    };
+    // A note's nodes are let go when it ends, so the audio thread only
+    // works on the notes still sounding.
+    const release = (src, nodes) => { src.onended = () => { for (const x of nodes) x.disconnect(); }; };
 
-    const voice = (n) => {
+    st.voice = (n) => {
       const s = urlFor(n.key, n.vel);
       const buf = resolved.get(s.url);
       if (!buf) return;
       const t = timeOf(n.on);
-      const src = ctx.createBufferSource();
+      const src = c.createBufferSource();
       src.buffer = buf;
       src.playbackRate.value = Math.pow(2, (n.key - s.midi) / 12);
-      const g = ctx.createGain();
-      let level = gainOf(n.vel);
+      const g = c.createGain();
+      let level = gainOf(n.vel, n.key);
       let head = src;
+      const nodes = [src, g];
       const sp = at(soft, doc.sp || 16, n.on);
       if (sp > 32) { // una corda: softer and duller
         const amt = Math.min(1, sp / 200);
         level *= Math.pow(10, (-3 * amt) / 20);
-        const lp = ctx.createBiquadFilter();
+        const lp = c.createBiquadFilter();
         lp.type = 'lowpass';
         lp.frequency.value = 16000 * Math.pow(2, -1.4 * amt);
         lp.Q.value = 0.5;
         src.connect(lp);
         head = lp;
+        nodes.push(lp);
       }
       head.connect(g);
-      let tail = g;
-      if (ctx.createStereoPanner) { // bass to the left, treble to the right, as at the keyboard
-        const pan = ctx.createStereoPanner();
-        pan.pan.value = Math.max(-0.6, Math.min(0.6, (n.key - 64) / 50));
-        g.connect(pan);
-        tail = pan;
-      }
-      tail.connect(out);
+      g.connect(regOf(n.key));
+      release(src, nodes);
       g.gain.setValueAtTime(level, t);
       src.start(t);
       // The same key struck again: the earlier sound gives way.
@@ -273,16 +324,18 @@ export function pianoSound(fetchJSON) {
       keyUp = Math.min(keyUp, to);
       const sampleEnd = t + buf.duration / src.playbackRate.value;
       let until = sampleEnd;
+      let extra = null; // the dampers' sound, if any
       if (n.key < NO_DAMPER) {
         const period = doc.dp || 8;
-        let tau = undefined; // the fade now: null while the damper is clear
+        let tau; // the fade now: null while the damper is clear
         let since = 0;
         for (let k = Math.floor(keyUp / period); ; k++) {
           const tick = Math.max(keyUp, k * period);
           const when = timeOf(tick);
           if (when >= sampleEnd) break;
           const d = tick >= to ? 0 : at(damper, period, tick);
-          const next = d < DAMPED ? TAU_DAMPED : d < LIFTED ? 0.25 + (1.5 * (d - DAMPED)) / (LIFTED - DAMPED) : null;
+          const next = d < P.damped ? P.tauDamped
+            : d < P.lifted ? P.partMin + ((P.partMax - P.partMin) * (d - P.damped)) / (P.lifted - P.damped) : null;
           if (next !== tau) {
             if (tau) { // the level reached under the last fade, held from here
               level *= Math.exp(-(when - since) / tau);
@@ -292,18 +345,17 @@ export function pianoSound(fetchJSON) {
             tau = next;
             since = when;
           }
-          if (next === TAU_DAMPED) {
-            until = when + 0.6;
+          if (next === P.tauDamped) {
+            until = when + 10 * P.tauDamped;
             const r = releaseFor(n.key);
             const rb = r && resolved.get(r);
             if (rb && level > 0.003) { // the dampers' own sound, quietly
-              const rs = ctx.createBufferSource();
+              const rs = c.createBufferSource();
               rs.buffer = rb;
-              const rg = ctx.createGain();
-              rg.gain.value = 1;
-              rs.connect(rg);
-              rg.connect(out);
+              rs.connect(regOf(n.key));
               rs.start(when);
+              release(rs, [rs]);
+              extra = { node: rs, until: when + rb.duration };
             }
             break;
           }
@@ -311,32 +363,94 @@ export function pianoSound(fetchJSON) {
       }
       try { src.stop(Math.max(t + 0.05, until)); } catch { /* old Safari */ }
       sounding.set(n.key, { g, src, until });
-      lastEnd = Math.max(lastEnd, until);
+      st.lastEnd = Math.max(st.lastEnd, until);
+      const end = Math.max(t + 0.05, until);
+      return extra ? { until: Math.max(end, extra.until), nodes: [...nodes, extra.node] } : { until: end, nodes };
     };
+    return st;
+  }
 
+  // play sounds the notes from tick `from` to `to` (the end if not given),
+  // with the pedals: doc is the editor's { notes, damper, dp, soft, sp,
+  // others, end }. `progress(done, all)` reports the loading. It returns
+  // { stop(), position() (a tick, or null once ended), done (a promise) }.
+  async function play(doc, from, to, progress) {
+    wake();
+    stop();
+    if (!(await available())) throw new Error('This server has no piano sound yet.');
+    to = to == null ? doc.end : to;
+    const { notes, want } = prepare(doc, from, to);
+    const ticket = {};
+    current = ticket;
+    const resolved = await load(want, progress);
+    if (current !== ticket) return null; // stopped, or played again, while loading
+    const out = ctx.createGain();
+    out.connect(master);
+    const t0 = ctx.currentTime + LEAD;
+    const s = scheduler(ctx, out, doc, from, to, t0, resolved);
+    let i = 0;
+    let resolveDone;
+    const done = new Promise((r) => { resolveDone = r; });
     const pump = () => {
       if (current !== ticket) return;
       const horizon = ctx.currentTime + AHEAD;
-      while (i < notes.length && timeOf(notes[i].on) < horizon) voice(notes[i++]);
-      const end = Math.min(lastEnd, timeOf(to) + 2);
-      if (i >= notes.length && ctx.currentTime > end) finish();
+      while (i < notes.length && s.timeOf(notes[i].on) < horizon) s.voice(notes[i++]);
+      if (i >= notes.length && ctx.currentTime > Math.min(s.lastEnd, s.timeOf(to) + 2)) finish();
     };
     const timer = setInterval(pump, 100);
     pump();
-
     function finish() {
       clearInterval(timer);
       if (current === ticket) current = null;
-      const b = out;
-      b.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
-      setTimeout(() => b.disconnect(), 400);
-      if (bus === b) bus = null;
+      out.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
+      setTimeout(() => out.disconnect(), 400);
       resolveDone();
     }
     ticket.stop = finish;
     ticket.position = () => (current === ticket ? Math.min(to, from + (ctx.currentTime - t0) * TICK_HZ) : null);
     ticket.done = done;
     return ticket;
+  }
+
+  // render makes the same sound without playing it, faster than real time
+  // (an OfflineAudioContext): for measuring it against recordings of the
+  // piano. Returns an AudioBuffer (stereo, `rate`).
+  async function render(doc, from = 0, to = null, rate = 44100) {
+    if (!(await available())) throw new Error('This server has no piano sound yet.');
+    to = to == null ? doc.end : to;
+    const { notes, want } = prepare(doc, from, to);
+    const resolved = await load(want, null);
+    const seconds = (to - from) / TICK_HZ + 8;
+    const oc = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
+    const out = oc.createGain();
+    out.connect(chain(oc));
+    const s = scheduler(oc, out, doc, from, to, 0.5, resolved);
+    // Rendered a stretch at a time, as it plays live: the notes ahead
+    // scheduled, those ended let go (all at once, the audio thread's work
+    // grew with every note already played: 60 s took 8 s, a whole piece
+    // minutes).
+    const STEP = 2;
+    let i = 0;
+    let live = [];
+    const ahead = (t) => {
+      while (i < notes.length && s.timeOf(notes[i].on) < t) {
+        const v = s.voice(notes[i++]);
+        if (v) live.push(v);
+      }
+    };
+    const tidy = (t) => {
+      const keep = [];
+      for (const v of live) {
+        if (v.until < t - 0.05) for (const x of v.nodes) x.disconnect();
+        else keep.push(v);
+      }
+      live = keep;
+    };
+    ahead(STEP + 1);
+    for (let t = STEP; t < seconds - 0.1; t += STEP) {
+      oc.suspend(t).then(() => { tidy(t); ahead(t + STEP + 1); oc.resume(); });
+    }
+    return oc.startRendering();
   }
 
   function stop() {
@@ -348,10 +462,42 @@ export function pianoSound(fetchJSON) {
   return {
     available,
     play,
+    render,
     stop,
     playing: () => !!(current && current.stop),
     position: () => (current && current.position ? current.position() : null),
   };
+}
+
+// chain is the output of a context: the master level, a little room
+// reverberation, and a limiter that only catches what would clip, so the
+// dynamics are kept. Returns the node voices go into.
+function chain(c) {
+  const limiter = c.createDynamicsCompressor();
+  limiter.threshold.value = -1;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.001;
+  limiter.release.value = 0.1;
+  // The browser's limiter adds a little gain of its own after limiting:
+  // the loudest pieces peaked 0.1 to 0.7 dB over full scale without this.
+  const trim = c.createGain();
+  trim.gain.value = 0.84;
+  limiter.connect(trim);
+  trim.connect(c.destination);
+  const master = c.createGain();
+  master.gain.value = P.master;
+  master.connect(limiter);
+  if (P.room > 0) {
+    const room = c.createConvolver();
+    room.buffer = roomImpulse(c, 1.8);
+    const wet = c.createGain();
+    wet.gain.value = P.room;
+    master.connect(room);
+    room.connect(wet);
+    wet.connect(limiter);
+  }
+  return master;
 }
 
 // sostenuto turns the sostenuto's presses (others with key 0) into
@@ -369,15 +515,37 @@ function sostenuto(others) {
 
 // roomImpulse is a short, soft room's echo: decaying noise, a little
 // different in each ear.
-function roomImpulse(ctx, seconds) {
-  const n = Math.round(seconds * ctx.sampleRate);
-  const b = ctx.createBuffer(2, n, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) {
-    const d = b.getChannelData(c);
+function roomImpulse(c, seconds) {
+  const n = Math.round(seconds * c.sampleRate);
+  const b = c.createBuffer(2, n, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch);
     for (let i = 0; i < n; i++) {
-      const t = i / ctx.sampleRate;
+      const t = i / c.sampleRate;
       d[i] = (Math.random() * 2 - 1) * Math.exp(-t / 0.45) * (t < 0.01 ? t / 0.01 : 1);
     }
   }
   return b;
+}
+
+// wavOf encodes an AudioBuffer as a 16-bit WAV file (for measuring a
+// rendering with the listening analysis).
+export function wavOf(buf) {
+  const ch = buf.numberOfChannels;
+  const n = buf.length;
+  const out = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) out.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); out.setUint32(4, 36 + n * ch * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, ch, true);
+  out.setUint32(24, buf.sampleRate, true); out.setUint32(28, buf.sampleRate * ch * 2, true);
+  out.setUint16(32, ch * 2, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, n * ch * 2, true);
+  const data = Array.from({ length: ch }, (_, c) => buf.getChannelData(c));
+  let o = 44;
+  for (let i = 0; i < n; i++) {
+    for (let c = 0; c < ch; c++) {
+      out.setInt16(o, Math.max(-1, Math.min(1, data[c][i])) * 32767, true);
+      o += 2;
+    }
+  }
+  return new Blob([out.buffer], { type: 'audio/wav' });
 }

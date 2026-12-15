@@ -755,7 +755,11 @@ Asked from a plane, with the laptop but not the Pi or the piano:
       2026-12-12 (docs/PIANO-SOUND.md): our own small player in the editor
       with VCSL's Steinway B samples (CC0). Downloaded with the owner's OK
       and built (2026-12-15): **"Hear here"** in the editor, the pedals as
-      depths, checked by measurement. Waits for the owner's ear, and for
+      depths. Then calibrated against this piano (the owner: volume and
+      pedal corrections must be heard accurately): its loudness per
+      velocity, key balance and dampers measured on Zenph's CD of this
+      piano; the player now agrees with the CD note by note as closely as
+      the CD's second recording does. Waits for the owner's ear, and for
       an install (with the samples) on the Pi.
 - **Working away from the piano.** The app runs on the laptop with the
   simulated piano (nothing is heard): the "practice copy",
