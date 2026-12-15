@@ -334,6 +334,72 @@ How it works:
 - The recorder's own file header (title and time) is unchanged.
 - Everything can be changed later on the piece's page (Edit).
 
+## Versions and replacing (proposed 2026-12-15)
+
+The owner: "when we make an edit to a piece, we should ask if we should
+'replace' the one in the playlist, and then simply save the older version
+(so that the editor can manage save and version history, allowing us to
+go backwards at any point), but the playlist only sees the latest and
+greatest provided the 'replace' function is used."
+
+### How it works now
+
+- **Saving an original** ("Save a copy", `library.AddEdited`) makes a new,
+  separate piece: titled "… (edited)", `edited_from` the original, its
+  album and track cleared, its collection empty (so it is filed under
+  "My SE files"), its own row in Pieces. Play lists (`playlists.json`
+  holds piece ids), albums (pieces' `album` and `track`), favorites, Up
+  next and the history all still point at the original. To hear the edit
+  in its album or play list, it has to be added by hand.
+- **Saving an edited copy again** ("Save", `ReplaceEdited`) writes over
+  its files: the previous edit is gone. "Save as new copy" makes another
+  copy. The piece page's Versions card lists the original and its copies.
+- **A transcription loses its corrections when edited.** The Pi plays the
+  owner's CD and YouTube transcriptions with corrections it applies as
+  they play (`fitPiece`: Transkun's soft pedal let up, the treble
+  softened, the damper retimed, the recording's own loudness scale), but
+  the editor opens the notes as stored, without them, and an edited copy
+  plays "as drawn" (`FromTranskun` is false once `edited_from` is set).
+  So saving an edit of a transcription drops all four corrections, and
+  "Hear here" plays the uncorrected notes. (Recordings made on this piano
+  are handled: their corrections are applied in the editor or carried by
+  the `corrected` flag.)
+
+### The proposal
+
+1. **One piece, many versions.** Every save makes a new version; nothing
+   is ever written over. The original is version 1 and never changes.
+2. **On save, a question**: "Use this version in your albums and play
+   lists?" with **Replace** (suggested) and **Keep both**.
+   - *Replace*: the new version takes the old one's place everywhere: its
+     album track, every play list it is in, its star, Up next. The version
+     it replaces leaves the lists (not deleted) and is kept under Versions.
+     It keeps the piece's own title.
+   - *Keep both*: a separate copy, as today.
+3. **Go back at any point.** The piece page and the editor list the
+   versions (date, time, a note of what changed): hear one ("Hear here"),
+   play it on the piano, open it, compare it (drawn as outlines under the
+   current one, as "Show the original" does), or **Use this version**,
+   which puts it back everywhere in one step.
+4. **What you edit is what plays.** A piece opens in the editor as the
+   piano plays it (a transcription with its corrections already in the
+   notes), and a saved version plays exactly as drawn: the editor, "Hear
+   here" and the piano agree. Global settings (the level, software
+   voicing) still apply to everything.
+5. **The history keeps what played**: an entry for an older version still
+   plays that version.
+
+For the owner to decide: Replace as the suggested answer; whether older
+versions stay out of the Pieces list (suggested: yes, shown under
+Versions and with a "Older versions" filter, as hidden pieces are).
+
+How it would be built: the files of a version never change (so backups
+stay incremental and the history stays true); a piece that has been
+replaced records which version replaced it (lists leave it out, as they
+leave out hidden pieces); Replace and Use this version move the album
+place, the play-list entries, the star and Up next in one change;
+versions record their number and the piece they belong to.
+
 ## Next steps, for the owner to choose
 
 The editing tools and the decode of `edit.exe` listed here before are
