@@ -1781,7 +1781,9 @@ the Goldberg again, and the other list items in parallel.
   the light roll) with a darker edge per note, spread by default over the
   piece's own range (`pieceRange`, fixed while editing so colours do not
   shift), or the piano's (400 to 24), or off; the key under the roll shows
-  the two velocities. Violet "may not sound" is unchanged.
+  the two velocities. Violet "may not sound" is unchanged. **Installed on
+  the Pi** (2ee56ba, 2026-12-15 15:22, with the owner's OK; the piano
+  switched off): started in 3.7 s, the samples still served.
 - Measuring sound without hearing it: in the page, replace
   `window.AudioContext` with a subclass whose `destination` is a gain
   feeding the real one and a ScriptProcessor that records RMS and peak per
