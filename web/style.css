@@ -1411,7 +1411,8 @@ body.wide-screen main { max-width: none; padding-left: 20px; padding-right: 20px
 .ed-legend-key { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .ed-legend-key[hidden] { display: none; }
 .ed-legend .ed-heat-btn { min-height: 30px; padding: 3px 10px; font-size: 13px; }
-.ed-legend-bar { width: 120px; height: 10px; border-radius: 5px; }
+.ed-legend-bar { width: 160px; height: 10px; border-radius: 5px; }
+.ed-legend-v { font-variant-numeric: tabular-nums; }
 .ed-legend-faint { width: 22px; height: 10px; border: 1.5px dashed; border-radius: 3px; margin-left: 10px; }
 /* The panel's help, folded under the tools (2026-12-12). */
 .ed-help-fold { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }

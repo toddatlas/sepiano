@@ -746,7 +746,13 @@ Asked from a plane, with the laptop but not the Pi or the piano:
             teal, green, amber, orange, red on one scale for every piece;
             notes softer than the piano's calibration covers (velocity
             over 400) violet and outlined, "may not sound"; a key under
-            the roll with a switch back to plain.
+            the roll with a switch back to plain. Richer on 2026-12-15 (the
+            owner: "only two colors ... we need more color, and more color
+            range"): ten hues (deep blue to crimson) with a darker edge on
+            each note, spread by default over the piece's own range (its
+            velocities at 2% and 98%; the owner's pieces use about half of
+            the piano's), or over the piano's (400 to 24), or off; the key
+            shows the velocities at its ends.
       - [ ] the owner tries it on real editing and says what else.
 - [ ] **Hearing edits away from the piano** (the owner: "a lightweight
       synth that can emulate the sound of the piano ... this would allow

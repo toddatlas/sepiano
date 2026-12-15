@@ -1773,6 +1773,15 @@ the Goldberg again, and the other list items in parallel.
   Ballade, before Vienna and the imported ones. The volume fix's notice
   ("The piano's own volume was turned down") is still to be seen: the
   piano has been off since 12 December.
+- **Richer loudness colours** (the owner, after using it: "only two
+  colors ... we need more color, and more color range"): their pieces use
+  about half of the piano's range (velocity 2% to 98%: about 275 to 45),
+  so six hues over the piano's whole range left most notes green and
+  amber. Now ten hues (`HEAT`, deep blue to crimson, all dark enough for
+  the light roll) with a darker edge per note, spread by default over the
+  piece's own range (`pieceRange`, fixed while editing so colours do not
+  shift), or the piano's (400 to 24), or off; the key under the roll shows
+  the two velocities. Violet "may not sound" is unchanged.
 - Measuring sound without hearing it: in the page, replace
   `window.AudioContext` with a subclass whose `destination` is a gain
   feeding the real one and a ScriptProcessor that records RMS and peak per

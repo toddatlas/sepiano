@@ -103,33 +103,67 @@ function loud(vel) {
 }
 
 // Loudness as colour (the owner, 2026-12-12: louder notes a hotter colour,
-// softer ones a cooler colour, to find the notes that may not sound): blue,
-// teal, green, amber, orange and red along loud(), the same for every
-// piece. Softer than this piano's calibration covers (velocity over 400,
-// deck.SoftLimit), a note may not sound: violet, outlined.
-const HEAT = [[0, [47, 93, 158]], [0.25, [31, 138, 138]], [0.5, [76, 150, 42]], [0.7, [196, 134, 0]], [0.85, [214, 94, 16]], [1, [190, 24, 43]]];
+// softer ones a cooler colour, to find the notes that may not sound).
+// Ten hues, coolest to hottest, all dark enough to read on the light roll
+// (2026-12-15, the owner: "only two colors ... we need more color, and
+// more color range": six hues over the piano's whole range left a piece's
+// notes, which use about half of it, in green and amber). The scale
+// spreads over this piece's own range by default (heatScale), or the
+// piano's. Softer than this piano's calibration covers (velocity over 400,
+// deck.SoftLimit), a note may not sound: violet, outlined, in either.
+const HEAT = [[44, 62, 158], [47, 111, 208], [31, 155, 196], [18, 163, 138], [58, 157, 47],
+  [138, 154, 16], [199, 145, 0], [224, 108, 0], [209, 48, 31], [158, 11, 61]];
 const FAINT = 400;
 const FAINT_RGB = [124, 77, 190];
-const HEAT_KEY = 'editor.heat'; // "0": notes in one colour, as before
-const heatCache = [];
-function heatColor(vel) {
-  if (heatCache[vel]) return heatCache[vel];
-  let rgb = FAINT_RGB;
-  if (vel <= FAINT) {
-    const f = loud(vel);
-    let i = 1;
-    while (i < HEAT.length - 1 && f > HEAT[i][0]) i++;
-    const [a, ca] = HEAT[i - 1];
-    const [b, cb] = HEAT[i];
-    const t = Math.min(1, Math.max(0, (f - a) / (b - a)));
-    rgb = ca.map((v, j) => Math.round(v + (cb[j] - v) * t));
-  }
-  heatCache[vel] = `rgb(${rgb.join(',')})`;
-  return heatCache[vel];
+const HEAT_KEY = 'editor.heat'; // "piece" (the default), "piano", or "0": notes in one colour
+const PIANO_SOFT = FAINT; // the piano's range, for "piano": its softest calibrated velocity
+const PIANO_LOUD = 24; // and its loudest (piano.LoudnessGuard)
+// heatScale: the velocities at the soft and loud ends of the colours.
+const heatScale = { soft: PIANO_SOFT, loud: PIANO_LOUD };
+const heatCache = new Map();
+function setHeatScale(soft, loud) {
+  heatScale.soft = soft;
+  heatScale.loud = Math.min(loud, soft - 1);
+  heatCache.clear();
 }
-// The colour key under the roll: soft to loud, then violet.
+function heatRGB(vel) {
+  if (vel > FAINT) return FAINT_RGB;
+  const f = Math.min(1, Math.max(0, Math.log(heatScale.soft / vel) / Math.log(heatScale.soft / heatScale.loud)));
+  const x = f * (HEAT.length - 1);
+  const i = Math.min(HEAT.length - 2, Math.floor(x));
+  const t = x - i;
+  return HEAT[i].map((v, j) => Math.round(v + (HEAT[i + 1][j] - v) * t));
+}
+function heatColor(vel) {
+  let c = heatCache.get(vel);
+  if (!c) {
+    c = `rgb(${heatRGB(vel).join(',')})`;
+    heatCache.set(vel, c);
+  }
+  return c;
+}
+// A darker edge of the same hue, so neighbouring notes stay apart.
+function heatEdge(vel) {
+  const key = -vel;
+  let c = heatCache.get(key);
+  if (!c) {
+    c = `rgb(${heatRGB(vel).map((v) => Math.round(v * 0.62)).join(',')})`;
+    heatCache.set(key, c);
+  }
+  return c;
+}
+// The colour key under the roll: soft to loud.
 function heatGradient() {
-  return 'linear-gradient(to right, ' + HEAT.map(([f, rgb]) => `rgb(${rgb.join(',')}) ${Math.round(f * 100)}%`).join(', ') + ')';
+  return 'linear-gradient(to right, ' + HEAT.map((rgb, i) => `rgb(${rgb.join(',')}) ${Math.round((100 * i) / (HEAT.length - 1))}%`).join(', ') + ')';
+}
+// pieceRange is a piece's own soft and loud ends: the velocities of its
+// audible notes at 2% and 98%, so one stray note does not set the scale.
+function pieceRange(notes) {
+  const v = notes.filter((n) => n.vel > 0 && n.vel <= FAINT).map((n) => n.vel).sort((a, b) => a - b);
+  if (v.length < 2) return { soft: PIANO_SOFT, loud: PIANO_LOUD };
+  const soft = v[Math.floor((v.length - 1) * 0.98)];
+  const loud = v[Math.floor((v.length - 1) * 0.02)];
+  return soft - loud < 8 ? { soft: Math.min(FAINT, soft + 8), loud: Math.max(4, loud - 8) } : { soft, loud };
 }
 
 function velOfLoud(f) {
@@ -196,8 +230,14 @@ export function editorScreen(root, [id], ui) {
   let range = null; // a time range {a, b} in ticks: a drag along the ruler
   let ghost = null; // the original's notes [key, on, off, vel], for comparing
   let showGhost = false;
-  let heatOn = true; // notes coloured by loudness (HEAT)
-  try { heatOn = localStorage.getItem(HEAT_KEY) !== '0'; } catch { /* private browsing */ }
+  // Notes coloured by loudness (HEAT): spread over this piece's own range
+  // ("piece", the default), over the piano's ("piano"), or not ("off").
+  let heatMode = 'piece';
+  try {
+    const v = localStorage.getItem(HEAT_KEY);
+    heatMode = v === '0' ? 'off' : v === 'piano' ? 'piano' : 'piece';
+  } catch { /* private browsing */ }
+  let heatOn = heatMode !== 'off';
   const view = { t0: 0, ppt: 0.05, rowH: 10, y: 0 };
   let cssW = 0;
   let cssH = 0;
@@ -222,9 +262,11 @@ export function editorScreen(root, [id], ui) {
   // Under the roll: the colours' switch, and their key (soft to loud, and
   // violet for notes that may not sound).
   const heatBtn = h('button', { class: 'btn btn-small ed-heat-btn', type: 'button', onclick: toggleHeat,
-    title: 'Colour the notes by loudness: blue soft to red loud; violet may not sound' });
+    title: 'Colour the notes by loudness, blue soft to crimson loud: over this piece’s range, over the piano’s, or off; violet may not sound' });
+  const heatSoft = h('span', { class: 'ed-legend-v' });
+  const heatLoud = h('span', { class: 'ed-legend-v' });
   const legendKey = h('span', { class: 'ed-legend-key' },
-    h('span', null, 'Soft'), h('span', { class: 'ed-legend-bar', style: `background: ${heatGradient()}` }), h('span', null, 'Loud'),
+    h('span', null, 'Soft'), heatSoft, h('span', { class: 'ed-legend-bar', style: `background: ${heatGradient()}` }), heatLoud, h('span', null, 'Loud'),
     h('span', { class: 'ed-legend-faint', style: `border-color: rgb(${FAINT_RGB.join(',')})` }),
     h('span', null, 'Softer than the piano’s calibration: may not sound'));
   const legend = h('div', { class: 'ed-legend' }, heatBtn, legendKey);
@@ -441,16 +483,29 @@ export function editorScreen(root, [id], ui) {
       h('div', { class: 'ed-group ed-save' }, tb.save, tb.copy));
   }
 
+  // The switch goes round: this piece's range, the piano's, off.
   function toggleHeat() {
-    heatOn = !heatOn;
-    try { localStorage.setItem(HEAT_KEY, heatOn ? '1' : '0'); } catch { /* private browsing */ }
+    heatMode = heatMode === 'piece' ? 'piano' : heatMode === 'piano' ? 'off' : 'piece';
+    heatOn = heatMode !== 'off';
+    try { localStorage.setItem(HEAT_KEY, heatMode === 'off' ? '0' : heatMode); } catch { /* private browsing */ }
     showHeat();
     schedule();
   }
 
+  // showHeat sets the colours' scale and the key. Over this piece, the
+  // range is the piece as it opened (or when the switch was last pressed),
+  // so the colours do not shift while notes are being changed.
   function showHeat() {
-    setText(heatBtn, heatOn ? 'Colours: loudness' : 'Colours: plain');
+    if (heatMode === 'piece' && doc) {
+      const r = pieceRange(doc.notes);
+      setHeatScale(r.soft, r.loud);
+    } else {
+      setHeatScale(PIANO_SOFT, PIANO_LOUD);
+    }
+    setText(heatBtn, heatMode === 'piece' ? 'Colours: this piece' : heatMode === 'piano' ? 'Colours: piano’s range' : 'Colours: off');
     heatBtn.setAttribute('aria-pressed', String(heatOn));
+    setText(heatSoft, `velocity ${heatScale.soft}`);
+    setText(heatLoud, `${heatScale.loud}`);
     legendKey.hidden = !heatOn;
   }
 
@@ -1870,6 +1925,11 @@ export function editorScreen(root, [id], ui) {
         } else if (heatOn) {
           c.fillStyle = heatColor(n.vel);
           c.fillRect(x1, y, w, rh);
+          if (rh >= 5 && w >= 4) { // a darker edge keeps neighbours apart
+            c.strokeStyle = heatEdge(n.vel);
+            c.lineWidth = 1;
+            c.strokeRect(x1 + 0.5, y + 0.5, w - 1, rh - 1);
+          }
         } else {
           c.globalAlpha = 0.3 + 0.7 * loud(n.vel);
           c.fillStyle = colors.accent;
