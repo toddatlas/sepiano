@@ -88,12 +88,50 @@ The smallest fallback is Salamander's one-layer set used by Tone.js
   samples; over the Pi's plain HTTP, IndexedDB does. Safari clears stored
   files after 7 days without a visit.
 
-## The plan
+## As built (2026-12-12 to 12-15)
 
-1. Fetch `NoSus` and `Rel` (33.2 MB) into the practice copy, with the
-   owner's OK; later `Sus` for the laptop.
-2. The player: "Hear it here" beside "Play from cursor" (and Space with a
-   choice of where to play), the playhead following the sound, a range
-   or a selection heard alone.
-3. Tried on the laptop and a phone layout; then the same files fetched
-   onto the Pi at the next install.
+The owner approved the download ("Yes, download them"): `NoSus` (126
+files) and `Rel` (99 files), 34 MB, fetched in 89 s into the practice
+copy's `simdata/data/sounds/steinway-b/` with no failures. The notes are
+every other key from A♯0 to G♯7 (MIDI 22 to 104, middle C = C4) at three
+loudnesses (`vl2`, `vl3`, `vl4`; no `vl1`); the releases cover A♯0 to D6.
+Each layer is recorded at the same peak (about −3 dB), so the player sets
+the loudness; the releases are quiet (about −45 dB).
+
+- **Service** (`api/sounds.go`): `GET /api/v1/sounds` lists the sets in
+  the data folder's `sounds/` (none until fetched); `GET
+  /sounds/{set}/{NoSus|Rel}/{file}` serves the audio only, read-only,
+  kept by browsers for a year. Backups leave `sounds/` out (fetched
+  again). `TestSounds`.
+- **Player** (`web/pianosound.js`): Web Audio buffer sources scheduled
+  1.5 s ahead; each note from the nearest sampled key (pitch-shifted) and
+  the layer for its loudness; its end from the key-up and then the
+  damper's depth (below 96 damped at once, 96 to 160 a slow fade, 160 and
+  up ringing on; F6 and up undamped); the sostenuto holding the keys down
+  as it goes down; the soft pedal a little softer and duller; the
+  dampers' sound at each damping; the same key struck again cutting the
+  earlier sound; bass to the left, treble to the right; a small room
+  echo; a limiter. Samples are made mono and cut at 14 s (8 s on a
+  phone), loaded four at a time (one on a phone).
+- **Editor**: "Play on piano" (was "Play from cursor"), **"Hear here"**
+  (shown when the server has the samples; plays from the cursor or the
+  marked range, the playhead following), Stop for either, Space as last
+  chosen, H to hear here. Leaving the editor stops the sound.
+
+**Checked by measurement** (the sound cannot be heard here; the browser's
+output was recorded in 43 ms windows):
+- middle C alone at velocities 24, 64, 160 and 400: −12.9, −22.1, −29.4
+  and −38.6 dB, louder for louder, 25.7 dB from the loudest to the
+  softest (first tried with 30 dB per tenfold: 38 dB, and a medium note at
+  −40 dB, too quiet; now 21);
+- a note's key-up: −38.5 dB before, −65.6 dB just after (damped); held by
+  the pedal: −46.8 dB after key-up, −55.2 dB later, −72.8 dB once the
+  pedal lifts;
+- Liebesleid's first 16 s (chords, pedal): peak −5.3 dB, median −25.8 dB,
+  nothing at full scale.
+
+**Not yet heard by the owner.** Whether it sounds right, the pedal and the
+soft pedal included, is theirs to judge on the laptop. On the Pi it needs
+the new `sepianod` and the samples copied into `/var/lib/sepiano/sounds/`
+(owned by the `sepiano` user) at an install. The optional `Sus` set
+(pedal-down resonance, 44.9 MB) is not fetched.

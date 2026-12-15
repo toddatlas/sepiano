@@ -214,6 +214,7 @@ func (s *Server) Handler() http.Handler {
 	s.listenRoutes(m)
 	s.shapeRoutes(m)
 	s.backupRoutes(m)
+	s.soundRoutes(m)
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { fail(w, 404, "no such API endpoint") })
 	m.HandleFunc("GET /apple-touch-icon.png", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/png")

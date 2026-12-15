@@ -1739,11 +1739,21 @@ the Goldberg again, and the other list items in parallel.
   Tried in the practice copy, laptop and phone. **Not installed on the
   Pi.**
 - **A piano sound in the browser** (the owner: hearing edits away from
-  the piano is "pretty important"): researched, docs/PIANO-SOUND.md. Our
-  own small Web Audio player in the editor (no MIDI; the pedals as
-  continuous depths), with VCSL's Steinway B samples (CC0), kept out of
-  the repository in the data folder. Waits for the owner's OK to
-  download them.
+  the piano is "pretty important"; docs/PIANO-SOUND.md): our own small
+  Web Audio player (`web/pianosound.js`; no MIDI; the pedals as
+  continuous depths) with VCSL's Steinway B samples (CC0), downloaded with
+  the owner's OK into the practice copy's data folder (`sounds/`, never in
+  the repository, left out of backups) and served by `api/sounds.go`.
+  The editor has **"Hear here"** beside "Play on piano". Checked by
+  measurement (the sound recorded in the browser: louder for louder, 26 dB
+  from loudest to softest, key-ups damped, the pedal holding notes,
+  Liebesleid peaking at −5.3 dB). Not yet heard by the owner; not on the
+  Pi (needs the install and the samples copied).
+- Measuring sound without hearing it: in the page, replace
+  `window.AudioContext` with a subclass whose `destination` is a gain
+  feeding the real one and a ScriptProcessor that records RMS and peak per
+  window; drive the player with a test performance (single notes at set
+  velocities, pedal spans) and compare.
 - The Browser pane's screenshots come out doubled while the pane is
   hidden; phone-size screenshots were taken through a hidden Edge instead
   (DevTools protocol, a scratch script).

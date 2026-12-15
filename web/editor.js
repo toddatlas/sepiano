@@ -85,6 +85,12 @@ function savedScale() {
 }
 
 import * as T from './edittools.js';
+import { pianoSound } from './pianosound.js';
+
+// The piano sound in this browser ("Hear here"; docs/PIANO-SOUND.md): one
+// player for every visit to the editor, so the samples load once.
+let sound = null;
+const SPACE_KEY = 'editor.space'; // "here": Space plays in this browser, as last chosen
 
 const drafts = new Map(); // piece id -> unsaved work, kept while the app is open
 const previews = new Map(); // piece id -> the tick its last preview started from
@@ -181,6 +187,9 @@ export function editorScreen(root, [id], ui) {
   let nextVer = 1;
   let cursor = 0;
   let playhead = null;
+  let hearing = false; // the piano sound plays in this browser
+  let hearRaf = 0;
+  if (!sound) sound = pianoSound((p) => api('GET', p));
   let medianVel = 200;
   let saving = false;
   let corr = null; // the recording corrections (GET /corrections)
@@ -225,7 +234,7 @@ export function editorScreen(root, [id], ui) {
     ['Add', 'double-click on the roll.'],
     ['Range', 'Drag along the time ruler to mark a stretch of time (a click there moves the cursor): play it, copy it, delete it, keep only it, stretch its tempo, or set the pedals over it.'],
     ['Copy', 'Ctrl+C copies the selected notes (or the range, with its pedals); Ctrl+V mixes them in at the cursor, Ctrl+Shift+V opens a gap for them; Ctrl+D duplicates. The copy stays while the app is open, so it can go into another piece.'],
-    ['Keys', 'Space plays from the cursor or stops · Delete removes · ←/→ move 10 ms (Shift: 100 ms) · Alt+←/→ move releases · ↑/↓ change key · Ctrl+Z, Ctrl+Y undo and redo · Ctrl+S saves · Esc clears the selection and the range.'],
+    ['Keys', 'Space plays from the cursor (on the piano, or here if Hear here was used last) or stops · H hears it here · Delete removes · ←/→ move 10 ms (Shift: 100 ms) · Alt+←/→ move releases · ↑/↓ change key · Ctrl+Z, Ctrl+Y undo and redo · Ctrl+S saves · Esc clears the selection and the range.'],
     ['View', 'wheel scrolls, Shift+wheel goes along; Ctrl+wheel (or pinch) zooms; Alt+wheel makes rows taller; right-drag pans; click the strip at the bottom to jump. K fits the rows to the keys used, 0 shows the whole piece, F is full screen. The toolbar’s Time and Notes buttons zoom across and up; each lane’s own buttons (top right) make it taller for finer changes. The Size menu makes everything bigger.'],
   ];
 
@@ -385,8 +394,14 @@ export function editorScreen(root, [id], ui) {
   function buildBar() {
     tb.undo = button('Undo', doUndo, { icon: 'undo', title: 'Undo (Ctrl+Z)' });
     tb.redo = button('Redo', doRedo, { icon: 'redo', title: 'Redo (Ctrl+Y)' });
-    tb.play = button('Play from cursor', playFrom, { icon: 'play', cls: 'btn-primary', title: 'Play the edited version on the piano from the cursor (Space)' });
-    tb.stop = button('Stop', stopPlay, { icon: 'stop' });
+    tb.play = button('Play on piano', playFrom, { icon: 'play', cls: 'btn-primary', title: 'Play the edited version on the piano from the cursor (Space)' });
+    // Hear it on this device instead: a recorded piano in the browser, for
+    // editing away from the piano (2026-12-12). Shown once the server has
+    // the samples.
+    tb.hear = button('Hear here', hearFrom, { icon: 'listen', title: 'Hear the edited version on this device, from the cursor or the marked range: a recorded Steinway B, not this piano (H)' });
+    tb.hear.hidden = true;
+    sound.available().then((ok) => { if (alive) tb.hear.hidden = !ok; }, () => {});
+    tb.stop = button('Stop', () => { if (sound.playing()) stopHear(); else stopPlay(); }, { icon: 'stop' });
     tb.save = button('Save', () => save(false), { title: 'Ctrl+S' });
     tb.copy = button('Save as new copy', () => save(true));
     tb.apply = button('Apply corrections', applyCorrections, { title: 'Put the recording corrections into the notes (undoable)' });
@@ -421,7 +436,7 @@ export function editorScreen(root, [id], ui) {
         button('Fit keys', () => { fitRows(); clampView(); schedule(); }, { title: 'Rows for the keys this piece uses, as tall as fits (K)' })),
       h('div', { class: 'ed-group ed-extra' }, sizeSelect(),
         tb.full = button('Full screen', toggleFull, { title: 'Use the whole screen for the editor (F); Esc leaves' })),
-      h('div', { class: 'ed-group' }, tb.play, tb.stop, tb.more),
+      h('div', { class: 'ed-group' }, tb.play, tb.hear, tb.stop, tb.more),
       h('div', { class: 'ed-group' }, tb.apply, tb.ghost),
       h('div', { class: 'ed-group ed-save' }, tb.save, tb.copy));
   }
@@ -557,7 +572,7 @@ export function editorScreen(root, [id], ui) {
     const s = app.status;
     tb.undo.disabled = !undo.length;
     tb.redo.disabled = !redo.length;
-    tb.stop.disabled = !(s && ['playing', 'paused', 'loading', 'stopping'].includes(s.state));
+    tb.stop.disabled = !hearing && !(s && ['playing', 'paused', 'loading', 'stopping'].includes(s.state));
     const label = saving ? 'Saving…' : isCopy() ? 'Save' : 'Save a copy';
     if (tb.save.lastChild.textContent !== label) tb.save.lastChild.textContent = label;
     tb.save.disabled = saving || (isCopy() && !dirty());
@@ -1060,7 +1075,73 @@ export function editorScreen(root, [id], ui) {
     }
   }
 
+  // Space plays the way last chosen: here, or on the piano.
+  function spaceHere() {
+    try { return localStorage.getItem(SPACE_KEY) === 'here'; } catch { return false; }
+  }
+  function setSpace(how) {
+    try { localStorage.setItem(SPACE_KEY, how); } catch { /* private browsing */ }
+  }
+
+  // hearFrom plays the edited version in this browser, from the cursor (or
+  // the marked range), with the pedals; the playhead follows it. The first
+  // time, the piano's samples load (shown on the button).
+  async function hearFrom() {
+    const from = range ? Math.round(range.a) : Math.max(0, Math.min(Math.round(cursor), doc.end));
+    const to = range ? Math.round(range.b) : null;
+    setSpace('here');
+    if (ourPreview(app.status)) stopPlay();
+    hearing = true;
+    renderBar();
+    const label = tb.hear.lastChild;
+    try {
+      const play = await sound.play(doc, from, to, (done, all) => {
+        if (alive && all) setText(label, done < all ? `Loading ${Math.round((100 * done) / all)}%` : 'Hear here');
+      });
+      setText(label, 'Hear here');
+      if (!play) return; // stopped, or started again, while loading
+      followHear();
+      play.done.then(() => {
+        if (sound.playing()) return; // a newer one plays
+        hearing = false;
+        playhead = null;
+        if (alive) { renderBar(); schedule(); }
+      });
+    } catch (err) {
+      hearing = false;
+      setText(label, 'Hear here');
+      renderBar();
+      toast(err.message, 'error');
+    }
+  }
+
+  function stopHear() {
+    sound.stop();
+    hearing = false;
+    playhead = null;
+    renderBar();
+    schedule();
+  }
+
+  // The playhead follows the sound, the view with it.
+  function followHear() {
+    cancelAnimationFrame(hearRaf);
+    const step = () => {
+      if (!alive) return;
+      const t = sound.position();
+      if (t === null) return;
+      playhead = t;
+      const x = xOf(t);
+      if (x > cssW - 40 || x < GUTTER) { view.t0 = t - ((cssW - GUTTER) * 0.1) / view.ppt; clampView(); }
+      schedule();
+      hearRaf = requestAnimationFrame(step);
+    };
+    hearRaf = requestAnimationFrame(step);
+  }
+
   async function playFrom() {
+    setSpace('piano');
+    if (sound.playing()) stopHear();
     const from = Math.max(0, Math.min(Math.round(cursor), doc.end));
     const body = requestBody();
     body.from = from;
@@ -1597,7 +1678,13 @@ export function editorScreen(root, [id], ui) {
     else if (mod && (k === 'v' || k === 'V')) pasteClip(e.shiftKey);
     else if (mod && (k === 'd' || k === 'D')) duplicateSelection();
     else if (mod) handled = false;
-    else if (k === ' ' && !onButton) { if (ourPreview(app.status)) stopPlay(); else playFrom(); }
+    else if (k === ' ' && !onButton) {
+      // Stops what plays; else plays the way last used: here or on the piano.
+      if (sound.playing()) stopHear();
+      else if (ourPreview(app.status)) stopPlay();
+      else if (spaceHere()) hearFrom();
+      else playFrom();
+    } else if ((k === 'h' || k === 'H') && !onButton && !tb.hear.hidden) { if (sound.playing()) stopHear(); else hearFrom(); }
     else if ((k === 'Delete' || k === 'Backspace') && !onButton) removeSelected();
     else if (k === 'Escape' && document.body.classList.contains('editor-focus') && !range && !sel.size) toggleFull();
     else if (k === 'Escape') { range = null; select([], false); }
@@ -2033,7 +2120,7 @@ export function editorScreen(root, [id], ui) {
   return {
     update(s) {
       if (!doc) return;
-      if (!ourPreview(s) && playhead !== null) { playhead = null; schedule(); }
+      if (!ourPreview(s) && !hearing && playhead !== null) { playhead = null; schedule(); }
       renderBar();
     },
     tick(posMs) {
@@ -2051,6 +2138,8 @@ export function editorScreen(root, [id], ui) {
       if (raf) cancelAnimationFrame(raf);
       document.body.classList.remove('wide-screen');
       document.removeEventListener('keydown', onKey);
+      if (hearing) stopHear(); // leaving the editor stops the sound here
+      cancelAnimationFrame(hearRaf);
       document.removeEventListener('fullscreenchange', onFullscreenChange);
       if (document.body.classList.contains('editor-focus')) {
         document.body.classList.remove('editor-focus');

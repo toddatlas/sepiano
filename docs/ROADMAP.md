@@ -753,8 +753,10 @@ Asked from a plane, with the laptop but not the Pi or the piano:
       remote editing away from the piano"; "pretty important"): a piano
       sound in the browser (laptop and iPhone), not on the Pi. Researched
       2026-12-12 (docs/PIANO-SOUND.md): our own small player in the editor
-      with VCSL's Steinway B samples (CC0); waits for the owner's OK to
-      download them (33.2 MB).
+      with VCSL's Steinway B samples (CC0). Downloaded with the owner's OK
+      and built (2026-12-15): **"Hear here"** in the editor, the pedals as
+      depths, checked by measurement. Waits for the owner's ear, and for
+      an install (with the samples) on the Pi.
 - **Working away from the piano.** The app runs on the laptop with the
   simulated piano (nothing is heard): the "practice copy",
   `C:\Users\todd\sepiano\simdata` (never in the repository). It holds the

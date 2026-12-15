@@ -76,13 +76,15 @@ type File struct {
 // is left out: joined albums (play/, made again when played), scratch
 // folders (work/), temporary or hidden files, and the audio of the
 // recordings made for listening (listen/ID/audio.*: large, and the owner
-// keeps the originals; their details and results are kept).
+// keeps the originals; their details and results are kept), and the piano
+// samples for hearing edits in the browser (sounds/: public, fetched
+// again; docs/PIANO-SOUND.md).
 func Skip(rel string, dir bool) bool {
 	base := path.Base(rel)
 	switch {
 	case strings.HasPrefix(base, "."), strings.HasSuffix(base, ".tmp"), strings.HasSuffix(base, ".part"):
 		return true
-	case strings.SplitN(rel, "/", 2)[0] == "play":
+	case strings.SplitN(rel, "/", 2)[0] == "play", strings.SplitN(rel, "/", 2)[0] == "sounds":
 		return true
 	case !dir && strings.HasPrefix(rel, "listen/") && strings.HasPrefix(base, "audio."):
 		return true

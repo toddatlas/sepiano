@@ -73,6 +73,7 @@ func TestSkipListenAudio(t *testing.T) {
 		"listen/ls12/recording.json": false,
 		"listen/ls12/result.json":    false,
 		"library/abcd.kb":            false,
+		"sounds/steinway-b/NoSus/JHPiano_NoSus_Close_C4_vl3_rr1.m4a": true, // fetched again (docs/PIANO-SOUND.md)
 	} {
 		if got := Skip(rel, false); got != want {
 			t.Errorf("Skip(%q) = %v, want %v", rel, got, want)
