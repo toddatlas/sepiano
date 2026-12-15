@@ -1759,8 +1759,20 @@ the Goldberg again, and the other list items in parallel.
   a lesson: never trade the measured dynamics for audibility. Rendering
   a stretch at a time (`OfflineAudioContext.suspend`) keeps a whole piece
   to 10–25 s; all at once, finished notes kept the audio thread busy and
-  a piece took minutes. Not yet heard by the owner; not on the Pi (needs
-  the install and the samples copied).
+  a piece took minutes. Not yet heard by the owner.
+- **Installed on the Pi** (6239c5e, 2026-12-15 15:03, with the owner's
+  OK; the piano was switched off, so nothing could play): everything of
+  12 to 15 December (the decluttered Library, the owner's pieces first in
+  search, the editor's fixes and loudness colours, "Hear here"
+  calibrated). Started in 3.7 s, 49,786 pieces. The samples copied from
+  the practice copy into `/var/lib/sepiano/sounds/steinway-b/` (225
+  files, 34 MB, owned by `sepiano`); `/api/v1/sounds` lists them. The
+  Pi marks the owner's libraries (their SE files 1,739, recordings 25, My
+  CDs 98, YouTube 11, Listening tests 13, one test transcription); a
+  search for "chopin ballade" lists their SE files, then their YouTube
+  Ballade, before Vienna and the imported ones. The volume fix's notice
+  ("The piano's own volume was turned down") is still to be seen: the
+  piano has been off since 12 December.
 - Measuring sound without hearing it: in the page, replace
   `window.AudioContext` with a subclass whose `destination` is a gain
   feeding the real one and a ScriptProcessor that records RMS and peak per
