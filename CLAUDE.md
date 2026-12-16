@@ -1821,8 +1821,12 @@ the Goldberg again, and the other list items in parallel.
     fall after key-up, where one soft note of 18 measures slower.
 
   Docs: docs/RECORDING-EDITOR.md, "Copies saved before versions". Tested
-  in the practice copy with the Pi's two pieces and loudness maps. Not
-  installed on the Pi.
+  in the practice copy with the Pi's two pieces and loudness maps.
+  **Installed on the Pi** (6f9ef5b, 2026-12-15 23:12, with the owner's
+  OK; the piano switched off): started in 3.8 s. The Ständchen copy
+  (`ph5trjfc`) took "From YouTube (transcribed)" and opens as its
+  original plays (all 1,984 notes the same, soft pedal lifted, median
+  velocity 212). Not yet heard by the owner.
 - Measuring sound without hearing it: in the page, replace
   `window.AudioContext` with a subclass whose `destination` is a gain
   feeding the real one and a ScriptProcessor that records RMS and peak per
