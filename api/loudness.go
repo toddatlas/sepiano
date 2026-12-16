@@ -109,7 +109,7 @@ func (s *Server) getLoudness(w http.ResponseWriter, r *http.Request) {
 	ms.mu.Unlock()
 	transkun := 0
 	s.Lib.Each(func(p library.Piece) {
-		if p.FromTranskun() && !p.Hidden {
+		if p.FromTranskun() && !p.AsDrawn && !p.Hidden {
 			transkun++
 		}
 	})

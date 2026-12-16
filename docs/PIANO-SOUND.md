@@ -188,3 +188,47 @@ soft pedal included, is theirs to judge on the laptop. On the Pi it needs
 the new `sepianod` and the samples copied into `/var/lib/sepiano/sounds/`
 (owned by the `sepiano` user) at an install. The optional `Sus` set
 (pedal-down resonance, 44.9 MB) is not fetched.
+
+## The dampers' sound follows the note (2026-12-15, evening)
+
+The owner, on an edited copy of Buniatishvili's Ständchen (a YouTube
+transcription): "it almost sounds like the piano is prepared, with
+extraneous and goofy sounds". Two faults together:
+
+- **The piece itself played wrong**, in the editor and at the piano: a
+  copy saved before versions had lost its collection and its playback
+  corrections (docs/RECORDING-EDITOR.md, "Copies saved before versions"),
+  so Transkun's invented soft pedal stayed down 93% of the time and the
+  loudness map of the converted pieces in no collection (measured from
+  one unrelated piece) stretched its soft notes much softer: median
+  velocity 380 instead of 212, 943 notes softer than 400.
+- **The player's dampers' sound was at full level for every note.**
+  VCSL's release samples (the dampers stopping the strings) keep their
+  recorded level, 40 to 60 dB under its notes, which are each brought to
+  the same peak; the player played them as for the loudest note, whatever
+  the note's own loudness. For a note at velocity 380 that is about 35 dB
+  too loud: in what the owner heard, the dampers' sound was within 6 dB of
+  the notes 12% of the time, and louder than them 5% (about 20 s, in
+  bursts at each damper landing). Now it plays at the note's own level as
+  the dampers land.
+
+Checked against the CD as before (renderings `g`, the old sound, and `h`,
+the new, of the same five pieces; `deploy/windows/study/synth/`):
+
+| | Old sound | New sound | The CD's 2nd recording |
+|---|---|---|---|
+| dB per tenfold velocity (CD 28.4) | 28.8 | 28.9 | 28.6 |
+| note by note, notes clearly heard in both | 0.820 | 0.821 | 0.753 |
+| spread of the level difference | 4.1 dB | 4.0 dB | 4.8 dB |
+| registers | | the same within 0.1 dB | |
+| loudness over time while music sounds | 0.93–0.97 | 0.93–0.97 | 0.91–0.97 |
+| a note's fall of 12 dB after key-up (18 notes, paired) | 224 ms | 282 ms | |
+
+The fall after key-up is measured on only 18 notes. 16 moved by at
+most two analysis frames (±23 ms), one by −46 ms, and one soft D♯4 in
+Liebesleid (velocity 226) from 136 to 519 ms (the CD: 125). By the sound
+it now fades about 40 ms more slowly than before; it reaches −11 dB at
+150 ms, just before the next note, so its −12 dB crossing is found much
+later. The full-level damper sample had raised the level at key-up that
+the fall is measured from. Without that note, the average distance from
+the CD is the same (104 ms before, 103 after).

@@ -349,13 +349,23 @@ export function pianoSound(fetchJSON) {
             until = when + 10 * P.tauDamped;
             const r = releaseFor(n.key);
             const rb = r && resolved.get(r);
-            if (rb && level > 0.003) { // the dampers' own sound, quietly
+            // The dampers' own sound, as loud as the note they stop: VCSL's
+            // release samples keep their recorded level (40 to 60 dB under
+            // its notes, which are each brought to the same peak), so they
+            // belong with a note at full level and go down with it. At full
+            // level for every note, a soft note's damper thud or buzz was
+            // as loud as the note itself (the owner, 2026-12-15: "almost
+            // sounds like the piano is prepared").
+            if (rb && level > 0.001) {
               const rs = c.createBufferSource();
               rs.buffer = rb;
-              rs.connect(regOf(n.key));
+              const rg = c.createGain();
+              rg.gain.value = level;
+              rs.connect(rg);
+              rg.connect(regOf(n.key));
               rs.start(when);
-              release(rs, [rs]);
-              extra = { node: rs, until: when + rb.duration };
+              release(rs, [rs, rg]);
+              extra = { node: rg, until: when + rb.duration };
             }
             break;
           }

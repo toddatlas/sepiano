@@ -16,6 +16,7 @@ import (
 func TestEditorOpensAsPlayed(t *testing.T) {
 	e := newEnv(t)
 	perf := sim.Phrase(10 * se.TicksPerSecond)
+	perf.Soft.Samples = make([]byte, perf.KB.End/se.SoftPeriod+1)
 	for i := range perf.Soft.Samples {
 		perf.Soft.Samples[i] = 200 // Transkun's soft pedal, held throughout
 	}
@@ -58,6 +59,7 @@ func TestEditorOpensAsPlayed(t *testing.T) {
 	}
 
 	// Saved with a note changed, the pedals as shown (not sent: unchanged).
+	first := opened.Notes[0][3]
 	opened.Notes[0][3] = 120
 	code, b = e.do("POST", "/api/v1/pieces/"+id+"/edits", map[string]any{"notes": opened.Notes, "end": opened.End, "replace": true})
 	var saved struct {
@@ -72,5 +74,30 @@ func TestEditorOpensAsPlayed(t *testing.T) {
 	}
 	if most(v.Soft) != most(opened.Soft) || v.Notes[0][3] != 120 {
 		t.Fatalf("the saved version: soft pedal up to %d (shown %d), first note %d", most(v.Soft), most(opened.Soft), v.Notes[0][3])
+	}
+
+	// A copy saved before versions holds the stored notes (the editor showed
+	// them then), so it opens and plays corrected like its original: the
+	// owner's edited Ständchen had kept Transkun's soft pedal down.
+	orig, err := e.lib.Get(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := *perf.KB
+	edited.Events = append([]se.Event(nil), perf.KB.Events...)
+	for i := len(edited.Events) - 1; i >= 0; i-- { // the last note a little softer: an edit
+		if edited.Events[i].On && !edited.Events[i].Filler() {
+			edited.Events[i].Vel++
+			break
+		}
+	}
+	old, dup, err := e.lib.AddEdited(orig, &se.Performance{KB: &edited, Damper: perf.Damper, Soft: perf.Soft}, library.EditedCopy{})
+	if err != nil || dup || old.EditedFrom != id {
+		t.Fatalf("old copy: %v, dup %v, from %q", err, dup, old.EditedFrom)
+	}
+	c := get(old.ID)
+	if !c.AsPlayed || most(c.Soft) >= 200 || c.Notes[0][3] != first {
+		t.Fatalf("an old copy: as played %v, soft pedal up to %d (stored 200), first note %d (original as played %d)",
+			c.AsPlayed, most(c.Soft), c.Notes[0][3], first)
 	}
 }

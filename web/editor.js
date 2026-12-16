@@ -416,7 +416,8 @@ export function editorScreen(root, [id], ui) {
     fill(head,
       h('h1', { class: 'ed-title' }, h('a', { href: ui.pieceHref(id) }, piece.title || 'Untitled')),
       h('p', { class: 'ed-sub' },
-        piece.version ? `Version ${piece.version}` : 'The original',
+        // A copy saved before versions has no number: an edited copy.
+        piece.version ? `Version ${piece.version}` : piece.edited_from ? 'An edited copy' : 'The original',
         piece.replaced_by ? ' (not in use: another version plays in its place)' : '',
         '. Saving makes a new version; nothing is written over.',
         ` ${doc.notes.length.toLocaleString()} notes · ${fmtClock(doc.end, 0)}`,

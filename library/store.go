@@ -302,10 +302,12 @@ func Open(dataDir string) (*Library, error) {
 			return nil, fmt.Errorf("%s: %w", l.settings, err)
 		}
 	}
-	if l.loadIndex() {
-		return l, nil
+	if !l.loadIndex() {
+		if _, err := l.Rescan(); err != nil {
+			return nil, err
+		}
 	}
-	if _, err := l.Rescan(); err != nil {
+	if _, err := l.fillOldCopies(); err != nil {
 		return nil, err
 	}
 	return l, nil
@@ -792,11 +794,13 @@ func (p Piece) NeedsCorrection() bool { return p.RecordedHere() && !p.Corrected 
 
 // FromTranskun reports whether the piece was transcribed from audio by
 // Transkun on the owner's PC (sepianod audio, which says so in the grade's
-// reason and the first line of the notes). Its corrections apply as it
-// plays (piano.FixTranscription); not to an edited copy, which plays as
-// drawn in the editor.
+// reason and the first line of the notes), or is an edited copy of one.
+// Its corrections apply as it plays (piano.FixTranscription), except to a
+// version saved as drawn (AsDrawn: the editor showed it corrected). A copy
+// saved before versions (2026-12-15) holds the stored notes, as the editor
+// showed them then, so it takes them like its original.
 func (p Piece) FromTranskun() bool {
-	if p.EditedFrom != "" || p.Grade != GradeTranscribed {
+	if p.Grade != GradeTranscribed {
 		return false
 	}
 	return strings.Contains(p.GradeWhy, "(Transkun)") || strings.HasPrefix(p.Notes, "Transcribed by Transkun")

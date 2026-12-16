@@ -440,16 +440,18 @@ func TestHidden(t *testing.T) {
 	}
 }
 
-// The pieces the converter makes are known by the grade's reason or the
-// notes; a dataset's transcription, an edited copy or a native file is not.
+// The pieces the converter makes, and edited copies of them, are known by
+// the grade's reason or the notes; a dataset's transcription or a native
+// file is not. (Whether the corrections apply is AsDrawn's business.)
 func TestFromTranskun(t *testing.T) {
 	mine := Piece{Grade: GradeTranscribed, GradeWhy: "notes found by software (Transkun) in your own recording's audio"}
 	byNotes := Piece{Grade: GradeTranscribed, Notes: "Transcribed by Transkun on this PC from x.flac"}
 	dataset := Piece{Grade: GradeTranscribed, Notes: "GiantMIDI-Piano: transcribed from a YouTube recording."}
 	edited := mine
 	edited.EditedFrom = "abcd2345"
+	edited.GradeWhy = "an edited copy: " + mine.GradeWhy
 	native := Piece{Grade: GradeNative, Notes: "Transcribed by Transkun on this PC from x.flac"}
-	if !mine.FromTranskun() || !byNotes.FromTranskun() || dataset.FromTranskun() || edited.FromTranskun() || native.FromTranskun() {
+	if !mine.FromTranskun() || !byNotes.FromTranskun() || dataset.FromTranskun() || !edited.FromTranskun() || native.FromTranskun() {
 		t.Fatal("FromTranskun")
 	}
 }

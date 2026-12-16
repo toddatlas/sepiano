@@ -141,3 +141,61 @@ func TestVersionsReplace(t *testing.T) {
 		t.Fatalf("%d versions, want 4", len(vs))
 	}
 }
+
+// A copy saved before versions sat in no collection, so it played with the
+// wrong loudness map (the owner's edited Ständchen, 2026-12-15). Opening the
+// library gives it its original's collection; a copy of a piece in no
+// collection stays in none.
+func TestOldCopiesTakeTheirCollection(t *testing.T) {
+	dir := t.TempDir()
+	l, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	perf := func(vel uint16) *se.Performance {
+		return &se.Performance{
+			KB:     &se.KB{Format: 0x0F, Model: 0x11, End: 1600, Events: []se.Event{{Tick: 100, Key: 60, On: true, Vel: vel}, {Tick: 300, Key: 60}}},
+			Damper: &se.Pedal{Samples: make([]byte, 201)},
+			Soft:   &se.Pedal{Samples: make([]byte, 101)},
+		}
+	}
+	kb, lp, sp, _ := perf(200).Encode()
+	orig, _, err := l.AddSet("standchen", kb, lp, sp, OriginUpload, "Ständchen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := func(v string) *string { return &v }
+	if orig, err = l.Update(orig.ID, Patch{Collection: s("From YouTube (transcribed)")}); err != nil {
+		t.Fatal(err)
+	}
+	kb, lp, sp, _ = perf(300).Encode()
+	loose, _, err := l.AddSet("loose", kb, lp, sp, OriginUpload, "Loose")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As the editor saved them before versions: AddEdited alone.
+	old, _, err := l.AddEdited(orig, perf(210), EditedCopy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldLoose, _, err := l.AddEdited(loose, perf(310), EditedCopy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if old.Collection != "" {
+		t.Fatalf("the old way kept the collection: %q", old.Collection)
+	}
+	l.Close()
+	if l, err = Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := l.Get(old.ID); p.Collection != "From YouTube (transcribed)" || p.EditedFrom != orig.ID {
+		t.Fatalf("old copy after opening: %q from %q", p.Collection, p.EditedFrom)
+	}
+	if p, _ := l.Get(oldLoose.ID); p.Collection != "" {
+		t.Fatalf("a copy of a piece in no collection: %q", p.Collection)
+	}
+	if p, _ := l.Get(orig.ID); p.Collection != "From YouTube (transcribed)" {
+		t.Fatalf("the original: %q", p.Collection)
+	}
+}

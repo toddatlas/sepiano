@@ -1803,6 +1803,26 @@ the Goldberg again, and the other list items in parallel.
   earlier edited test recording ("Test piano (edited)") lists as version 2
   of "Test piano", both in use; nothing replaced yet. Not yet used at the
   piano.
+- **The "prepared piano" Ständchen** (the owner, same evening: an edited
+  copy of Buniatishvili's Ständchen, YouTube, sounded "prepared, with
+  extraneous and goofy sounds" in Hear here). Two faults:
+  - the copy (saved that afternoon with the old editor) played
+    uncorrected: `FromTranskun` left out edited copies (Transkun's soft
+    pedal down 93% of the time), and the copy had no collection, so it
+    took the no-collection loudness map, measured from one unrelated
+    piece (median velocity 380 instead of 212). Old copies now take their
+    original's collection as the library opens (`fillOldCopies`) and the
+    Transkun corrections (only `as_drawn` versions skip them). It now
+    plays like its original, with the owner's pedal change kept;
+  - Hear here played the dampers' sound at full level for every note.
+    It now plays at the note's level: within 6 dB of the notes 12% of
+    the time before. Checked against the CD (docs/PIANO-SOUND.md, the
+    last section): the same or a little closer on every measure but the
+    fall after key-up, where one soft note of 18 measures slower.
+
+  Docs: docs/RECORDING-EDITOR.md, "Copies saved before versions". Tested
+  in the practice copy with the Pi's two pieces and loudness maps. Not
+  installed on the Pi.
 - Measuring sound without hearing it: in the page, replace
   `window.AudioContext` with a subclass whose `destination` is a gain
   feeding the real one and a ScriptProcessor that records RMS and peak per

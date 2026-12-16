@@ -433,6 +433,32 @@ The owner: "Yes, build it".
   album, a play list and the star followed version 2, and came back with
   Use this version.
 
+### Copies saved before versions (fixed 2026-12-15, evening)
+
+The owner's edited Ständchen (a YouTube transcription, saved that
+afternoon with the old editor: a pedal change and the start trimmed)
+sounded "prepared". The editor had shown and saved the stored notes, and
+the copy then played them uncorrected:
+
+- `Piece.FromTranskun` left out every edited copy, so Transkun's soft
+  pedal stayed down and its loudness was not put on Zenph's scale;
+- `AddEdited` did not keep the collection, so the copy took the loudness
+  map of the converted pieces in no collection, measured from one
+  unrelated piece (its soft notes stretched far softer).
+
+Now `FromTranskun` covers copies too (only `as_drawn` versions skip the
+corrections, as before), and the library gives a copy saved before
+versions its original's collection, details and words as it opens
+(`fillOldCopies`). The Ständchen copy then opens and plays like its
+original (all 1,984 notes the same, the soft pedal let up) with the
+owner's pedal change kept. On the Pi it is the only such copy; the other
+edited copy, of a test recording, already had its collection. The
+editor's header says "An edited copy" for such a copy (it had said "The
+original"). Tested: `TestOldCopiesTakeTheirCollection`, and
+`TestEditorOpensAsPlayed`, whose test phrase now really holds a soft
+pedal (it had none, so its soft-pedal checks passed without testing
+anything).
+
 ## Next steps, for the owner to choose
 
 The editing tools and the decode of `edit.exe` listed here before are

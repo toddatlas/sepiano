@@ -153,6 +153,38 @@ func (l *Library) SaveVersion(from Piece, perf *se.Performance, v NewVersion) (P
 	return p, false, err
 }
 
+// fillOldCopies gives an edited copy saved before versions (2026-12-15)
+// the collection of the piece it was made from, with its details and
+// words, as SaveVersion does now. Without it such a copy sat in no
+// library and played with the loudness map of the converted pieces in no
+// collection, measured from other pieces (the owner's edited Ständchen:
+// its soft notes far too soft). It runs as the library opens and changes
+// only copies with no collection whose original has one. The caller holds
+// no lock (the library is not in use yet).
+func (l *Library) fillOldCopies() (int, error) {
+	n := 0
+	for _, p := range l.pieces {
+		if p.Origin != OriginEdited || p.AsDrawn || p.Collection != "" {
+			continue
+		}
+		from := l.pieces[l.rootOf(p)]
+		if from == nil || from == p || from.Collection == "" {
+			continue
+		}
+		q := *p
+		q.Collection, q.CapturedOn, q.Licence, q.Curve = from.Collection, from.CapturedOn, from.Licence, from.Curve
+		if len(q.Keywords) == 0 {
+			q.Keywords = append([]string(nil), from.Keywords...)
+		}
+		if err := l.writeMeta(&q); err != nil {
+			return n, err
+		}
+		*p = q
+		n++
+	}
+	return n, nil
+}
+
 // Replace puts newID in oldID's place: oldID's album and track, its star
 // and every play list entry move to newID, and oldID is marked replaced
 // (kept, out of the lists). Up next lives in the service, which moves it.
