@@ -1797,7 +1797,12 @@ the Goldberg again, and the other list items in parallel.
   stored notes; a copy played them as drawn). The editor now opens a piece
   as the piano plays it (`loadAsPlayed`), and a saved version (`as_drawn`)
   plays exactly that. Copies saved before keep playing as they did.
-  Tested (library, service, practice copy). Not installed on the Pi.
+  Tested (library, service, practice copy). **Installed on the Pi**
+  (6957566, 2026-12-15 21:39, with the owner's OK; the piano switched
+  off): started in 3.8 s, 49,786 pieces, the samples still served. The
+  earlier edited test recording ("Test piano (edited)") lists as version 2
+  of "Test piano", both in use; nothing replaced yet. Not yet used at the
+  piano.
 - Measuring sound without hearing it: in the page, replace
   `window.AudioContext` with a subclass whose `destination` is a gain
   feeding the real one and a ScriptProcessor that records RMS and peak per
