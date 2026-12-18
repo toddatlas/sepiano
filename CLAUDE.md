@@ -1840,3 +1840,17 @@ the Goldberg again, and the other list items in parallel.
   Transkun on 26 tracks; it was stopped after four, and the four new
   files were moved out of the folder. Check with `-n` first.
 
+## Status (2026-12-18: Use this version for a separate copy)
+
+- The owner saw the Ständchen twice (original `mekqv2xq` and the copy
+  `ph5trjfc` saved before versions) and asked to use the edit. Use this
+  version did nothing for it: `UseVersion` followed `replaced_by` from the
+  chosen version, which a separate copy never has, and the app showed the
+  button only on replaced versions. Now it takes the place of the version
+  holding the piece's place (`inPlace`: the original's `replaced_by`
+  chain to its end); the versions list has `in_place`; the page says "in
+  use", "a separate copy" or "not in use"; a copy's "… (edited)" title
+  becomes the piece's own in its place. `TestUseSeparateCopy`; tried in
+  the simulator (docs/RECORDING-EDITOR.md, "Use this version for a
+  separate copy").
+

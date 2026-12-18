@@ -3906,10 +3906,10 @@ function relatedOf(p) {
 
 // useVersion puts a version back in use: its album place, its play lists,
 // its star and Up next (POST /pieces/{id}/use).
-async function useVersion(id, then) {
+async function useVersion(id, then, number) {
   try {
-    const r = await api('POST', piecePath(id) + '/use');
-    toast(`Version ${r.piece.version || 1} is in use again: its album, play lists and star play it.`);
+    await api('POST', piecePath(id) + '/use');
+    toast(`${number ? `Version ${number}` : 'This version'} is in use: the piece’s album, play lists and star play it.`);
     if (then) then();
   } catch (err) {
     toast(err.message, 'error');
@@ -3918,7 +3918,8 @@ async function useVersion(id, then) {
 
 // The versions of a piece (the owner, 2026-12-15: every save is a new
 // version, any can be put back): the original first, each with its note,
-// whether it is in use, and Use this version for those that are not.
+// whether it is in use (holds the piece's place), a separate copy or
+// replaced, and Use this version for all but the one in use.
 function versionsCard(p, reload) {
   const body = h('div');
   const card = h('section', { class: 'card', hidden: true },
@@ -3935,12 +3936,14 @@ function versionsCard(p, reload) {
         return h('li', { class: 'row version-row' + (me ? ' version-me' : '') },
           h('div', { class: 'row-main' },
             h('span', { class: 'row-title' }, `Version ${v.number}`, v.number === 1 ? ' · the original' : '', me ? ' · this page' : ''),
-            h('span', { class: 'row-sub' }, [fmtDateTime(q.added_at), v.current ? 'in use' : 'not in use', q.title !== p.title ? `“${q.title}”` : ''].filter(Boolean).join(' · ')),
+            h('span', { class: 'row-sub' }, [fmtDateTime(q.added_at), v.in_place ? 'in use' : v.current ? 'a separate copy' : 'not in use', q.title !== p.title ? `“${q.title}”` : ''].filter(Boolean).join(' · ')),
             v.number > 1 && note && h('span', { class: 'row-file' }, note)),
           h('div', { class: 'version-actions' },
             !me && h('a', { class: 'btn btn-small', href: pieceHref(q.id) }, 'Open'),
             h('a', { class: 'btn btn-small', href: editHref(q.id) }, icon('edit'), 'Edit'),
-            !v.current && h('button', { class: 'btn btn-small btn-primary', type: 'button', onclick: () => useVersion(q.id, reload) }, 'Use this version'),
+            // A separate copy (saved with "Keep both", or before versions
+            // existed) is current but holds no place: it can take it too.
+            !v.in_place && h('button', { class: 'btn btn-small btn-primary', type: 'button', onclick: () => useVersion(q.id, reload, v.number) }, 'Use this version'),
             h('button', { class: 'row-play', type: 'button', 'aria-label': `Play version ${v.number}`, onclick: (e) => playPiece(q.id, e.currentTarget) }, icon('play'))));
       })));
     card.hidden = false;

@@ -433,6 +433,28 @@ The owner: "Yes, build it".
   album, a play list and the star followed version 2, and came back with
   Use this version.
 
+### Use this version for a separate copy (fixed 2026-12-18)
+
+The owner saw the Ständchen twice in the list: the original and the copy
+saved that afternoon, before versions. Both were "in use" (neither
+replaced), and Use this version did nothing: it followed `replaced_by`
+from the chosen version, and a separate copy (saved before versions, or
+with "Save as a separate copy") has none, so it found no version to take
+the place of. The app did not even offer the button, which it showed only
+for a replaced version.
+
+Now `UseVersion` puts the chosen version in the place of the version that
+holds the piece's place: the original, or what replaced it, followed to
+the end (`inPlace`). The versions list says which that is (`in_place`),
+and the piece page shows each version as "in use", "a separate copy" or
+"not in use", with Use this version on all but the one in use. A copy
+titled "… (edited)" takes the piece's own title when it takes its place,
+as a version saved with Replace does. Tested: `TestUseSeparateCopy` (a
+copy saved the old way and a "Keep both" copy each take the album track,
+play list and star in turn, then the original comes back), and in the
+simulator on the piece page (one row left in the list, the album track
+and star on the copy, its title without "(edited)").
+
 ### Copies saved before versions (fixed 2026-12-15, evening)
 
 The owner's edited Ständchen (a YouTube transcription, saved that

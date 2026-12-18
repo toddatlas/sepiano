@@ -142,6 +142,102 @@ func TestVersionsReplace(t *testing.T) {
 	}
 }
 
+// A copy saved separately (before versions existed, as the owner's
+// Ständchen was, or with "Keep both") is listed beside the original. "Use
+// this version" puts it in the original's place, with the piece's own
+// title, and back again (2026-12-18: it did nothing for such a copy).
+func TestUseSeparateCopy(t *testing.T) {
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	perf := func(vel uint16) *se.Performance {
+		return &se.Performance{
+			KB:     &se.KB{Format: 0x0F, Model: 0x11, End: 1600, Events: []se.Event{{Tick: 100, Key: 60, On: true, Vel: vel}, {Tick: 300, Key: 60}}},
+			Damper: &se.Pedal{Samples: make([]byte, 201)},
+			Soft:   &se.Pedal{Samples: make([]byte, 101)},
+		}
+	}
+	kb, lp, sp, _ := perf(200).Encode()
+	orig, _, err := l.AddSet("standchen", kb, lp, sp, OriginUpload, "Ständchen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := func(v string) *string { return &v }
+	one, yes := 1, true
+	if orig, err = l.Update(orig.ID, Patch{Album: s("Ständchen"), Track: &one, Favorite: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := l.SavePlaylist(Playlist{Name: "Liszt", Pieces: []string{orig.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, _, err := l.AddEdited(orig, perf(210), EditedCopy{}) // as the editor saved before versions
+	if err != nil {
+		t.Fatal(err)
+	}
+	keep, _, err := l.SaveVersion(orig, perf(220), NewVersion{}) // "Keep both"
+	if err != nil {
+		t.Fatal(err)
+	}
+	// want holds the place; nRows are listed (replaced versions are not).
+	state := func(when string, want string, nRows int) {
+		t.Helper()
+		rows := l.Query(Query{Sort: "az"}).Rows
+		if len(rows) != nRows {
+			t.Fatalf("%s: %d rows listed, want %d", when, len(rows), nRows)
+		}
+		a, err := l.Album("Ständchen")
+		if err != nil || len(a.Tracks) != 1 || a.Tracks[0].Piece.ID != want {
+			t.Fatalf("%s: album %+v, %v", when, a, err)
+		}
+		if _, ps, _ := l.GetPlaylist(pl.ID); len(ps) != 1 || ps[0].ID != want {
+			t.Fatalf("%s: play list %v", when, ps)
+		}
+		vs, _ := l.Versions(want)
+		for _, v := range vs {
+			if v.InPlace != (v.Piece.ID == want) {
+				t.Fatalf("%s: version %d in place %v", when, v.Number, v.InPlace)
+			}
+			if v.Piece.Favorite != (v.Piece.ID == want) {
+				t.Fatalf("%s: version %d starred %v", when, v.Number, v.Piece.Favorite)
+			}
+		}
+	}
+	vs, _ := l.Versions(orig.ID)
+	if len(vs) != 3 || !vs[0].InPlace || vs[1].InPlace || !vs[1].Current || vs[2].InPlace {
+		t.Fatalf("before: %+v", vs)
+	}
+	if rows := l.Query(Query{Sort: "az"}).Rows; len(rows) != 3 {
+		t.Fatalf("before: %d rows", len(rows))
+	}
+
+	p, was, err := l.UseVersion(old.ID)
+	if err != nil || was != orig.ID || p.Title != "Ständchen" || p.ReplacedBy != "" {
+		t.Fatalf("using the old copy: %+v, was %q, %v", p, was, err)
+	}
+	if o, _ := l.Get(orig.ID); o.ReplacedBy != old.ID {
+		t.Fatalf("the original after: %+v", o)
+	}
+	state("the old copy in use", old.ID, 2) // the original replaced; the other copy still listed
+	// The other copy can take its place in turn, and the original can come back.
+	if _, was, err := l.UseVersion(keep.ID); err != nil || was != old.ID {
+		t.Fatal("using the other copy:", was, err)
+	}
+	state("the other copy in use", keep.ID, 1)
+	if _, was, err := l.UseVersion(orig.ID); err != nil || was != keep.ID {
+		t.Fatal("back to the original:", was, err)
+	}
+	state("the original again", orig.ID, 1)
+	if o, _ := l.Get(orig.ID); o.Title != "Ständchen" || o.ReplacedBy != "" {
+		t.Fatalf("the original at the end: %+v", o)
+	}
+	// Using the version in use changes nothing.
+	if _, was, err := l.UseVersion(orig.ID); err != nil || was != "" {
+		t.Fatal("using it again:", was, err)
+	}
+}
+
 // A copy saved before versions sat in no collection, so it played with the
 // wrong loudness map (the owner's edited Ständchen, 2026-12-15). Opening the
 // library gives it its original's collection; a copy of a piece in no

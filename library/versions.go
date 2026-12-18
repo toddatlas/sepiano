@@ -35,6 +35,9 @@ type VersionEntry struct {
 	// Current: not replaced, so it is in the lists (and in the albums and
 	// play lists it was put in).
 	Current bool `json:"current"`
+	// InPlace: the version that holds the piece's place (album track, play
+	// lists, star). Every other current version is a separate copy.
+	InPlace bool `json:"in_place"`
 }
 
 // rootOf is the original a piece's versions belong to: VersionOf, or for
@@ -91,10 +94,12 @@ func (l *Library) Versions(id string) ([]VersionEntry, error) {
 	if !ok {
 		return nil, ErrNotFound
 	}
-	ps := l.lineage(l.rootOf(p))
+	root := l.rootOf(p)
+	ps := l.lineage(root)
+	here := l.inPlace(root)
 	out := make([]VersionEntry, len(ps))
 	for i, q := range ps {
-		out[i] = VersionEntry{Piece: *q, Number: i + 1, Current: q.ReplacedBy == ""}
+		out[i] = VersionEntry{Piece: *q, Number: i + 1, Current: q.ReplacedBy == "", InPlace: q.ID == here}
 	}
 	return out, nil
 }
@@ -200,6 +205,12 @@ func (l *Library) Replace(oldID, newID string) error {
 		return ErrNotFound
 	}
 	o, n := *old, *nw
+	// A separate copy is titled "… (edited)"; in the piece's place it takes
+	// the piece's own title, as a version saved with Replace does.
+	if n.Title == o.Title+" (edited)" {
+		n.Title = o.Title
+		n.Locked = lockFields(n.Locked, "title")
+	}
 	if o.Album != "" {
 		n.Album, n.Track = o.Album, o.Track
 		n.Locked = lockFields(n.Locked, "album", "track")
@@ -222,36 +233,47 @@ func (l *Library) Replace(oldID, newID string) error {
 	return l.repointPlaylists(oldID, newID)
 }
 
-// UseVersion puts version id back in place of the version now in use
-// (following ReplacedBy from it). It returns the piece, and the version it
-// took the place of ("" if it was in use already).
-func (l *Library) UseVersion(id string) (Piece, string, error) {
-	l.mu.Lock()
-	if _, ok := l.pieces[id]; !ok {
-		l.mu.Unlock()
-		return Piece{}, "", ErrNotFound
-	}
-	cur := id
+// inPlace is the version that holds the piece's place (its album track,
+// play lists and star): the original, or what replaced it, followed to the
+// end. A separate copy, saved with "Keep both" or before versions existed,
+// is listed but holds no place until it is put there. The caller holds
+// l.mu.
+func (l *Library) inPlace(root string) string {
+	cur := root
 	seen := map[string]bool{}
 	for {
 		q := l.pieces[cur]
-		if q.ReplacedBy == "" || seen[cur] {
-			break
+		if q == nil || q.ReplacedBy == "" || seen[cur] || l.pieces[q.ReplacedBy] == nil {
+			return cur
 		}
 		seen[cur] = true
-		if l.pieces[q.ReplacedBy] == nil {
-			// What replaced it is gone: this one is in use again.
-			q2 := *q
-			q2.ReplacedBy = ""
-			if err := l.writeMeta(&q2); err != nil {
-				l.mu.Unlock()
-				return Piece{}, "", err
-			}
-			*q = q2
-			break
-		}
 		cur = q.ReplacedBy
 	}
+}
+
+// UseVersion puts version id in the place of the version now holding it
+// (inPlace): an older version going back, or a separate copy taking over
+// (the owner's Ständchen copy, saved before versions: 2026-12-18, "Use this
+// version" did nothing for it). It returns the piece, and the version it
+// took the place of ("" if it held the place already).
+func (l *Library) UseVersion(id string) (Piece, string, error) {
+	l.mu.Lock()
+	p, ok := l.pieces[id]
+	if !ok {
+		l.mu.Unlock()
+		return Piece{}, "", ErrNotFound
+	}
+	if p.ReplacedBy != "" && l.pieces[p.ReplacedBy] == nil {
+		// What replaced it is gone: this one is in use again.
+		q := *p
+		q.ReplacedBy = ""
+		if err := l.writeMeta(&q); err != nil {
+			l.mu.Unlock()
+			return Piece{}, "", err
+		}
+		*p = q
+	}
+	cur := l.inPlace(l.rootOf(p))
 	l.mu.Unlock()
 	if cur == id {
 		p, err := l.Get(id)
@@ -260,8 +282,8 @@ func (l *Library) UseVersion(id string) (Piece, string, error) {
 	if err := l.Replace(cur, id); err != nil {
 		return Piece{}, "", err
 	}
-	p, err := l.Get(id)
-	return p, cur, err
+	got, err := l.Get(id)
+	return got, cur, err
 }
 
 // repointPlaylists changes oldID to newID in every play list.

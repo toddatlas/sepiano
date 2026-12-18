@@ -1535,15 +1535,20 @@ paths:
                         piece: { $ref: "#/components/schemas/Piece" }
                         number: { type: integer, description: "1: the original" }
                         current: { type: boolean }
+                        in_place: { type: boolean, description: "The version holding the piece's place (album track, play lists, star). Any other current version is a separate copy." }
         "404": { $ref: "#/components/responses/Error" }
 
   /pieces/{id}/use:
     post:
-      summary: Put a version back in use
+      summary: Put a version in use
       description: |
-        The version takes the place of the version now in use (following
-        `replaced_by`): its album and track, its star, every play list and
-        Up next. The other is kept, replaced.
+        The version takes the place of the version now in use (`in_place`
+        in the versions list: the original, or what replaced it, followed to
+        the end): its album and track, its star, every play list and Up
+        next. It may be an older version going back or a separate copy
+        (saved with "Keep both" or before versions existed), which also
+        takes the piece's own title in place of "… (edited)". The other is
+        kept, replaced.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
