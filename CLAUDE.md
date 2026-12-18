@@ -1852,5 +1852,8 @@ the Goldberg again, and the other list items in parallel.
   use", "a separate copy" or "not in use"; a copy's "… (edited)" title
   becomes the piece's own in its place. `TestUseSeparateCopy`; tried in
   the simulator (docs/RECORDING-EDITOR.md, "Use this version for a
-  separate copy").
+  separate copy"). **Installed on the Pi** (ab581eb, 2026-12-18 09:20,
+  the piano idle since Dec 16; the owner asked to use the edit). The
+  Ständchen copy then took the album track under the piece's own title;
+  the original is version 1, not in use; one row in the list.
 
