@@ -1857,3 +1857,20 @@ the Goldberg again, and the other list items in parallel.
   Ständchen copy then took the album track under the piece's own title;
   the original is version 1, not in use; one row in the list.
 
+## Status (2026-12-19: the Köln Concert played at −5)
+
+- The owner: the Köln Concert transcription is accurate and enjoyable but
+  too loud; at the player's −5 it is "a lot better tonally"; make that its
+  default. Measured as played (SE velocity; smaller is louder): Köln
+  loudest 30, top 1% 40, top 10% 47, median 68, the loudest of the
+  albums compared (Paris Concert median 82; Zenph's Rachmaninoff on this
+  piano 120, Peterson 88; the transcription of Zenph's Rachmaninoff CD
+  117, matching Zenph). At −5: median 91, top 1% 54, in the range of
+  Zenph's recordings for this piano; 0.2% of its notes reach the 400
+  floor. Transkun takes loudness from the recording's sound, so a hotter
+  master transcribes louder; with no answer key for Köln, no general
+  change. **Set** with the album's shaping (`PUT /albums/The Köln
+  Concert/shape` loudness −5, contrast 100%): at 100% contrast it is the
+  same as volume −5 note for note (`Shape.Velocity` = `deck.Subdue`, the
+  same floor). The player's level stays at "As recorded".
+
