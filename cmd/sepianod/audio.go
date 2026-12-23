@@ -27,12 +27,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"sepiano/library"
+	"sepiano/piano"
 	"sepiano/se"
 )
 
@@ -233,6 +235,7 @@ func audioCmd(args []string) int {
 	}
 	failed := 0
 	started := time.Now()
+	var added []string // the albums that got a track
 	for i, j := range jobs {
 		notes := notesPath(j.file)
 		// A rip with stretches the drive could not read (zeros where the
@@ -365,6 +368,18 @@ func audioCmd(args []string) int {
 			}
 		default:
 			fmt.Printf("  added to the piano: %d. %s (%s)\n", j.track, j.title, id)
+			if !slices.Contains(added, j.info.Album) {
+				added = append(added, j.info.Album)
+			}
+		}
+	}
+	// Each album that grew, against Zenph's recordings: too loud, it is
+	// turned down (its page's "Shape the sound").
+	for _, a := range added {
+		if line, err := loudnessCheck(base, a); err != nil {
+			fmt.Fprintf(os.Stderr, "  loudness of %q not checked: %v\n", a, err)
+		} else {
+			fmt.Println(line)
 		}
 	}
 	fmt.Printf("%d recordings in %v; %d failed\n", len(jobs), time.Since(started).Round(time.Second), failed)
@@ -372,6 +387,48 @@ func audioCmd(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+// loudnessCheck has the piano compare an album with Zenph's recordings
+// (api/benchmark.go), turning it down if it is too loud, and says so.
+func loudnessCheck(base, album string) (string, error) {
+	resp, err := http.Post(base+"/api/v1/albums/"+url.PathEscape(album)+"/loudness", "application/json", nil)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != 200 {
+		return "", fmt.Errorf("%s: %s", resp.Status, bytes.TrimSpace(b))
+	}
+	var c struct {
+		piano.LoudnessCheck
+		Loudness int  `json:"loudness"`
+		ByHand   bool `json:"by_hand"`
+	}
+	if err := json.Unmarshal(b, &c); err != nil {
+		return "", err
+	}
+	how := fmt.Sprintf("%.1f steps louder than", c.Steps)
+	if c.Steps < 0 {
+		how = fmt.Sprintf("%.1f steps quieter than", -c.Steps)
+	}
+	line := fmt.Sprintf("Loudness of %q: %s Zenph's recordings", album, how)
+	switch {
+	case c.Verdict == piano.LoudnessUnknown:
+		return fmt.Sprintf("Loudness of %q: too few notes to compare", album), nil
+	case c.ByHand:
+		line += fmt.Sprintf("; you have set it to %+d by hand, so it stays", c.Loudness)
+	case c.Verdict == piano.LoudnessTooLoud:
+		line += fmt.Sprintf(", too loud: its album loudness is set to %+d. Change it on the album's page, under Shape the sound", c.Loudness)
+	case c.Verdict == piano.LoudnessLoud:
+		line += fmt.Sprintf(", at the loud end of their range: left as it is. If it sounds too loud, try %+d under Shape the sound", c.Suggest)
+	case c.Verdict == piano.LoudnessQuiet:
+		line += ": left as it is, so a quiet recording stays quiet"
+	default:
+		line += ": within their range"
+	}
+	return line + ".", nil
 }
 
 // keepAsFLAC compresses a WAV to FLAC beside it and removes the WAV, once

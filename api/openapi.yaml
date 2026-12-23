@@ -455,6 +455,32 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" } # the album has no converted pieces (SE recordings play as recorded)
         "503": { $ref: "#/components/responses/Error" }
+  /albums/{name}/loudness:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string }, description: "Album.name, URL-escaped" }
+    get:
+      summary: The album's loudness against Zenph's recordings
+      description: |
+        The loudness check (docs/LIBRARIES.md, "The loudness check"): the
+        album's converted pieces as they play, before its shaping and the
+        level, compared with Zenph's recordings for a Steinway. Reads the
+        album's files.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/LoudnessCheck" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" } # SE recordings only
+    post:
+      summary: Check the album, and turn it down if it is too loud
+      description: |
+        As GET; an album louder than Zenph's range for its length also gets
+        the suggested loudness as its shaping (`set`). One set or put back
+        as it is by hand is left alone (`by_hand`). The converter asks for
+        this once it has added an album's tracks.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/LoudnessCheck" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /shapes:
     get:
       summary: The shaped albums
@@ -2146,12 +2172,27 @@ components:
         contrast: { type: integer, description: "% of the dynamic range around the album's middle: 100 as it is, 50 half as wide, 200 twice as wide" }
         loudness: { type: integer, description: "Steps of 6% hammer speed: + louder, − softer; 0 as it is" }
         shaped: { type: boolean, description: It changes anything }
+        auto: { type: boolean, description: "Set by the loudness check when the album was added, not by hand" }
         converted: { type: integer, description: "Tracks it applies to: converted from CDs, YouTube or MIDI" }
         native: { type: integer, description: "Tracks it never changes: SE recordings" }
         middle: { type: [integer, "null"], description: "The album's middle loudness as it plays (SE velocity, smaller is louder): its converted notes' median, through the loudness map and fit; null until shaped" }
         playing: { type: boolean, description: "A piece of the album is playing: a change is heard within a few seconds" }
         updated: { type: [string, "null"], format: date-time }
         limits: { $ref: "#/components/schemas/ShapeLimits" }
+
+    LoudnessCheck:
+      type: object
+      properties:
+        album: { type: string }
+        steps: { type: number, description: "Louder (+) or quieter (−) than Zenph's recordings, in steps of 6% hammer speed: the mean of the middle note's and the loudest tenth's" }
+        limit: { type: number, description: "Too loud above this: 2.8 from 40 minutes of music, 4.8 below" }
+        minutes: { type: number }
+        notes: { type: integer }
+        verdict: { type: string, enum: [ok, loud, too_loud, quiet, unknown] }
+        suggest: { type: integer, description: "The album loudness that brings it to Zenph's; 0 unless loud or too loud" }
+        loudness: { type: integer, description: "The album's loudness now" }
+        by_hand: { type: boolean, description: "The owner has set the album's shaping, or put it back as it is: the check leaves it alone" }
+        set: { type: boolean, description: This request changed the album's loudness }
 
     ShapeLimits:
       type: object

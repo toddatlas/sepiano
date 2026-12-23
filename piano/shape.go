@@ -71,6 +71,9 @@ type Shape struct {
 	Middle  uint16    `json:"middle"`
 	Tracks  int       `json:"tracks"`
 	Updated time.Time `json:"updated"`
+	// Auto: set by the loudness check (benchmark.go) when the album was
+	// added, not by hand; the check may set it again as tracks are added.
+	Auto bool `json:"auto,omitempty"`
 }
 
 func (s Shape) normal() Shape {
@@ -139,6 +142,19 @@ func (f Fit) speedVelocity(v uint16) uint16 {
 // name albums are known by, as favorites.json keeps them).
 type Shapes struct {
 	Albums map[string]Shape `json:"albums"`
+	// AsIs are the albums put back as they are by hand, and when: the
+	// loudness check leaves them alone.
+	AsIs map[string]time.Time `json:"as_is,omitempty"`
+}
+
+// ByHand says whether the owner has set the album's shaping, or put it back
+// as it is: the loudness check then leaves it alone.
+func (s Shapes) ByHand(album string) bool {
+	if _, ok := s.AsIs[album]; ok {
+		return true
+	}
+	sh, ok := s.Albums[album]
+	return ok && sh.Active() && !sh.Auto
 }
 
 // ShapeStore keeps the shapes in a JSON file (shapes.json in the data

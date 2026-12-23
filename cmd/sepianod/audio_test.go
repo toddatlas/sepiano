@@ -3,10 +3,14 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"io"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"sepiano/library"
@@ -268,5 +272,37 @@ func TestFoundFile(t *testing.T) {
 	}
 	if _, err := readFound(notesPath(audio)); err == nil {
 		t.Error("a file not written by sepianod audio was read")
+	}
+}
+
+func TestLoudnessCheckLine(t *testing.T) {
+	reply, path := "", ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.Method + " " + r.URL.EscapedPath()
+		if reply == "" {
+			http.Error(w, "404 page not found", 404) // an older service
+			return
+		}
+		io.WriteString(w, reply)
+	}))
+	defer srv.Close()
+	for _, c := range []struct{ reply, want string }{
+		{`{"steps":4.9,"verdict":"too_loud","suggest":-5,"loudness":-5,"set":true}`, "4.9 steps louder than Zenph's recordings, too loud: its album loudness is set to -5"},
+		{`{"steps":4.9,"verdict":"too_loud","suggest":-5,"loudness":-4,"by_hand":true}`, "you have set it to -4 by hand, so it stays"},
+		{`{"steps":4.1,"verdict":"loud","suggest":-4}`, "at the loud end of their range: left as it is"},
+		{`{"steps":-11.1,"verdict":"quiet"}`, "11.1 steps quieter than Zenph's recordings: left as it is"},
+		{`{"steps":0.8,"verdict":"ok"}`, "within their range"},
+	} {
+		reply = c.reply
+		if got, err := loudnessCheck(srv.URL, "The Köln Concert"); err != nil || !strings.Contains(got, c.want) {
+			t.Errorf("%s: %q, %v", c.reply, got, err)
+		}
+	}
+	if path != "POST /api/v1/albums/The%20K%C3%B6ln%20Concert/loudness" {
+		t.Errorf("asked %s", path)
+	}
+	reply = ""
+	if _, err := loudnessCheck(srv.URL, "x"); err == nil {
+		t.Error("an older service: no error")
 	}
 }

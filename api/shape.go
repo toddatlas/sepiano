@@ -32,6 +32,8 @@ func (s *Server) shapeRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/shapes", s.listShapes)
 	m.HandleFunc("GET /api/v1/albums/{name}/shape", s.getShape)
 	m.HandleFunc("PUT /api/v1/albums/{name}/shape", s.putShape)
+	m.HandleFunc("GET /api/v1/albums/{name}/loudness", s.checkAlbum)
+	m.HandleFunc("POST /api/v1/albums/{name}/loudness", s.checkAlbum)
 }
 
 // shapeState is the shapes in effect: read once from shapes.json, then
@@ -151,6 +153,7 @@ type shapeView struct {
 	Contrast int    `json:"contrast"`
 	Loudness int    `json:"loudness"`
 	Shaped   bool   `json:"shaped"` // it changes anything
+	Auto     bool   `json:"auto"`   // set by the loudness check, not by hand
 	// Converted: tracks it applies to; Native: SE recordings, which play as
 	// recorded.
 	Converted int `json:"converted"`
@@ -168,7 +171,7 @@ type shapeView struct {
 
 func (s *Server) viewShape(a library.Album) shapeView {
 	sh := s.shapeOf(a.Name)
-	v := shapeView{Album: a.Name, Contrast: 100, Loudness: sh.Loudness, Shaped: sh.Active(), Limits: theShapeLimits}
+	v := shapeView{Album: a.Name, Contrast: 100, Loudness: sh.Loudness, Shaped: sh.Active(), Auto: sh.Active() && sh.Auto, Limits: theShapeLimits}
 	if sh.Contrast != 0 {
 		v.Contrast = sh.Contrast
 	}
@@ -242,6 +245,7 @@ func (s *Server) putShape(w http.ResponseWriter, r *http.Request) {
 	if req.Loudness != nil {
 		sh.Loudness = *req.Loudness
 	}
+	sh.Auto = false // by hand now
 	if err := sh.Check(); err != nil {
 		st.mu.Unlock()
 		fail(w, 400, err.Error())
@@ -263,6 +267,13 @@ func (s *Server) putShape(w http.ResponseWriter, r *http.Request) {
 	}
 	err = st.change(func(x *piano.Shapes) error {
 		x.Albums[a.Name] = sh // dropped by the store if it changes nothing
+		delete(x.AsIs, a.Name)
+		if !sh.Active() {
+			if x.AsIs == nil {
+				x.AsIs = map[string]time.Time{}
+			}
+			x.AsIs[a.Name] = time.Now().UTC().Truncate(time.Second)
+		}
 		return nil
 	})
 	st.mu.Unlock()
@@ -325,6 +336,9 @@ func (s *Server) restoreShapes(b []byte) error {
 	err := st.change(func(x *piano.Shapes) error {
 		for name, sh := range in.Albums {
 			x.Albums[name] = sh
+		}
+		if x.AsIs == nil {
+			x.AsIs = in.AsIs
 		}
 		return nil
 	})

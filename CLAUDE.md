@@ -1874,3 +1874,18 @@ the Goldberg again, and the other list items in parallel.
   same as volume −5 note for note (`Shape.Velocity` = `deck.Subdue`, the
   same floor). The player's level stays at "As recorded".
 
+## Status (2026-12-23: every converted album checked for loudness)
+
+- The owner: keep Köln at −5 for the album (it holds for a track alone
+  too), set the Paris Concert the same way (−4 if not quite as loud), and
+  check every album against a benchmark when it is converted. **Paris set
+  to −4**: it measures 2.9 against a limit of 2.8.
+- **The loudness check** (docs/LIBRARIES.md, "The loudness check"):
+  `piano/benchmark.go`, `api/benchmark.go` (`GET`/`POST
+  /albums/{name}/loudness`), called by `sepianod audio` after adding
+  tracks; too loud albums get their shaping's loudness, never one the
+  owner has set or reset (`Shape.Auto`, `Shapes.AsIs`). Shown under Shape
+  the sound. It only ever turns down.
+- Correction to the 2026-12-19 note: at −5 Köln's loudest 1% (54) are
+  softer than Zenph's Peterson's (38) and Rachmaninoff's (51), not between
+  them; its middle note (91) is.

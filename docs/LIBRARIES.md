@@ -641,6 +641,58 @@ piece is measured, played, and the velocities the simulated piano
 receives are mapped and never louder than 24; with its map off, the guard
 alone; a native piece as recorded. Not yet heard at the piano.
 
+### The loudness check (2026-12-23)
+
+**Why.** The owner found the Köln Concert "simply too loud out of the
+gate" and right at the volume's −5, then asked that "any album should be
+checked against a benchmark upon import and conversion, to ensure that
+nothing is too loud, or otherwise requires an album adjustment". A
+transcription is as loud as its recording was mastered, so some come out
+louder than anything recorded for this piano.
+
+**The measure** (`piano/benchmark.go`): how many volume steps (6% hammer
+speed) louder than Zenph's recordings an album is, as it plays before its
+shaping and the level: the mean of its middle note (Zenph's median: SE
+velocity 94) and its loud notes (Zenph's loudest tenth: 60). Zenph's
+figures are one Steinway rendering of each of the owner's 250
+performances, 415,525 notes; recordings made on this piano are left out.
+- The Köln Concert measures 4.9; the owner had chosen −5 by ear.
+- The two CDs whose exact answer is known measure as Zenph's own files of
+  the same performances do: Gould's Goldberg −0.1 against −0.7,
+  Rachmaninoff −3.1 against −3.0.
+
+**The limits** are what 19 in 20 of Zenph's own stay under:
+- 40 minutes of music or more: 2.8 (stretches of one pianist);
+- less: 4.8. Single pieces differ far more, and a loud piece is not a
+  fault: 15 captured performances of Chopin's Ballade No. 1 run from −2.6
+  to +3.2.
+
+| Verdict | When | What happens |
+|---|---|---|
+| too loud | over the limit | the album's Loudness is set to minus the steps, rounded |
+| loud | 9 in 10 of Zenph's are softer | left; the suggested step is shown |
+| in range | | left |
+| quiet | 19 in 20 are louder (−4.6 long, −8.2 short) | left: a quiet recording stays quiet |
+
+**When.** `sepianod audio` (a CD, recordings, YouTube) asks for it once it
+has added tracks to an album (`POST /albums/{name}/loudness`) and prints
+the answer. Tracks added later work it out again. An album whose shaping
+the owner has set by hand, or put back with Reset, is never changed
+(`Shape.Auto`, `Shapes.AsIs`). The album page's **Shape the sound** shows
+the result (`GET`, which changes nothing).
+
+**Where the owner's albums stand** (2026-12-23): Köln 4.9 (set to −5 by
+the owner), Paris Concert 2.9 (set to −4, the owner's choice), Zimerman's
+Ballade No. 1 4.1 and Horowitz's Carmen Variations 2.9 (single pieces,
+within the range), Gould's Well-Tempered Clavier 0.8, Ligeti 0.1, Gould's
+Goldberg −0.2; the other YouTube pieces are quieter than Zenph's middle.
+The big imported libraries were not checked album by album: each is
+already brought to Zenph's figures as a collection (the loudness map).
+
+Tested: `TestCheckLoudness`, `TestShapesByHand`,
+`TestLoudnessCheckOnImport`, `TestLoudnessCheckLine`; the owner's four
+Köln tracks through the check in the simulator came out at −5.
+
 ### Shaping an album (2026-12-07)
 
 **Why.** The owner's request of 2026-12-06: "simple controls, like a

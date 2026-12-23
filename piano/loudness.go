@@ -91,18 +91,22 @@ func (h *Histogram) Anchors() Anchors {
 	if h.Notes == 0 {
 		return a
 	}
-	at := func(q float64) uint16 {
-		rank := max(int(math.Ceil(q*float64(h.Notes))), 1)
-		n := 0
-		for v, c := range h.Counts {
-			if n += c; n >= rank {
-				return uint16(v)
-			}
-		}
-		return SilentVelocity - 1
-	}
+	at := h.At
 	a.Loudest, a.Top01, a.Top1, a.Median, a.Softest1 = at(0), at(0.001), at(0.01), at(0.5), at(0.99)
 	return a
+}
+
+// At is the velocity of the note at rank q (0 the loudest, 1 the softest),
+// counted from the loudest (nearest rank).
+func (h *Histogram) At(q float64) uint16 {
+	rank := max(int(math.Ceil(q*float64(h.Notes))), 1)
+	n := 0
+	for v, c := range h.Counts {
+		if n += c; n >= rank {
+			return uint16(v)
+		}
+	}
+	return SilentVelocity - 1
 }
 
 // LoudnessMap moves a collection's velocities onto the native figures.

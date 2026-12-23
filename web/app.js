@@ -3606,6 +3606,10 @@ function albumShapePanel(name, playingHere) {
   const loudness = h('input', { type: 'range', class: 'shape-range', id: 'shape-loudness', min: -8, max: 8, step: 1, value: 0, list: 'shape-loudness-marks',
     oninput: () => moved(), onchange: () => saveSoon(0) });
   const whenEl = h('p', { class: 'shape-when small', role: 'status' });
+  // The loudness check (piano/benchmark.go): asked for when the panel is
+  // opened, as the Pi reads the album's notes for it.
+  const checkEl = h('p', { class: 'shape-check small', hidden: true });
+  let checked = null; // its answer, once asked
   const resetBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: reset }, 'Reset');
   const replayBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: (e) => replay(e.currentTarget) }, icon('restart'), 'Replay this track');
   const playBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: async (e) => { await flush(); startPlay({ album: name }, e.currentTarget); } }, icon('play'), 'Play the album');
@@ -3618,10 +3622,41 @@ function albumShapePanel(name, playingHere) {
     h('div', { class: 'shape-row' },
       h('label', { class: 'shape-label', for: 'shape-loudness' }, 'Loudness'), loudnessVal, loudness,
       h('p', { class: 'hint' }, 'Everything louder or softer. Each step is one step of the volume.')),
+    checkEl,
     h('datalist', { id: 'shape-contrast-marks' }, h('option', { value: 100 })),
     h('datalist', { id: 'shape-loudness-marks' }, h('option', { value: 0 })),
     whenEl,
     h('div', { class: 'btn-row' }, resetBtn, replayBtn, playBtn));
+  el.addEventListener('toggle', () => { if (el.open) check(); });
+
+  async function check() {
+    try {
+      checked = checked || await api('GET', albumPath(name) + '/loudness');
+      showCheck();
+    } catch { /* an older service, or the album has just gone */ }
+  }
+
+  // How the album compares with Zenph's recordings, before its shaping.
+  function showCheck() {
+    if (!checked || !data) return;
+    const c = checked;
+    const set = data.loudness;
+    const n = Math.abs(c.steps).toFixed(1);
+    const than = `${n} steps ${c.steps < 0 ? 'quieter' : 'louder'} than Zenph’s recordings`;
+    let text = '';
+    if (c.verdict === 'too_loud') {
+      text = `Checked: ${than}, louder than their range for this much music.` +
+        (data.auto ? ` Loudness was set to −${Math.abs(set)} when it was added; move the slider to choose your own.` : set ? '' : ` Try ${Math.abs(c.suggest)} steps softer.`);
+    } else if (c.verdict === 'loud') {
+      text = `Checked: ${than}, at the loud end of their range.` + (set ? '' : ` If it sounds too loud, try ${Math.abs(c.suggest)} steps softer.`);
+    } else if (c.verdict === 'quiet') {
+      text = `Checked: ${than}. Left as it is: a quiet recording stays quiet.`;
+    } else if (c.verdict === 'ok') {
+      text = `Checked: ${than}, within their range.`;
+    }
+    checkEl.hidden = !text;
+    setText(checkEl, text && text + ' (As converted, before the sliders.)');
+  }
 
   async function load() {
     try {
@@ -3638,6 +3673,7 @@ function albumShapePanel(name, playingHere) {
     if (!data) return;
     el.hidden = !(data.converted > 0);
     if (el.hidden) return;
+    showCheck();
     if (fromServer) {
       contrast.min = data.limits.min_contrast;
       contrast.max = data.limits.max_contrast;
