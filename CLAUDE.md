@@ -1889,3 +1889,20 @@ the Goldberg again, and the other list items in parallel.
 - Correction to the 2026-12-19 note: at −5 Köln's loudest 1% (54) are
   softer than Zenph's Peterson's (38) and Rachmaninoff's (51), not between
   them; its middle note (91) is.
+- **Not yet installed on the Pi** (it runs ab581eb): this PC slept in the
+  middle of two copies (Modern Standby, seconds after waking), then the
+  owner was at the piano. The PC's converter has it; until the Pi does, it
+  prints "loudness … not checked". Lesson: `deploy.sh`'s errors were lost
+  in a `grep`; a stalled `scp` here means the PC slept.
+- **The Ständchen "gone from the library"**: it was not. `ph5trjfc` (the
+  owner's edit) was listed and in use throughout; not reproduced. On Dec 20
+  the original `mekqv2xq` was played whole, from an old History entry, so
+  without the edited pedals (they differ in the first 3.7 s). Now starred,
+  composer "Franz Liszt" (was "F. Liszt - Schubert").
+- **Hammer readings lost in the top** (two recordings, 2026-12-23): from
+  G#5 up 93 of 212 presses came without a hammer reading (5 of 683 in every
+  earlier recording); below, 1.7% as before. A#5 31 of 31, G#5 27/54, C#6
+  10/17, F#6 7/13, A5 5/14; B5, C6, D#6 and F6 fine. Hardware: the hammer
+  velocity sensors (AnyHam in Tools tests them), not the link or the Pi.
+  Such presses play silently; "fill in" (Corrections) gives them the
+  loudness of the notes around them.
