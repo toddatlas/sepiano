@@ -1906,3 +1906,9 @@ the Goldberg again, and the other list items in parallel.
   velocity sensors (AnyHam in Tools tests them), not the link or the Pi.
   Such presses play silently; "fill in" (Corrections) gives them the
   loudness of the notes around them.
+  The second recording (`vu3yxks6`) has a repaired copy (`b8bsxmxp`, the
+  owner asked): its 92 lost readings from G#5 up given the median of the
+  notes in the same hand within 1 s, one step louder (on 390 top notes of
+  known loudness every simple estimate misses by about 3 steps and leans a
+  step soft). Its 26 silent presses lower down, the usual 1.5% where the
+  sensors work, were left. "Fill in" for all recordings stays off.
