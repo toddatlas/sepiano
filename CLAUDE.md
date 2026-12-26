@@ -1923,3 +1923,10 @@ the Goldberg again, and the other list items in parallel.
   the middle of Zenph's recordings, though the owner had played it without
   touching the volume. Under 40 minutes of music, too loud now means down
   to Zenph's loud end only (3.2; `benchLimits.to`): −3 for it.
+- **The top hammer readings are back** after the owner switched the
+  piano's own system off and on (2026-12-23, late): three recordings made
+  since read every press from G#5 up (94 of 94; A#5 28 of 28, G#5 25 of
+  25), against 93 of 212 lost just before. So it was the sensor
+  electronics' state, not a broken sensor: if hammer readings go missing
+  key by key again, power-cycle the piano first. The bad recording
+  (`vu3yxks6`) is hidden; the owner had deleted its repaired copy.
