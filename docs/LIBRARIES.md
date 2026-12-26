@@ -669,10 +669,18 @@ performances, 415,525 notes; recordings made on this piano are left out.
 
 | Verdict | When | What happens |
 |---|---|---|
-| too loud | over the limit | the album's Loudness is set to minus the steps, rounded |
+| too loud | over the limit | the album's Loudness is set: 40 minutes or more, to Zenph's middle (minus the steps); less, only to their loud end (3.2) |
 | loud | 9 in 10 of Zenph's are softer | left; the suggested step is shown |
 | in range | | left |
 | quiet | 19 in 20 are louder (−4.6 long, −8.2 short) | left: a quiet recording stays quiet |
+
+**A loud single piece keeps most of its loudness** (2026-12-26). The first
+piece the check caught on the piano was Horowitz's *Stars and Stripes
+Forever* (YouTube, 4 minutes): 5.9, set to −6, the middle of all of
+Zenph's recordings. The owner had played it without touching the volume.
+Over a long album loud and quiet music even out and what is left is the
+recording's level; one loud piece is mostly loud music. So a shorter one
+is brought only to where 9 in 10 of Zenph's are softer: −3 here.
 
 **When.** `sepianod audio` (a CD, recordings, YouTube) asks for it once it
 has added tracks to an album (`POST /albums/{name}/loudness`) and prints

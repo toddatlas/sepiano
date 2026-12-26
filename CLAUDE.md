@@ -1912,3 +1912,14 @@ the Goldberg again, and the other list items in parallel.
   known loudness every simple estimate misses by about 3 steps and leans a
   step soft). Its 26 silent presses lower down, the usual 1.5% where the
   sensors work, were left. "Fill in" for all recordings stays off.
+
+## Status (2026-12-26: the loudness check on the piano)
+
+- **Installed on the Pi** (7588de7 at 12:01, then the rule below), with
+  the owner's OK, the piano idle. Every CD and YouTube album checked (19):
+  Köln (−5) and Paris (−4) are by hand and stay. One was over:
+  Horowitz's *Stars and Stripes* (YouTube, added 12-23), 5.9.
+- **A single loud piece keeps most of its loudness:** it was set to −6,
+  the middle of Zenph's recordings, though the owner had played it without
+  touching the volume. Under 40 minutes of music, too loud now means down
+  to Zenph's loud end only (3.2; `benchLimits.to`): −3 for it.

@@ -2189,7 +2189,7 @@ components:
         minutes: { type: number }
         notes: { type: integer }
         verdict: { type: string, enum: [ok, loud, too_loud, quiet, unknown] }
-        suggest: { type: integer, description: "The album loudness that brings it to Zenph's; 0 unless loud or too loud" }
+        suggest: { type: integer, description: "The album loudness that brings it to Zenph's middle, or less than 40 minutes of music to their loud end (3.2); 0 unless loud or too loud" }
         loudness: { type: integer, description: "The album's loudness now" }
         by_hand: { type: boolean, description: "The owner has set the album's shaping, or put it back as it is: the check leaves it alone" }
         set: { type: boolean, description: This request changed the album's loudness }

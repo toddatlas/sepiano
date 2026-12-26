@@ -30,9 +30,10 @@ func TestCheckLoudness(t *testing.T) {
 		{"the Köln Concert", 4.9, 64, LoudnessTooLoud, -5},
 		{"the Paris Concert", 3.0, 50, LoudnessTooLoud, -3},
 		{"a long album within the range", 2, 60, LoudnessOK, 0},
-		{"a loud single piece is not a fault", 4.1, 9, LoudnessLoud, -4},
+		{"a loud single piece is not a fault", 4.1, 9, LoudnessLoud, -1},
 		{"the same loudness for a whole album", 4.1, 60, LoudnessTooLoud, -4},
-		{"a single piece past Zenph's loudest", 6, 9, LoudnessTooLoud, -6},
+		{"a showpiece keeps most of its loudness", 5.9, 4, LoudnessTooLoud, -3},
+		{"a single piece barely loud", 3.3, 4, LoudnessLoud, -1},
 		{"never past the slider", 11, 60, LoudnessTooLoud, MinShapeLoudness},
 		{"a quiet piece stays as it is", -11, 7, LoudnessQuiet, 0},
 		{"a quietish piece", -6, 7, LoudnessOK, 0},
@@ -45,7 +46,8 @@ func TestCheckLoudness(t *testing.T) {
 	if got := CheckLoudness(&Histogram{Notes: 5}, 1); got.Verdict != LoudnessUnknown || got.Suggest != 0 {
 		t.Errorf("too few notes: %+v", got)
 	}
-	// The suggestion does what it says: the album then measures as Zenph's.
+	// The suggestion does what it says: a long album then measures as
+	// Zenph's.
 	h, sh := spread(5), Shape{Loudness: CheckLoudness(spread(5), 60).Suggest}
 	after := &Histogram{Notes: h.Notes}
 	for v, n := range h.Counts {

@@ -22,6 +22,12 @@ import "math"
 // than whole albums, and a loud piece is not a fault. The limits are what 19
 // in 20 of Zenph's own stay under: single pieces and stretches of one
 // pianist under 40 minutes 4.8, longer stretches 2.8.
+//
+// How far down depends on it too. Over a long album loud and quiet music
+// even out, so what is left over is the recording's level: it is brought to
+// Zenph's middle, as the owner did with Köln. A single loud piece is mostly
+// loud music (Horowitz's Stars and Stripes, 5.9): it is brought only to the
+// loud end of Zenph's, where 9 in 10 of theirs are softer.
 
 // Zenph's figures the check compares with, in SE velocity (smaller is
 // louder).
@@ -33,12 +39,13 @@ const (
 )
 
 // benchLimits are Zenph's range for a length: louder than 19 in 20 of
-// theirs, louder than 9 in 10, and quieter than 19 in 20.
-type benchLimits struct{ tooLoud, loud, quiet float64 }
+// theirs, louder than 9 in 10, and quieter than 19 in 20; and where one too
+// loud is brought to.
+type benchLimits struct{ tooLoud, loud, quiet, to float64 }
 
 var (
-	benchShort = benchLimits{4.8, 3.2, -8.2}
-	benchLong  = benchLimits{2.8, 2.5, -4.6}
+	benchShort = benchLimits{4.8, 3.2, -8.2, 3.2}
+	benchLong  = benchLimits{2.8, 2.5, -4.6, 0}
 )
 
 // Verdicts of a LoudnessCheck.
@@ -59,7 +66,8 @@ type LoudnessCheck struct {
 	Notes   int     `json:"notes"`
 	Verdict string  `json:"verdict"`
 	// Suggest is the album loudness (Shape.Loudness) that brings it to
-	// Zenph's: 0 unless it is loud or too loud.
+	// Zenph's middle, or a shorter one to their loud end: 0 unless it is
+	// loud or too loud.
 	Suggest int `json:"suggest"`
 }
 
@@ -88,7 +96,7 @@ func CheckLoudness(h *Histogram, minutes float64) LoudnessCheck {
 		c.Verdict = LoudnessOK
 	}
 	if c.Verdict == LoudnessTooLoud || c.Verdict == LoudnessLoud {
-		c.Suggest = max(-int(math.Round(c.Steps)), MinShapeLoudness)
+		c.Suggest = max(-max(int(math.Round(c.Steps-lim.to)), 1), MinShapeLoudness)
 	}
 	return c
 }

@@ -3641,14 +3641,15 @@ function albumShapePanel(name, playingHere) {
     if (!checked || !data) return;
     const c = checked;
     const set = data.loudness;
+    const softer = (s) => `${Math.abs(s)} step${Math.abs(s) === 1 ? '' : 's'} softer`;
     const n = Math.abs(c.steps).toFixed(1);
     const than = `${n} steps ${c.steps < 0 ? 'quieter' : 'louder'} than Zenph’s recordings`;
     let text = '';
     if (c.verdict === 'too_loud') {
       text = `Checked: ${than}, louder than their range for this much music.` +
-        (data.auto ? ` Loudness was set to −${Math.abs(set)} when it was added; move the slider to choose your own.` : set ? '' : ` Try ${Math.abs(c.suggest)} steps softer.`);
+        (data.auto ? ` Loudness was set to −${Math.abs(set)} when it was added; move the slider to choose your own.` : set ? '' : ` Try ${softer(c.suggest)}.`);
     } else if (c.verdict === 'loud') {
-      text = `Checked: ${than}, at the loud end of their range.` + (set ? '' : ` If it sounds too loud, try ${Math.abs(c.suggest)} steps softer.`);
+      text = `Checked: ${than}, at the loud end of their range.` + (set ? '' : ` If it sounds too loud, try ${softer(c.suggest)}.`);
     } else if (c.verdict === 'quiet') {
       text = `Checked: ${than}. Left as it is: a quiet recording stays quiet.`;
     } else if (c.verdict === 'ok') {
