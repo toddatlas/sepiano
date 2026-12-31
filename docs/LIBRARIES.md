@@ -690,7 +690,7 @@ the owner has set by hand, or put back with Reset, is never changed
 the result (`GET`, which changes nothing).
 
 **Where the owner's albums stand** (2026-12-23): Köln 4.9 (set to −5 by
-the owner), Paris Concert 2.9 (set to −4, the owner's choice), Zimerman's
+the owner), Paris Concert 2.9 (set to −4, then −6 on 2026-12-30, the owner's choice), Zimerman's
 Ballade No. 1 4.1 and Horowitz's Carmen Variations 2.9 (single pieces,
 within the range), Gould's Well-Tempered Clavier 0.8, Ligeti 0.1, Gould's
 Goldberg −0.2; the other YouTube pieces are quieter than Zenph's middle.

@@ -1930,3 +1930,19 @@ the Goldberg again, and the other list items in parallel.
   electronics' state, not a broken sensor: if hammer readings go missing
   key by key again, power-cycle the piano first. The bad recording
   (`vu3yxks6`) is hidden; the owner had deleted its repaired copy.
+
+## Status (2026-12-30: the Paris Concert at −6)
+
+- The owner asked whether Paris had been turned down like Köln ("heavy
+  volume that seemed a bit excessive"). It had: −4 since 2026-12-23. The
+  log of their 2026-12-27 evening play shows 7 volume presses 3.5 min into
+  "October 17, 1988" and 7 more as "The Wind" began, the level now back at
+  0: most likely down, then up again (the log does not give the direction).
+- **Paris set to −6** (`PUT /albums/Paris Concert/shape`, contrast 100%),
+  the owner's choice. The heavy part is "October 17, 1988" at 10–15 and
+  23–28 min: at −4 still 3.0 and 2.0 steps over Zenph's middle, about as
+  Köln's loudest stretch at −5 (2.7); at −6, 0.8 and 0.0. The whole album
+  goes from −1.1 to −3.1, 0.6% of its notes at the 400 floor. "The Wind"
+  was already quiet (−8.1 at −4) and drops too; if it is now too faint, a
+  lower contrast (loud passages down, quiet ones kept) is the thing to
+  try. Köln stays at −5. Not yet heard by the owner.
