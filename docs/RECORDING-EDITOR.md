@@ -302,6 +302,46 @@ The editor's operations live in `web/edittools.js`.
 - **Shortcuts:** Ctrl+C, X, V (Shift+V inserts), D duplicates, and Esc
   clears. Undo covers ranges too.
 
+## Hammer readings lost (2027-01-01)
+
+**Why.** Twice the piano's hammer sensors stopped reading some keys
+altogether, in the upper half of the keyboard: on 2026-12-23 (A#5, G#5,
+C#6, F#6, A5) and 2026-12-31 (D5, E5, D6). The recorder writes such a
+press with velocity 0, and the player moves the key without sounding it:
+the owner saw "the keys move, just not all the way to the bottom" and
+missed soft notes. Both times the readings came back once the piano's own
+system had been switched off and on. Nothing said so when the take was
+made, so more could be recorded in the same state. The owner asked for a
+warning.
+
+**The rule** (`piano.LostReadings`). About 1 press in 100 has no reading
+anyway, scattered over the keyboard, so the fault is told by the same key
+failing again and again:
+- one key has lost three readings or more, at least a third of its
+  presses; or
+- two keys have each lost two or more, at least half of theirs.
+
+Then every key that lost at least half its presses is listed too. In the
+owner's 30 sound recordings (12,000 presses) nothing comes to either; the
+nearest is E2, 2 of 3, on 2026-11-29. Both faulty takes pass the first. A
+short take with one or two lost notes is not noticed: that cannot be told
+from the usual scatter.
+
+**What it shows.** As a recording is saved:
+- a message after "Saved the recording": which keys, how many notes, and
+  to switch the piano's system off and on before recording again (also in
+  the Pi's log);
+- the same at the top of the Record screen, until the next take is armed;
+- on the recording's page and its Key check, for old recordings too.
+
+It only tells; the recording is saved as ever. Keys pressed silently on
+purpose look the same, and the message says so. A copy whose notes were
+given a loudness no longer warns.
+
+Tested with the counts of the real recordings (`TestLostReadings`), and
+through the simulator, whose recorder can lose keys (`Instrument.LostKeys`,
+`TestRecordingLostReadings`).
+
 ## Recording details (2026-11-26)
 
 The owner asked for recordings to carry what the library's catalogue

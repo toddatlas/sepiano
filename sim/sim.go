@@ -65,6 +65,10 @@ type Instrument struct {
 	// level of 0 from the table, and the firmware stops the program with
 	// "PROGRAM ERROR AT ADDRESS BEDA" when the note's time comes. 0: no limit.
 	StrikeLimit uint16
+	// LostKeys makes the recorder write these keys' presses with no hammer
+	// reading (velocity 0), as the real one did when its sensor electronics
+	// stopped reading some keys (2026-12-23 and 2026-12-31).
+	LostKeys []uint8
 	// Played, if set, gets each performance the player reads, as the piano
 	// would play it (tests look at the velocities that arrive).
 	Played func(kb *se.KB)
@@ -670,6 +674,11 @@ func (c *conn) recorder(banner string) error {
 		}
 		p := Phrase(uint32(max(c.clk.value(), se.TicksPerSecond)))
 		p.KB.Format, p.KB.Model, p.KB.Text = kind, serial, text
+		for i, e := range p.KB.Events {
+			if e.On && bytes.IndexByte(c.in.LostKeys, e.Key) >= 0 {
+				p.KB.Events[i].Vel = 0
+			}
+		}
 		kb, lp, sp, err := p.Encode()
 		if err != nil {
 			return err

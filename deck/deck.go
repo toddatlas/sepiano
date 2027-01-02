@@ -202,8 +202,9 @@ type Config struct {
 
 	// StagingDir receives recordings before OnRecorded imports them.
 	StagingDir string
-	// OnRecorded imports dir/name.{kb,lp,sp} and returns the new piece id.
-	OnRecorded func(dir, name, title string) (string, error)
+	// OnRecorded imports dir/name.{kb,lp,sp} and returns the new piece id,
+	// and a warning about the recording itself, if there is one to give.
+	OnRecorded func(dir, name, title string) (id, warning string, err error)
 
 	// Level is the remembered level; OnLevel is told when it changes.
 	Level   int
@@ -1055,7 +1056,7 @@ func (d *Deck) finishRecording(s *session, ok bool) {
 	if d.cfg.OnRecorded == nil {
 		return
 	}
-	id, err := d.cfg.OnRecorded(d.cfg.StagingDir, s.name, s.title)
+	id, warning, err := d.cfg.OnRecorded(d.cfg.StagingDir, s.name, s.title)
 	if err != nil {
 		d.notice("error", "Could not save the recording (it is kept as %s): %v", base, err)
 		return
@@ -1063,6 +1064,9 @@ func (d *Deck) finishRecording(s *session, ok bool) {
 	clean()
 	d.Publish(Event{"library", map[string]string{"id": id}})
 	d.notice("info", "Saved the recording “%s”", s.title)
+	if warning != "" {
+		d.notice("warn", "%s", warning)
+	}
 }
 
 func (d *Deck) addConsole(line string) {

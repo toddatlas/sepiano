@@ -63,7 +63,7 @@ func newEnv(t *testing.T) *env {
 		Player:     func() (*host.Program, error) { return progs.Load("play") },
 		Recorder:   func() (*host.Program, error) { return progs.Load("record") },
 		StagingDir: t.TempDir(),
-		OnRecorded: func(dir, name, title string) (string, error) { return s.SaveRecording(dir, name, title) },
+		OnRecorded: func(dir, name, title string) (string, string, error) { return s.SaveRecording(dir, name, title) },
 		RetryMin:   100 * time.Millisecond, RetryMax: 200 * time.Millisecond,
 	})
 	ctx, cancel := context.WithCancel(context.Background())
@@ -238,6 +238,77 @@ func TestRecordingThroughAPI(t *testing.T) {
 	}
 	if p := ps[0]; p.Collection != RecordedCollection || p.Instrument != library.DefaultInstrument || p.Performer != "" {
 		t.Fatalf("catalogue details: %+v", p)
+	}
+}
+
+// A recording that lost hammer readings says so: in the piece, in its Key
+// check, and not in a sound recording. An edited copy that gives the notes a
+// loudness has nothing to warn about.
+func TestRecordingLostReadings(t *testing.T) {
+	e := newEnv(t)
+	take := func(title string) map[string]any {
+		t.Helper()
+		if code, b := e.do("POST", "/api/v1/record/arm", map[string]string{"title": title}); code != 202 {
+			t.Fatalf("arm: %d %s", code, b)
+		}
+		e.waitState("armed")
+		e.do("POST", "/api/v1/record/start", nil)
+		time.Sleep(1200 * time.Millisecond)
+		e.do("POST", "/api/v1/record/stop", nil)
+		e.waitState("idle")
+		for _, p := range e.lib.List(library.Filter{}) {
+			if p.Title == title {
+				_, b := e.do("GET", "/api/v1/pieces/"+p.ID, nil)
+				var m map[string]any
+				if err := json.Unmarshal(b, &m); err != nil {
+					t.Fatal(err)
+				}
+				return m
+			}
+		}
+		t.Fatalf("%s was not saved", title)
+		return nil
+	}
+	if m := take("Sound take"); m["lost_readings"] != nil {
+		t.Fatalf("a sound recording is called faulty: %v", m["lost_readings"])
+	}
+	e.in.LostKeys = []uint8{60, 64}
+	m := take("Faulty take")
+	lost, _ := m["lost_readings"].([]any)
+	if len(lost) != 2 || lost[0].(map[string]any)["name"] != "C4" || lost[1].(map[string]any)["name"] != "E4" {
+		t.Fatalf("lost readings: %v", m["lost_readings"])
+	}
+	id := m["id"].(string)
+	for _, path := range []string{"/api/v1/pieces/" + id + "?related=1", "/api/v1/pieces/" + id + "/keys"} {
+		if _, b := e.do("GET", path, nil); !strings.Contains(string(b), `"name":"E4","lost":`) {
+			t.Errorf("%s does not say so: %.300s", path, b)
+		}
+	}
+	// Repaired in the editor, as a separate copy.
+	_, b := e.do("GET", "/api/v1/pieces/"+id+"/performance", nil)
+	var perf struct {
+		Notes [][4]int64 `json:"notes"`
+	}
+	if err := json.Unmarshal(b, &perf); err != nil {
+		t.Fatal(err)
+	}
+	for i := range perf.Notes {
+		if perf.Notes[i][3] == 0 {
+			perf.Notes[i][3] = 250
+		}
+	}
+	code, b := e.do("POST", "/api/v1/pieces/"+id+"/edits", map[string]any{"notes": perf.Notes})
+	if code != 201 {
+		t.Fatalf("edit: %d %s", code, b)
+	}
+	var saved struct {
+		Piece library.Piece `json:"piece"`
+	}
+	if err := json.Unmarshal(b, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if _, b := e.do("GET", "/api/v1/pieces/"+saved.Piece.ID, nil); strings.Contains(string(b), "lost_readings") {
+		t.Errorf("the repaired copy still warns: %s", b)
 	}
 }
 

@@ -2,9 +2,12 @@ package api
 
 import (
 	"net/http"
+	"path/filepath"
 	"strings"
 
 	"sepiano/library"
+	"sepiano/piano"
+	"sepiano/se"
 )
 
 // Recording details: what a recording made on this piano is, for the
@@ -66,8 +69,9 @@ func (s *Server) putRecordingDetails(w http.ResponseWriter, r *http.Request) {
 }
 
 // SaveRecording adds a recording the piano has just made to the library,
-// with the details given (the deck calls it, through Config.OnRecorded).
-func (s *Server) SaveRecording(dir, name, title string) (string, error) {
+// with the details given (the deck calls it, through Config.OnRecorded). The
+// warning it returns says when the recording lost hammer readings.
+func (s *Server) SaveRecording(dir, name, title string) (id, warning string, err error) {
 	s.recMu.Lock()
 	d := s.rec
 	s.rec = recordingDetails{}
@@ -77,8 +81,9 @@ func (s *Server) SaveRecording(dir, name, title string) (string, error) {
 	}
 	p, err := s.Lib.AddRecording(dir, name, title)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
+	warning = piano.LostReadingsText(s.lostReadings(p))
 	set := s.Lib.Settings()
 	patch := library.Patch{}
 	str := func(v string) *string { return &v }
@@ -118,7 +123,24 @@ func (s *Server) SaveRecording(dir, name, title string) (string, error) {
 		patch.Favorite = &fav
 	}
 	if _, err := s.Lib.Update(p.ID, patch); err != nil {
-		return p.ID, err
+		return p.ID, warning, err
 	}
-	return p.ID, nil
+	return p.ID, warning, nil
+}
+
+// lostReadings returns the keys whose hammer readings a recording made here
+// has lost (piano.LostReadings), or nil: none, or not such a recording.
+func (s *Server) lostReadings(p library.Piece) []piano.KeyLoss {
+	if !p.RecordedHere() {
+		return nil
+	}
+	dir, base, err := s.Lib.Files(p.ID)
+	if err != nil {
+		return nil
+	}
+	perf, err := se.Load(filepath.Join(dir, base))
+	if err != nil {
+		return nil
+	}
+	return piano.LostReadings(perf)
 }

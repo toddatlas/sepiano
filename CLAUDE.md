@@ -1979,5 +1979,10 @@ the Goldberg again, and the other list items in parallel.
   So it can happen after a day on, not always. **Before recording, if the
   piano has been on for a day or more, switch it off and on.**
 - The owner put the repaired version (`p7xcn9fi`) in use at 21:27.
-- Offered, not built: a warning in the app when a recording comes in with
-  a key's readings lost (`piano.CheckKeys` already counts them).
+- **The app now warns when a recording loses readings** (the owner: "Yes,
+  build it"; docs/RECORDING-EDITOR.md, "Hammer readings lost"):
+  `piano.LostReadings`, a second notice as the take is saved
+  (`deck.Config.OnRecorded` returns a warning), at the top of the Record
+  screen until the next take, and on the piece's page and Key check
+  (`lost_readings`). Of 33 takes it flags only the faulty one. Tried in the
+  simulator, phone and laptop. **Not installed on the Pi.**

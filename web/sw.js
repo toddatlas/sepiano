@@ -6,7 +6,7 @@
 // alone, so the event stream, uploads and downloads always go straight to the
 // network.
 
-const VERSION = 'v63';
+const VERSION = 'v64';
 const PREFIX = 'piano-shell-';
 const CACHE = PREFIX + VERSION;
 const SHELL = ['/', '/app.js', '/editor.js', '/edittools.js', '/pianosound.js', '/listen.js', '/style.css', '/icon.svg', '/manifest.webmanifest'];

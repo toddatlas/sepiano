@@ -680,7 +680,7 @@ paths:
   /record/stop:
     post:
       summary: Stop recording and save (Enter)
-      description: The deck goes `saving`, then `idle`. A `library` event and a `notice` announce the new piece.
+      description: The deck goes `saving`, then `idle`. A `library` event and a `notice` announce the new piece. A second `notice` (`warn`) follows when it lost hammer readings (the piece's `lost_readings`).
       responses:
         "200": { $ref: "#/components/responses/Status" }
         "409": { $ref: "#/components/responses/Error" }
@@ -827,6 +827,10 @@ paths:
                   - type: object
                     properties:
                       work: { $ref: "#/components/schemas/Work" }
+                      lost_readings:
+                        type: array
+                        description: "For a recording made here: the keys whose hammer readings a fault has lost (more than the usual few); absent when there are none"
+                        items: { $ref: "#/components/schemas/KeyLoss" }
                       related:
                         type: object
                         properties:
@@ -1464,6 +1468,10 @@ paths:
                       threshold: { type: number }
                       keys: { type: array, items: { $ref: "#/components/schemas/KeyStat" } }
                       outliers: { type: array, items: { $ref: "#/components/schemas/KeyStat" } }
+                      lost:
+                        type: array
+                        description: the keys whose hammer readings a fault has lost; absent when there are none
+                        items: { $ref: "#/components/schemas/KeyLoss" }
                       no_reading:
                         type: array
                         items:
@@ -2488,6 +2496,15 @@ components:
         median: { type: integer }
         spread: { type: number, description: "the middle half's range in hammer speed, % of the median" }
         deviation: { type: number, description: "% hammer speed against the neighbouring keys; positive records louder" }
+
+    KeyLoss:
+      type: object
+      description: A key whose presses came without a hammer reading (velocity 0), so they play as silent presses
+      properties:
+        note: { type: integer }
+        name: { type: string }
+        lost: { type: integer, description: presses with no reading }
+        presses: { type: integer, description: all of the key's presses }
 
     ReleaseStat:
       type: object

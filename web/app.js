@@ -991,7 +991,7 @@ function recordingSaved(id) {
   api('GET', piecePath(id))
     .then((p) => {
       if (p && r.saved && r.saved.id === id) {
-        r.saved = { id, title: p.title || r.saved.title };
+        r.saved = { id, title: p.title || r.saved.title, lost: p.lost_readings || [] };
         if (current.update && app.status) current.update(app.status, app.status);
       }
     })
@@ -1209,6 +1209,22 @@ function toast(text, level = 'info') {
   els.toasts.append(el);
   while (els.toasts.children.length > 3) els.toasts.firstElementChild.remove();
   setTimeout(dismiss, lvl === 'error' ? 8000 : lvl === 'warn' ? 6000 : 4000);
+}
+
+// lostReadings is the warning that a recording lost hammer readings
+// (piano.LostReadings): which keys, and what to do. `take` is the recording
+// just made ({id, title}), on the Record screen.
+function lostReadings(lost, take) {
+  if (!lost || !lost.length) return null;
+  const keys = lost.map((k) => `${k.name} (${k.lost} of ${k.presses})`);
+  const list = keys.length > 1 ? `${keys.slice(0, -1).join(', ')} and ${keys[keys.length - 1]}` : keys[0];
+  const notes = lost.reduce((a, k) => a + k.lost, 0);
+  return h('div', { class: 'message message-warn', role: 'status' },
+    h('p', null, h('strong', null, 'The piano lost some hammer readings', take ? [' in ', h('a', { href: pieceHref(take.id) }, `“${take.title}”`)] : '', '. '),
+      `Presses with no reading: ${list}. The piano moves those keys without sounding them, so ${notes} notes are silent when this plays.`),
+    h('p', null, take
+      ? 'Before the next take, switch the piano’s own system off, wait a few seconds and switch it on. That has brought the readings back before. If you pressed these keys silently on purpose, nothing is wrong.'
+      : 'You can give them a loudness in the editor. Before you record again, switch the piano’s own system off and on.'));
 }
 
 // confirmDialog({title, text, ok, danger}) -> Promise<boolean>
@@ -4039,6 +4055,7 @@ function pieceScreen(root, [id]) {
       p.replaced_by && h('p', { class: 'message message-info hidden-note' }, 'Not in use: another version of this piece plays in its album and play lists. ',
         h('a', { class: 'btn btn-small', href: pieceHref(p.replaced_by) }, 'The version in use'),
         h('button', { class: 'btn btn-small', type: 'button', onclick: () => useVersion(id, load) }, 'Use this version')),
+      lostReadings(p.lost_readings),
       h('div', { class: 'piece-actions' },
         playBtn,
         starButton('piece', id, p, `“${p.title || 'Untitled'}”`, { large: true }),
@@ -4642,6 +4659,7 @@ function recordScreen(root) {
   const stage = h('div', { class: 'rec-stage' });
   const errorBox = h('div', { class: 'message message-error', role: 'alert', hidden: true });
   const savedBox = h('section', { class: 'card', hidden: true });
+  const lostBox = h('div', { class: 'rec-lost', hidden: true }); // at the top: it is for before the next take
   const timerEl = h('div', { class: 'rec-timer', role: 'timer' }, '0:00');
   const recTitleEl = h('p', { class: 'rec-title' });
   const faultEl = h('p', { class: 'message message-error' });
@@ -4649,7 +4667,7 @@ function recordScreen(root) {
   const stopBtn = h('button', { class: 'rec-big rec-big-stop', type: 'button', 'aria-label': 'Stop and save', onclick: () => run('stop', '/record/stop') }, icon('stop'));
   const discardBtn = h('button', { class: 'btn btn-danger', type: 'button', onclick: discard }, icon('trash'), 'Discard');
 
-  root.append(h('h1', { class: 'screen-title' }, 'Record'), stage, errorBox, savedBox);
+  root.append(h('h1', { class: 'screen-title' }, 'Record'), lostBox, stage, errorBox, savedBox);
   update(app.status);
 
   function update(s) {
@@ -4757,6 +4775,12 @@ function recordScreen(root) {
   function renderSaved() {
     const sv = app.rec.saved;
     const visible = !!sv && !['loading', 'armed', 'recording', 'saving'].includes(mode);
+    const lost = visible && (sv.lost || []).length > 0;
+    if (lost === lostBox.hidden) {
+      lostBox.hidden = !lost;
+      fill(lostBox, lost && lostReadings(sv.lost, sv));
+      if (lost) window.scrollTo(0, 0);
+    }
     const key = visible ? `${sv.id}\n${sv.title}` : '';
     if (key === savedKey) return;
     savedKey = key;
@@ -5730,6 +5754,7 @@ function pieceKeysScreen(root, [id], _ctx, many = false) {
       many
         ? h('p', { class: 'piano-sub' }, r.pieces.map((p, i) => [i ? ', ' : '', h('a', { href: pieceKeysHref(p.id) }, p.title || 'Untitled')]))
         : h('p', { class: 'piano-sub' }, h('a', { href: pieceHref(id) }, title), r.origin === 'recorded' ? ' · recorded on this piano' : '', ' · ', h('a', { href: editHref(id) }, 'open in the editor')),
+      !many && r.recorded_here && lostReadings(c.lost),
       none.length > 0 && h('div', { class: 'message message-error' },
         h('p', null, `${none.reduce((a, k) => a + k.count, 0)} notes have no hammer reading (velocity 0): ${none.map((k) => (k.count > 1 ? `${k.name} ×${k.count}` : k.name)).join(', ')}. The key went down but the recorder measured no hammer speed, and on playback the player moves such a key down without sounding it (a silent press). If the note sounded when you played it, its hammer sensor missed it: give it a loudness in the editor, or turn on “fill in” in Corrections.`)),
       h('section', { class: 'card' },

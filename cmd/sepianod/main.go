@@ -161,7 +161,7 @@ func run(args []string) int {
 		Recorder:   func() (*host.Program, error) { return progs.Load("record") },
 		StagingDir: staging,
 		// A recording made here, with the details given for it (api/recording.go).
-		OnRecorded:  func(dir, name, title string) (string, error) { return s.SaveRecording(dir, name, title) },
+		OnRecorded:  func(dir, name, title string) (string, string, error) { return s.SaveRecording(dir, name, title) },
 		Level:       lib.Settings().Level,
 		PlayerLevel: lib.Settings().LevelMethod == "piano", // the player's own level command, if the owner chose it
 		GentleStop:  4 * time.Second,                       // a stop waits for the pedals to come up (deck/gentle.go)

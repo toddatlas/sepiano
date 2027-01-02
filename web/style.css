@@ -1064,6 +1064,7 @@ dialog.confirm[open] {
 
 .rec-stage { text-align: center; padding: 6px 0; }
 .rec-stage.rec-idle { text-align: left; }
+.rec-lost { margin: 4px 0 16px; }
 
 .rec-big {
   width: 132px;

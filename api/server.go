@@ -551,13 +551,15 @@ func (s *Server) getPiece(w http.ResponseWriter, r *http.Request) {
 			library.Piece
 			Related library.Related `json:"related"`
 			Work    *library.Work   `json:"work,omitempty"`
-		}{p, rel, work})
+			Lost    []piano.KeyLoss `json:"lost_readings,omitempty"`
+		}{p, rel, work, s.lostReadings(p)})
 		return
 	}
 	writeJSON(w, 200, struct {
 		library.Piece
-		Work *library.Work `json:"work,omitempty"`
-	}{p, work})
+		Work *library.Work   `json:"work,omitempty"`
+		Lost []piano.KeyLoss `json:"lost_readings,omitempty"`
+	}{p, work, s.lostReadings(p)})
 }
 
 func (s *Server) patchPiece(w http.ResponseWriter, r *http.Request) {

@@ -27,6 +27,10 @@ type KeyCheck struct {
 	// a note as a silent press (play.exe 1044H), so if the key sounded when
 	// it was recorded, the note is lost on playback.
 	NoReading []KeyCount `json:"no_reading"`
+
+	// Lost lists the keys whose readings a fault has lost (LostReadings):
+	// more than the usual few.
+	Lost []KeyLoss `json:"lost,omitempty"`
 }
 
 // KeyCount is a number of notes on one key.
@@ -79,6 +83,7 @@ func CheckKeys(p *se.Performance) KeyCheck {
 			c.NoReading = append(c.NoReading, KeyCount{Note: n, Name: lut.NoteName(n), Count: zero[n]})
 		}
 	}
+	c.Lost = LostReadings(p)
 	if len(all) == 0 {
 		return c
 	}

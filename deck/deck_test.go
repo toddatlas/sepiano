@@ -52,16 +52,19 @@ func newFixture(t *testing.T, tweak func(*sim.Instrument), configure ...func(*Co
 		Player:     func() (*host.Program, error) { return sim.PlayerProgram(), nil },
 		Recorder:   func() (*host.Program, error) { return sim.RecorderProgram(), nil },
 		StagingDir: t.TempDir(),
-		OnRecorded: func(dir, name, title string) (string, error) {
+		OnRecorded: func(dir, name, title string) (string, string, error) {
 			p, err := se.Load(filepath.Join(dir, name))
 			if err != nil {
-				return "", err
+				return "", "", err
 			}
 			f.mu.Lock()
 			f.saved = append(f.saved, title)
 			f.lastKB = p.KB
 			f.mu.Unlock()
-			return "newpiece", nil
+			if title == "Faulty" {
+				return "newpiece", "readings lost", nil
+			}
+			return "newpiece", "", nil
 		},
 		OnLevel: func(l int) {
 			f.mu.Lock()
@@ -336,6 +339,31 @@ func TestRecording(t *testing.T) {
 
 // TestRecordingRefused: with no recording type in the table, the recorder
 // refuses, and the deck says why and goes back to idle.
+// A warning about the recording itself follows the notice that it is saved.
+func TestRecordingWarning(t *testing.T) {
+	f := newFixture(t, nil)
+	for _, title := range []string{"Sound", "Faulty"} {
+		if err := f.d.Arm(f.ctx(), title); err != nil {
+			t.Fatal(err)
+		}
+		f.wait(Armed, 5*time.Second)
+		if err := f.d.StartRecording(f.ctx()); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(200 * time.Millisecond)
+		if err := f.d.StopRecording(f.ctx()); err != nil {
+			t.Fatal(err)
+		}
+		f.wait(Idle, 5*time.Second)
+		if !f.sawNotice("Saved the recording “" + title + "”") {
+			t.Fatalf("%s: no notice that it is saved", title)
+		}
+		if got, want := f.sawNotice("readings lost"), title == "Faulty"; got != want {
+			t.Errorf("%s: warned %v, want %v", title, got, want)
+		}
+	}
+}
+
 func TestRecordingRefused(t *testing.T) {
 	f := newFixture(t, func(in *sim.Instrument) { in.EEPROM[0x73C] = 0 })
 	if err := f.d.Arm(f.ctx(), "x"); err != nil {
