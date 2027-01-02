@@ -1946,3 +1946,29 @@ the Goldberg again, and the other list items in parallel.
   was already quiet (−8.1 at −4) and drops too; if it is now too faint, a
   lower contrast (loud passages down, quiet ones kept) is the thing to
   try. Köln stays at −5. Not yet heard by the owner.
+
+## Status (2027-01-01: hammer readings lost again, D5, E5 and D6)
+
+- The owner: soft "ghost notes" in their latest recording (`pvnzcnk5`,
+  2026-12-31 23:06) did not sound when played back; "the keys move, just
+  not all the way to the bottom". That is a silent press: 9 of its 103
+  presses are stored so.
+- **8 have no hammer reading (velocity 0), on three keys only:** D5 5 of 5,
+  E5 2 of 2, D6 1 of 1. C5 read 6 of 6 and C#5 1 of 1; below C5, none of
+  88 was lost. Not soft playing as such: in all earlier recordings D5 read
+  190 of 190 (softest 484) and E5 250 of 253 (softest 556), and the share
+  lost there is about 1% whatever the loudness of the notes around. The
+  same fault as 2026-12-23 (other keys then: A#5, G#5, C#6, F#6, A5), so
+  the sensor electronics again, not the calibration (the recorder does not
+  use it). Dec 24 to 27 read well. The piano's link dropped on Dec 30
+  18:37:08 and was back in 7 s (a quick switch off and on, or a glitch).
+- The ninth, E3 at 16.97 s, was read: 678, past the 640 limit, so really
+  played too softly to sound.
+- **Repaired version** `p7xcn9fi` (version 2, a separate copy; the original
+  untouched and still in use): the eight given the median of the notes
+  struck within 250 ms (203 to 284), E3 380, and four at 403 to 435 set to
+  390, inside the calibrated range. Not yet heard by the owner.
+- **To check:** switch the piano's system off and on, then record D5, E5
+  and D6 several times each, softly and normally. If they read, it is the
+  electronics' state again; if not, those sensors need a technician.
+  Asked of the owner: did these notes sound as they played them?
