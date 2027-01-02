@@ -1965,16 +1965,16 @@ the Goldberg again, and the other list items in parallel.
 - The ninth, E3 at 16.97 s, was read: 678, past the 640 limit, so really
   played too softly to sound.
 - **Repaired version** `p7xcn9fi` (version 2, a separate copy; the original
-  untouched and still in use): the eight given the median of the notes
+  untouched): the eight given the median of the notes
   struck within 250 ms (203 to 284), E3 380, and four at 403 to 435 set to
-  390, inside the calibrated range. Not yet heard by the owner.
+  390, inside the calibrated range.
 - **The readings are back after a switch off and on** (2027-01-01 21:28, 7 s
   off). The owner's test, "Todd test d/e" (`qkyar5kg`, 21:30), D and E in
   six octaves from soft to loud: 42 of 42 presses read, D5 4 of 4, E5 3 of
   3, D6 4 of 4. So the electronics' state again, as on 12-23; no broken
   sensor. Keys other than D and E were not tested.
 - How long the piano had been on (the Pi's log): the two spoilt takes came
-  after 6 days 23 h and 1 day 4 h; the seven takes within 10 minutes of a
+  after 6 days 23 h and 1 day 4 h; the five takes within 10 minutes of a
   switch-on were all clean, and so were two after 1 day 14 h and 1 day 23 h.
   So it can happen after a day on, not always. **Before recording, if the
   piano has been on for a day or more, switch it off and on.**
